@@ -18,7 +18,7 @@ router = APIRouter(prefix="/kya", tags=["kya"])
 
 def challenge_message(nonce: str, agent_id: str) -> str:
     """The exact text the agent signs with EIP-191 personal_sign."""
-    return f"FinHack KYA challenge for agent {agent_id}. Nonce: {nonce}"
+    return f"Doubloon KYA challenge for agent {agent_id}. Nonce: {nonce}"
 
 
 def _reject(identity: AgentIdentity, reason: str, status: int = 403) -> HTTPException:
