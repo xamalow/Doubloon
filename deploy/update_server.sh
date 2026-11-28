@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Deploy the current local checkout to the demo server: code (never secrets), dependencies, app builds, restart.
+# Manual hotfix only: the server deploys main by itself every 2 minutes (deploy/auto_deploy.sh).
+# This pushes the current local checkout (code, never secrets) and rebuilds; the next automatic deploy of main
+# replaces it again. Prefer pushing to main.
 #   deploy/update_server.sh [server-ip]      (default 64.227.53.195; SSH key ~/.ssh/doubloon_vps)
 set -euo pipefail
 HOST="${1:-64.227.53.195}"

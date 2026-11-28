@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Production build of the four demo apps for the public demo (server). Usage: deploy/build_apps.sh [domain]
+# SUFFIX=-new builds into .next-<app>-new (auto_deploy.sh swaps the folders only when every build succeeded).
 set -euo pipefail
 DOMAIN="${1:-doubloonhq.com}"
 cd "$(dirname "$0")/../frontend"
@@ -10,6 +11,6 @@ export NEXT_PUBLIC_MCP_URL="https://mcp.$DOMAIN/mcp" NEXT_PUBLIC_FRONTEND_URL="h
 export NEXT_TELEMETRY_DISABLED=1 NODE_OPTIONS="--max-old-space-size=1536"
 for app in seller bank live business; do
   echo "== building $app"
-  NEXT_PUBLIC_APP="$app" NEXT_DIST_DIR=".next-$app" npx next build > "/tmp/build-$app.log" 2>&1 || { tail -30 "/tmp/build-$app.log"; exit 1; }
+  NEXT_PUBLIC_APP="$app" NEXT_DIST_DIR=".next-$app${SUFFIX:-}" npx next build > "/tmp/build-$app.log" 2>&1 || { tail -30 "/tmp/build-$app.log"; exit 1; }
   tail -3 "/tmp/build-$app.log"
 done

@@ -12,7 +12,12 @@ Cloudflare tunnel `doubloon`. Nothing listens on the internet except SSH: the tu
 
 - Code: `/opt/doubloon/app` (user `doubloon`). Secrets stay on the server only: `/opt/doubloon/app/.env`, `keys/`,
   `.bank_signing_key`, `/etc/doubloon/secrets.env` (keystore passwords), `/etc/cloudflared/*.json` (tunnel).
-- Deploy a new version from a local checkout: `deploy/update_server.sh` (code only, never secrets, then build and restart).
+- **Deployment is automatic**: every 2 minutes the server checks `origin/main` (public repo, read-only) and deploys it when it
+  changed (`deploy/auto_deploy.sh`, timer `doubloon-deploy.timer`): code, dependencies if they changed, app rebuild if
+  `frontend/` changed (old build kept until the new one succeeds), restart, health check, automatic rollback on failure.
+  So: merge to `main` and push, then check https://mcp.doubloonhq.com/version (commit, time, ok or rolled_back).
+- Secrets and new environment variables are not deployed by git: ask Cosme to add them on the server.
+- Manual hotfix from a local checkout (rarely needed): `deploy/update_server.sh`.
 - Logs: `ssh -i ~/.ssh/doubloon_vps root@64.227.53.195 journalctl -u doubloon-gateway -f` (or another unit).
 - Units: `deploy/systemd/`. App builds: `deploy/build_apps.sh`. Tunnel config: `/etc/cloudflared/config.yml`.
 - Do not run the tunnel on another machine at the same time: traffic would be split between both.

@@ -41,7 +41,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 CODE_TTL = 300
 SCOPE = "doubloon"
-OAUTH_PATHS = ("/.well-known/", "/register", "/authorize", "/token", "/favicon", "/icon", "/apple-touch-icon")
+OAUTH_PATHS = ("/.well-known/", "/register", "/authorize", "/token", "/favicon", "/icon", "/apple-touch-icon", "/version")
+DEPLOY_STATUS = Path(os.getenv("DOUBLOON_DEPLOY_STATUS", "/opt/doubloon/deploy-status.json"))
 BRAND = ROOT / "frontend" / "public" / "brand"
 ICON_PNG = BRAND / "doubloon-icon-1024.png"
 ICON_SVG = BRAND / "doubloon-icon.svg"
@@ -272,6 +273,14 @@ async def home(_: Request) -> HTMLResponse:
 connector in your AI assistant. Your bank gives you the connector token that links it to your agent wallet.</p></div></body></html>""")
 
 
+async def version(_: Request) -> JSONResponse:
+    """What is deployed on the demo server (written by deploy/auto_deploy.sh): commit, time, result."""
+    try:
+        return JSONResponse(json.loads(DEPLOY_STATUS.read_text()), headers={"Cache-Control": "no-store"})
+    except (OSError, ValueError):
+        return JSONResponse({"status": "unknown", "detail": "no deployment recorded on this machine"})
+
+
 def server_icons() -> list:
     from mcp.types import Icon
     b = base_url()
@@ -281,6 +290,7 @@ def server_icons() -> list:
 
 oauth_app = Starlette(routes=[
     Route("/", home),
+    Route("/version", version),
     Route("/favicon.ico", icon_png),
     Route("/favicon.png", icon_png),
     Route("/icon.png", icon_png),

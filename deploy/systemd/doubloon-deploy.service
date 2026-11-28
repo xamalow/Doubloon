@@ -1,0 +1,6 @@
+[Unit]
+Description=Deploy origin/main of the Doubloon demo when it changed
+
+[Service]
+Type=oneshot
+ExecStart=/opt/doubloon/app/deploy/auto_deploy.sh
