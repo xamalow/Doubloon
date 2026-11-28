@@ -80,7 +80,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 
 - [x] **W4-00** (P0) Create `docs/workflows/STATUS.md` (four sections with the task lists of section 7) and `docs/workflows/REQUESTS.md`
 - [x] **W4-01** (P0) Types and API client: add 4.2, 4.4, 4.6 types to `src/lib/types.ts`; add every new endpoint to `src/lib/api.ts` with a mock implementation
-- [ ] **W4-02** (P0) Event labels for every new event type of section 6 in `src/lib/eventLabels.ts`, with new phases `bank`, `network`, `web`, `chain`
+- [x] **W4-02** (P0) Event labels for every new event type of section 6 in `src/lib/eventLabels.ts`, with new phases `bank`, `network`, `web`, `chain`
 - [ ] **W4-03** (P0) Nav: Bank, Agent wallet, Live, Directory, Seller (onboarding + dashboard), Audit; keep the "mock data" badge; "simulated institution" badge on bank screens
 - [ ] **W4-04** (P0) `/bank` Partner Bank (simulated): onboarding with KYC/KYB result (each check with source and "simulated" flag), current account, "Activate AI agent wallet" (real address + registry tx link), top-up dialog (amount, rail, tx link), mandate editor, passkey registration, "Connect your AI assistant" (connector token shown once, stdio config snippet and HTTP URL, copy buttons), revoke button
 - [ ] **W4-05** (P0) `/bank/approve/[approval_id]` approval page, opened from the link the AI assistant shows: request card with seller, item, price band, rail, agent justification; Approve and Reject; **Approve with passkey** (`@simplewebauthn/browser` or the native WebAuthn API) above the passkey threshold; live update through SSE. The live view shows the approval state and its channel (assistant, link, passkey)

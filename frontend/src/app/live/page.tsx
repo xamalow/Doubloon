@@ -537,7 +537,7 @@ function BubbleRow({ bubble: b, delay, onSelect }: { bubble: Bubble; delay: numb
     <div className={`flex ${align}`}>
       <button
         onClick={() => onSelect(b.event)}
-        title={`${labelFor(b.event.type).title} · ${clock(b.event.ts)} · click for the technical details`}
+        title={`${labelFor(b.event.type, b.event.actor).title} · ${clock(b.event.ts)} · click for the technical details`}
         style={{ animationDelay: `${delay}ms` }}
         className={`${anim} max-w-[68%] px-3.5 py-2 text-left text-sm shadow-sm transition hover:brightness-[0.97] ${corner} ${BUBBLE_STYLE[b.side][b.tone]} ${
           b.side === "center" ? "px-4 py-1.5 text-center text-[13px]" : ""
@@ -635,9 +635,9 @@ function PayloadDrawer({ event, onClose }: { event: AppEvent; onClose: () => voi
         <div className="flex items-start justify-between gap-4">
           <div>
             <div className="text-lg font-semibold">
-              {labelFor(event.type).icon} {labelFor(event.type).title}
+              {labelFor(event.type, event.actor).icon} {labelFor(event.type, event.actor).title}
             </div>
-            <div className="text-sm text-muted">{labelFor(event.type).explain}</div>
+            <div className="text-sm text-muted">{labelFor(event.type, event.actor).explain}</div>
             <div className="mt-2">{event.summary}</div>
             <div className="mt-2 font-mono text-xs text-accent">{event.type}</div>
             <div className="mt-1 text-xs text-muted">
@@ -656,7 +656,7 @@ function PayloadDrawer({ event, onClose }: { event: AppEvent; onClose: () => voi
 }
 
 function NowBanner({ latest, outcome }: { latest: AppEvent | null; outcome: { tone: "ok" | "bad" | "info"; text: string } | null }) {
-  const l = latest ? labelFor(latest.type) : null;
+  const l = latest ? labelFor(latest.type, latest.actor) : null;
   const current = l ? PHASES.findIndex((p) => p.key === l.phase) : -1;
   const done = outcome?.tone === "ok";
   return (
