@@ -1,9 +1,14 @@
-"""End-to-end test of the buyer connector, driven over MCP stdio exactly like Claude Desktop does.
+"""End-to-end test of the MCP connector in bank mode, driven over MCP stdio exactly like a local AI assistant does.
 
-Needs: the gateway running with the publisher activated, and a funded Base Sepolia buyer wallet in .env.
-Spends about 2.10 test USDC (one figure, then one full section after owner approval).
+Real network, run by hand, never part of the unit suite. Needs:
+- the gateway running with the bank (W3) and the per-seller routes (W2), demo seed done (scripts/demo_reset.py);
+- DOUBLOON_CONNECTOR_TOKEN and DOUBLOON_AGENT_ID of the demo agent (bank page, "Connect your AI assistant"),
+  the agent's wallet funded on Base Sepolia and its mandate set (approval above 1.00, passkey above 5.00).
+Spends about 2.50 test USDC: one small purchase the bank pays alone, then a 2.00 section approved by you in
+the confirmation form (this script plays the AI assistant's app and asks you on the terminal).
 
-    .venv/bin/python buyer-mcp/e2e_mcp.py
+    DOUBLOON_CONNECTOR_TOKEN=... DOUBLOON_AGENT_ID=agt_... .venv/bin/python buyer-mcp/e2e_mcp.py
+    E2E_AUTO_APPROVE=1 answers the form with "approve" without asking (repeat runs).
 Use the same DB_PATH as the gateway, so the connector's events land in the live view.
 """
 import asyncio
@@ -13,12 +18,16 @@ import sys
 from pathlib import Path
 
 import httpx
-from mcp import ClientSession, StdioServerParameters
-from mcp.client.stdio import stdio_client
+import mcp_types as types
+from mcp import StdioServerParameters
+from mcp.client.client import Client
 
 ROOT = Path(__file__).resolve().parent.parent
 GATEWAY = os.getenv("GATEWAY_URL", "http://127.0.0.1:8000")
+SELLER = os.getenv("E2E_SELLER", "velstrand")
+AUTO_APPROVE = os.getenv("E2E_AUTO_APPROVE") == "1"
 results = []
+forms = []
 
 
 def check(name, cond, detail=""):
@@ -26,78 +35,88 @@ def check(name, cond, detail=""):
     print(("PASS " if cond else "FAIL ") + name + (f"  ({detail})" if detail else ""))
 
 
-async def call(session, tool, **args):
-    res = await session.call_tool(tool, args)
+async def call(client, tool, **args):
+    res = await client.call_tool(tool, args)
     text = "".join(c.text for c in res.content if getattr(c, "type", "") == "text")
     try:
         return json.loads(text)
     except json.JSONDecodeError:
-        return {"_raw": text, "_is_error": res.isError}
+        return {"_raw": text, "_is_error": res.is_error}
 
 
-def offer_of(reply):
-    """The connector's ask_seller result holds the priced offer somewhere under 'offer'."""
-    if isinstance(reply.get("offer"), dict):
-        return reply["offer"]
-    for v in reply.values():
-        if isinstance(v, dict) and isinstance(v.get("offer"), dict):
-            return v["offer"]
-    return None
+async def human_form(context, params):
+    """The app's confirmation form: the human reads it and decides. The model never sees this callback."""
+    forms.append(params.message)
+    print("\n----- confirmation form shown by the app -----\n" + params.message + "\n----------------------------------------------")
+    if AUTO_APPROVE:
+        decision = "approve"
+    else:
+        decision = await asyncio.to_thread(input, "approve or reject? ")
+        decision = "approve" if decision.strip().lower().startswith("a") else "reject"
+    return types.ElicitResult(action="accept", content={"decision": decision})
 
 
 async def main():
-    params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "buyer-mcp" / "server.py")],
-                                   env={**os.environ}, cwd=str(ROOT))
+    if not os.getenv("DOUBLOON_CONNECTOR_TOKEN"):
+        sys.exit("Set DOUBLOON_CONNECTOR_TOKEN (and DOUBLOON_AGENT_ID) of the demo agent.")
+    env = {**os.environ, "MCP_LEGACY_KEY_MODE": "0"}
+    params = StdioServerParameters(command=sys.executable, args=[str(ROOT / "buyer-mcp" / "server.py")], env=env, cwd=str(ROOT))
     start = max([e["event_id"] for e in httpx.get(f"{GATEWAY}/events", params={"after_id": 0, "limit": 10000}).json()] or [0])
-    async with stdio_client(params) as (read, write):
-        async with ClientSession(read, write) as session:
-            await session.initialize()
-            tools = sorted(t.name for t in (await session.list_tools()).tools)
-            check("connector exposes the 4 tools", tools == ["ask_seller", "buy", "search_data", "wallet_status"], tools)
+    async with Client(params, elicitation_callback=human_form) as client:
+        tools = sorted(t.name for t in (await client.list_tools()).tools)
+        check("connector exposes the bank tools and the alias", tools == sorted(
+            ["ask_seller", "buy", "check_approval", "counter_offer", "search_data", "search_sellers", "wallet_status"]), tools)
+        check("no approve tool", not any(t.startswith("approve") for t in tools))
 
-            before = await call(session, "wallet_status")
-            print("     wallet:", {k: before.get(k) for k in ("wallet", "balance_usdc_onchain", "remaining_usdc")})
-            check("wallet_status reads the on-chain balance", isinstance(before.get("balance_usdc_onchain"), (int, float)))
+        before = await call(client, "wallet_status")
+        print("     wallet:", {k: before.get(k) for k in ("agent_id", "wallet_address", "balances", "remaining_today")})
+        check("wallet_status comes from the bank", before.get("agent_id") and before.get("balances"), before.get("detail"))
 
-            found = await call(session, "search_data", question="2025 European market share of the leading battery manufacturer")
-            check("search_data returns the free summary", "_raw" not in found, json.dumps(found)[:120])
+        found = await call(client, "search_sellers", question="2025 revenue growth of Guangdong battery suppliers")
+        check("search_sellers returns directory results", found.get("results_untrusted"), json.dumps(found)[:160])
 
-            reply = await call(session, "ask_seller",
-                               message="I need the 2025 market share of the leading European battery manufacturer, one figure.")
-            offer = offer_of(reply)
-            print("     seller:", json.dumps(reply)[:300])
-            check("ask_seller gets a priced offer", offer and offer.get("offer_id"), (offer or {}).get("price_usdc"))
+        reply = await call(client, "ask_seller", seller_id=SELLER,
+                           message="I need one figure: the 2025 market share of the leading European battery manufacturer.")
+        offer = reply.get("offer") or {}
+        print("     seller:", json.dumps(reply)[:300])
+        check("ask_seller gets an offer with a mandate verdict", offer.get("offer_id") and reply.get("mandate_verdict"),
+              f"{offer.get('price_usdc')} {reply.get('mandate_verdict')}")
 
-            bought = await call(session, "buy", offer_id=offer["offer_id"]) if offer else {}
-            print("     buy:", json.dumps(bought)[:300])
-            explorer = json.dumps(bought)
-            tx_ok = "sepolia.basescan.org/tx/0x" in explorer
-            check("buy pays and returns the data with an explorer link", tx_ok)
+        bought = await call(client, "buy", seller_id=SELLER, offer_id=offer.get("offer_id", ""),
+                            justification="The user asked for this one figure.") if offer else {}
+        print("     buy:", json.dumps(bought)[:300])
+        check("small purchase: the bank pays alone, data and explorer link back",
+              bought.get("status") == "paid" and "basescan.org/tx/0x" in json.dumps(bought) and not forms)
 
-            fake = await call(session, "buy", offer_id="off_never_offered")
-            check("buy refuses an offer the seller never made", "sepolia.basescan.org/tx/" not in json.dumps(fake), json.dumps(fake)[:120])
+        fake = await call(client, "buy", seller_id=SELLER, offer_id="off_neveroffered")
+        check("buy refuses an offer the seller never made", fake.get("status") == "refused", json.dumps(fake)[:120])
 
-            reply2 = await call(session, "ask_seller", message="Now I need the full battery market share section with methodology.")
-            offer2 = offer_of(reply2)
-            print("     seller 2:", (offer2 or {}).get("tier"), (offer2 or {}).get("price_usdc"))
-            if offer2 and float(offer2.get("price_usdc", 0)) > 1.0:
-                blocked = await call(session, "buy", offer_id=offer2["offer_id"])
-                check("offer above 1.00 needs the owner's approval", "basescan.org/tx/" not in json.dumps(blocked), json.dumps(blocked)[:140])
-                approved = await call(session, "buy", offer_id=offer2["offer_id"], owner_approved=True)
-                check("with owner_approved=true the 2.00 purchase goes through", "basescan.org/tx/0x" in json.dumps(approved),
-                      json.dumps(approved)[:140])
-            else:
-                check("second offer is above the approval threshold", False, json.dumps(reply2)[:200])
+        reply2 = await call(client, "ask_seller", seller_id=SELLER,
+                            message="Now I need the full battery market share section with its methodology.")
+        offer2 = reply2.get("offer") or {}
+        print("     seller 2:", offer2.get("granularity"), offer2.get("price_usdc"), reply2.get("mandate_verdict"))
+        if offer2 and float(offer2.get("price_usdc") or 0) > 1.0:
+            approved = await call(client, "buy", seller_id=SELLER, offer_id=offer2["offer_id"],
+                                  justification="The user needs the method to judge the figure.")
+            print("     buy 2:", json.dumps(approved)[:300])
+            check("the 2.00 purchase asked the human in the app", len(forms) == 1)
+            check("approved in the assistant, the purchase completes",
+                  approved.get("status") == "paid" and "basescan.org/tx/0x" in json.dumps(approved), approved.get("status"))
+        else:
+            check("second offer is above the approval threshold", False, json.dumps(reply2)[:200])
 
-            after = await call(session, "wallet_status")
-            print("     wallet after:", {k: after.get(k) for k in ("balance_usdc_onchain", "remaining_usdc", "spent_usdc")})
+        after = await call(client, "wallet_status")
+        print("     wallet after:", {k: after.get(k) for k in ("balances", "spent_today", "remaining_today")})
 
     events = httpx.get(f"{GATEWAY}/events", params={"after_id": start, "limit": 10000}).json()
-    types = [e["type"] for e in events]
+    types_seen = [e["type"] for e in events]
     tagged = [e for e in events if e["actor"] == "buyer" and (e.get("payload") or {}).get("source") == "mcp"]
     check("connector events reach the live view (source=mcp)", bool(tagged), f"{len(tagged)} buyer events")
-    for t in ["kya_verified", "offer_validated", "payment_settled", "content_delivered"]:
-        check(f"gateway event {t}", t in types)
+    decided = [e for e in events if e["type"] == "approval_decided"]
+    check("bank recorded the approval with channel assistant_elicitation",
+          any((e.get("payload") or {}).get("channel") == "assistant_elicitation" for e in decided))
+    for t in ["badge_verified", "credential_issued", "payment_signed"]:
+        check(f"event {t}", t in types_seen)
     print(f"\n{sum(results)}/{len(results)} passed")
     sys.exit(0 if all(results) else 1)
 
