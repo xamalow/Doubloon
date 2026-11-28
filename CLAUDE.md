@@ -556,7 +556,7 @@ Public HTTPS with OAuth 2.1 (as MCP clients expect for remote connectors) is P2 
 |---|---|---|---|
 | `DCNYToken` | e-CNY-style deposit token (test). ERC-20, 6 decimals, EIP-3009 (`transferWithAuthorization`, `receiveWithAuthorization`), EIP-2612 permit | `mint(to, amount)`, `burn(from, amount)`, `pause()` | `MINTER_ROLE` = bank relayer; `PAUSER_ROLE` = bank admin |
 | `AgentRegistry` | On-chain KYA: which agent belongs to which verified customer, under which mandate | `register(agentKey, wallet, ownerHash, mandateHash)`, `updateMandate(agentKey, mandateHash)`, `revoke(agentKey)`, `isActive(agentKey) -> bool`, `walletOf(agentKey)`; events for each | `BANK_ROLE` = bank relayer |
-| `DoubloonSettlement` | One transaction pays several parties: pulls the buyer's EIP-3009 authorization with `receiveWithAuthorization` (works with test USDC and dCNY), then splits it | `settle(token, auth, payees[], amounts[], offerRef)` with `auth = (from, total, validAfter, validBefore, nonce, v, r, s)`; emits `Settled(offerRef, from, token, total, payees, amounts)` | Callable by the bank relayer only; `sum(amounts) == total` enforced |
+| `DoubloonSettlement` | One transaction pays several parties: pulls the buyer's EIP-3009 authorization with `receiveWithAuthorization` (works with test USDC and dCNY), then splits it | `settle(token, auth, payees[], amounts[], offerRef)` with `auth = (from, total, validAfter, validBefore, nonce, v, r, s)`; emits `Settled(offerRef, from, token, total, payees, amounts)` | Callable by the bank relayer only; `sum(amounts) == total` enforced. Daily cap per agent wallet and token (`setDailyCap`, `spentToday`), synced from the mandate by `bank/caps.py`: a second line of defence enforced by the chain |
 | `AuditAnchor` | Anchors the head of the SHA-256 audit chain | `anchor(bytes32 head, uint256 length)`; emits `Anchored` | `BANK_ROLE` |
 
 - `ownerHash` = `keccak256(customer_id + bank salt)`: no personal data on-chain.
@@ -635,7 +635,7 @@ Add these to `shared/events.py`, each workflow in its own block. Payload keys li
 | `bank` | `approval_requested`, `approval_decided` | W3 | `approval_id`, `amount`, `rail`, `justification`, `channel` (`assistant_elicitation` \| `approval_link` \| `passkey`), `decision?`, `passkey_verified?` |
 | `bank` | `settlement_submitted`, `settlement_confirmed` | W3 | `rail`, `tx_hash`, `payees`, `amounts`, `offer_id` |
 | `bank` | `payout_done`, `statement_generated`, `audit_anchored` | W3 | `seller_id?`, `tx_hash?`, `head?` |
-| `system` | `llm_usage` | W2 | `actor`, `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `session_id` |
+| `system` | `llm_usage` | W2 | `actor`, `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_usd` (estimate, `cost_estimated: true`), `session_id` |
 
 W4 adds a plain-English label for every type in `frontend/src/lib/eventLabels.ts`.
 
@@ -802,7 +802,7 @@ Append to `.env.example` in your block. Never commit real values.
 | Workflow | Variables |
 |---|---|
 | W1 | `DIRECTORY_SEMANTIC=off` |
-| W2 | `LLM_ROUTING=off`, `LLM_MODEL_SMALL=claude-haiku-5-5`, `SELLER_AGENT_MAX_TURNS=8`, `BUYER_AGENT_MAX_TURNS=20`, `EVENTS_INGEST_TOKEN=` |
+| W2 | `LLM_ROUTING=off`, `LLM_MODEL_SMALL=claude-haiku-5-5`, `SELLER_AGENT_MAX_TURNS=8`, `BUYER_AGENT_MAX_TURNS=20`, `EVENTS_INGEST_TOKEN=`, `LLM_MAX_TOKENS_SALES_AGENT=`, `LLM_MAX_TOKENS_BUYER=`, `NEGOTIATION_MESSAGES_PER_DAY=60`, `BUYER_APPROVAL_WAIT_S=300`, `GATEWAY_URL=` |
 | W3 | `BANK_OWNER_TOKEN=`, `BANK_SIGNING_KEY=` / `BANK_SIGNING_KEY_KEYSTORE=`, `BANK_ADMIN_PRIVATE_KEY_KEYSTORE=`, `BANK_RELAYER_PRIVATE_KEY_KEYSTORE=`, `BANK_TREASURY_PRIVATE_KEY_KEYSTORE=`, `BANK_WALLETS_DIR=keys/bank`, `BADGE_TTL_SECONDS=900`, `DEMO_FX_CNY_PER_USDC=7.20`, `SDN_CACHE_PATH=data/sdn.csv`, `GLEIF_API_URL=https://api.gleif.org/api/v1`, `AUDIT_ANCHOR_EVERY=10`, `BASESCAN_API_KEY=`, `WEBAUTHN_RP_ID=localhost`, `WEBAUTHN_ORIGIN=http://localhost:3000` |
 | W4 | `DOUBLOON_CONNECTOR_TOKEN=` (stdio MCP), `MCP_HTTP_PORT=8020`, `MCP_LEGACY_KEY_MODE=0` |
 

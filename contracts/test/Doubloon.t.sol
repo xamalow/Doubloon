@@ -226,6 +226,24 @@ contract DoubloonTest is Test {
         vm.stopPrank();
     }
 
+    function test_onchain_daily_cap() public {
+        (address[] memory payees, uint256[] memory amounts) = _split3();
+        vm.expectRevert(abi.encodeWithSelector(IAccessControl.AccessControlUnauthorizedAccount.selector, stranger, settlement.RELAYER_ROLE()));
+        vm.prank(stranger);
+        settlement.setDailyCap(agent, address(token), 3e6);
+
+        vm.startPrank(relayer);
+        settlement.setDailyCap(agent, address(token), 3e6); // 3.00 per day
+        settlement.settle(address(token), _auth(2e6, keccak256("c1")), payees, amounts, bytes32(0));
+        assertEq(settlement.spentToday(agent, address(token)), 2e6);
+        DoubloonSettlement.Authorization memory second = _auth(2e6, keccak256("c2"));
+        vm.expectRevert(abi.encodeWithSelector(DoubloonSettlement.DailyCapExceeded.selector, 2e6, 2e6, 3e6));
+        settlement.settle(address(token), second, payees, amounts, bytes32(0));
+        vm.warp(block.timestamp + 1 days); // a new day resets the counter
+        settlement.settle(address(token), _auth(2e6, keccak256("c3")), payees, amounts, bytes32(0));
+        vm.stopPrank();
+    }
+
     // ---------------------------------------------------------------- AuditAnchor
 
     function test_audit_anchor() public {

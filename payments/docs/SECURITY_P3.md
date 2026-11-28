@@ -94,3 +94,40 @@ Sanctions screening (OFAC through the Chainalysis oracle), the SHA-256 audit cha
 ```
 
 All three e2e suites also pass against P2's gateway (`GATEWAY_URL=http://127.0.0.1:8000`) and on the P1 + P2 + P3 merge with P1's real catalog.
+
+
+---
+
+## 5. Bank layer (W3, 28 Nov 2026): permission tiers and risks
+
+Since the bank holds the agents' wallets, money authority moves from the buyer process to the bank. The agent (an
+LLM) can only ask; the bank decides in code, and the chain enforces the last limits.
+
+### 5.1 Permission tiers
+
+| Tier | Who | May | Enforced by |
+|---|---|---|---|
+| Public | anyone | read the JWKS, verify a badge | none needed |
+| Agent (connector token) | one AI assistant connector, one agent | read its own wallet, mandate and spending; get a 15-min badge; ask the bank to pay (`/bank/payments/authorize`); relay an in-assistant approval **below** the passkey threshold | token hash lookup, scoped to the agent; 401 for anything else |
+| Mandate | the bank, per agent | sign autonomously within cap, daily budget, categories, rails, expiry and velocity | `bank/mandates.py` before every signature |
+| Owner approval | the human customer | approve above the approval threshold, in the AI assistant or on the bank page | `bank/approvals.py`; a connector cannot use the link channel |
+| Passkey approval | the human customer with their passkey | approve above the passkey threshold | WebAuthn assertion over the exact payment terms, single-use challenge |
+| Bank owner | `BANK_OWNER_TOKEN`, or loopback when unset | customers, agents, mandates, top-ups, withdrawals, payouts, revocation, overview | `shared/owner.py`; any Bearer header is refused on these routes |
+| Relayer | bank relayer key | registry writes, dCNY mint and burn, settlements, caps, anchoring | contract roles (`BANK_ROLE`, `MINTER_ROLE`, `RELAYER_ROLE`) |
+| Admin | bank admin key | deploy contracts, grant or revoke roles, pause dCNY | `DEFAULT_ADMIN_ROLE`, `PAUSER_ROLE` |
+| Chain | Base Sepolia | refuse a settlement above the daily cap, a reused or tampered authorization, a split that does not sum | `DoubloonSettlement`, `DCNYToken` (14 Foundry tests) |
+
+### 5.2 Risks
+
+| # | Risk | Impact | Status |
+|---|---|---|---|
+| R12 | Badge theft: a stolen badge lets another client negotiate as the agent | Negotiation in its name for at most 15 min | **Mitigated**: short TTL, revocation table, on-chain registry check; a badge never authorises a payment, only the bank does |
+| R13 | Connector token theft | Spending within the mandate, approvals below the passkey threshold | **Mitigated**: hashed, scoped to one agent, revoked with the agent; above the passkey threshold a passkey is required; daily cap on-chain. Residual: within-mandate spend until revoked |
+| R14 | Custodial key compromise (bank server) | Wallet balances of the agents | **Partly mitigated**: encrypted keystores, Keychain password, keys never leave `bank/`; contract settlements capped per day on-chain. Production: HSM or managed key service |
+| R15 | Relayer key compromise | Could mint dCNY, write the registry, set caps | **Partly mitigated**: the relayer cannot move anyone's funds without their EIP-3009 signature; the admin can revoke its roles and pause dCNY. Production: separate keys per role, monitoring |
+| R16 | Local process acting as bank owner when `BANK_OWNER_TOKEN` is empty | Owner actions from the demo machine | **Open, accepted for the local demo**: forged Bearer tokens are refused (fixed 28 Nov), but a request with no Bearer header from loopback is the owner. Set `BANK_OWNER_TOKEN` whenever anything untrusted runs locally; preflight warns |
+| R17 | LLM price manipulation (seller or buyer agent talked into a bad deal) | Wasted spend within limits | **Mitigated**: seller prices bounded by the published policy in code (W2); buyer spend bounded by the mandate, approval above the threshold |
+| R18 | Approval fatigue: the owner approves without reading | Unwanted purchases above the threshold | **Partly mitigated**: the agent's justification and the price band are shown; structuring detection forces approvals; passkey for large amounts |
+| R19 | Middleware bypass: an agent fetches paid pages directly | Free access to paid web content | **Mitigated for the network**: paid content is only delivered by the gateway after settlement; the middleware only routes agents (W1) |
+| R20 | Contract bug | Funds stuck or misrouted | **Mitigated**: small contracts on OpenZeppelin, 14 Foundry tests (roles, EIP-3009, splits, caps), nothing kept in the settlement contract, full flow tested on a local chain and on Base Sepolia. Not audited |
+| R21 | x402 USDC payments to a single seller bypass the settlement contract | On-chain cap does not apply to them | **Open**: the bank mandate still applies before signing; route USDC payments through the contract when the facilitator flow is no longer needed |

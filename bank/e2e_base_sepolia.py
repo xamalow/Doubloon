@@ -91,6 +91,25 @@ def main() -> int:
     done = c.get(f"/bank/approvals/{big['approval_id']}", headers=auth).json().get("payment", {})
     step("approved in the AI assistant, then settled", done.get("status") == "settled", link(done.get("tx_hash")))
 
+    # USDC rail: real top-up from the treasury, a split purchase through the contract, a withdrawal back
+    top_usdc = c.post(f"/bank/customers/{customer['customer_id']}/topup",
+                      json={"agent_id": agent["agent_id"], "amount": 1, "rail": "usdc_base"}).json()
+    step("top-up: 1 USDC from the bank treasury", bool(top_usdc.get("tx_hash")), link(top_usdc.get("tx_hash")))
+    usdc_buy = c.post("/bank/payments/authorize", headers=auth, json={
+        "agent_id": agent["agent_id"], "seller_id": "northmere", "rail": "usdc_base",
+        "offer": {"offer_id": "off_e2e_" + os.urandom(3).hex(), "price_usdc": 0.50,
+                  "content_ids": ["northmere_ds_growth#2025.gd_battery.capacity"], "pay_to": seller["wallet_address"],
+                  "split": [{"party": "seller", "address": seller["wallet_address"], "pct": 85},
+                            {"party": "author", "address": author, "pct": 10},
+                            {"party": "network_fee", "address": fee, "pct": 5}]},
+        "justification": "capacity figures of the same suppliers"}).json()
+    step("USDC purchase split in one transaction through the contract", usdc_buy.get("status") == "settled",
+         f"{usdc_buy.get('amounts')} {link(usdc_buy.get('tx_hash'))}")
+    back = c.post(f"/bank/customers/{customer['customer_id']}/withdraw",
+                  json={"agent_id": agent["agent_id"], "amount": 0.2, "rail": "usdc_base"}).json()
+    step("USDC withdrawn from the agent wallet to the treasury (gas paid by the bank)", bool(back.get("tx_hash")),
+         link(back.get("tx_hash")))
+
     a = c.post("/bank/audit/anchor").json()
     step("audit chain head anchored on-chain", bool(a.get("tx_hash")), link(a.get("tx_hash")))
     balance = rails.balance("dcny_base", seller["wallet_address"])

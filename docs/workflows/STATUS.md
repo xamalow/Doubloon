@@ -51,7 +51,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W2-18** (P1) Cost controls: `LLM_ROUTING`, `max_tokens` per call, prompt caching order, `llm_usage` events, per-wallet daily cap on negotiation messages; a cost-per-sale figure for the deck
 - [x] **W2-19** (P2) `POST /events/ingest` (authenticated with `EVENTS_INGEST_TOKEN`) for components that do not share the database (hosted middleware, remote MCP)
 - [x] **W2-20** (P2) Seller insights endpoint `GET /s/{seller_id}/insights` (owner): unmet demand, conversion per item, suggested price changes
-- [ ] **W2-21** (P1) Keep `gateway/README.md` and `/docs` accurate; update the "Sales agent guarantees" section; buyer agent README
+- [x] **W2-21** (P1) Keep `gateway/README.md` and `/docs` accurate; update the "Sales agent guarantees" section; buyer agent README
 - [ ] **W2-22** (P2) Public hosting of the gateway (section 12.3): container, Postgres option behind `DATABASE_URL`, HTTPS, secrets
 
 ## W3: Bank layer, wallets, contracts and payments (Cosme, P4)
@@ -70,14 +70,14 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W3-12** (P0) Paid route by offer: `POST /pay/{offer_id}` (x402, price and `payTo` from the stored offer and the seller registry, not from a tier); keep `/query/{route}` for old flows; delivery after settlement, receipt, watermark as today
 - [x] **W3-13** (P0) `POST /bank/payments/authorize` (4.6) with the ordered checks; `contract` settlement through `DoubloonSettlement.settle` by the relayer, then delivery through the gateway
 - [x] **W3-14** (P0) Approvals (4.6.3): two thresholds in the mandate, assistant channel (decision posted by the connector token, refused above `passkey_threshold_usdc`), approval link, passkeys (`webauthn` package: registration, challenge bound to the payment terms, verification), polling, timeout, channel recorded
-- [ ] **W3-15** (P0) Funding: current account ledger, top-up (`usdc_base`: real transfer from treasury; `dcny_base`: real mint), withdraw (burn or transfer back), `scripts/fund_demo.py` (checks treasury and relayer ETH/USDC, tops up demo agents and sellers, prints faucet links when low)
+- [x] **W3-15** (P0) Funding: current account ledger, top-up (`usdc_base`: real transfer from treasury; `dcny_base`: real mint), withdraw (burn or transfer back), `scripts/fund_demo.py` (checks treasury and relayer ETH/USDC, tops up demo agents and sellers, prints faucet links when low)
 - [x] **W3-16** (P1) Seller side: seller wallets, split config, treasury, payouts
 - [x] **W3-17** (P1) Spending ledger, monthly statement, `GET /bank/overview` (audit chain head, verification, last anchor)
 - [x] **W3-18** (P1) Audit anchoring on-chain: `scripts/anchor_audit.py` uses `AuditAnchor`, runs after each settled payment batch or every N minutes (`AUDIT_ANCHOR_EVERY`), `audit_anchored` events
-- [ ] **W3-19** (P1) Remove `.env` buyer keys from the default flow (custody replaces them); keep them only for legacy scripts; update `scripts/preflight.py` (bank keys, relayer gas, contract addresses, SDN cache age)
-- [ ] **W3-20** (P0 at M3) Execution evidence: real transactions of the new flows on Base Sepolia (registry, mint, x402 payment, contract settlement with split, anchor) and at least one mainnet USDC purchase through the bank flow; `scripts/onchain_evidence.py` extended; `payments/docs/ONCHAIN_EVIDENCE.md` updated
-- [ ] **W3-21** (P0 at M3) Security docs: update `docs/SECURITY_AND_COMPLIANCE.md` and `payments/docs/SECURITY_P3.md`: permission tiers (customer, agent, connector token, bank owner, relayer, seller owner, auditor, contract roles), new risks (badge theft, connector token theft, custodial key compromise, relayer key compromise, middleware bypass, LLM price manipulation, approval fatigue, contract bugs) with status
-- [ ] **W3-22** (P2) On-chain spending limits as a second line of defence: daily cap enforced by `DoubloonSettlement` per agent (reads the registry mandate)
+- [x] **W3-19** (P1) Remove `.env` buyer keys from the default flow (custody replaces them); keep them only for legacy scripts; update `scripts/preflight.py` (bank keys, relayer gas, contract addresses, SDN cache age)
+- [x] **W3-20** (P0 at M3) Execution evidence: real transactions of the new flows on Base Sepolia (registry, mint, x402 payment, contract settlement with split, anchor) and at least one mainnet USDC purchase through the bank flow; `scripts/onchain_evidence.py` extended; `payments/docs/ONCHAIN_EVIDENCE.md` updated
+- [x] **W3-21** (P0 at M3) Security docs: update `docs/SECURITY_AND_COMPLIANCE.md` and `payments/docs/SECURITY_P3.md`: permission tiers (customer, agent, connector token, bank owner, relayer, seller owner, auditor, contract roles), new risks (badge theft, connector token theft, custodial key compromise, relayer key compromise, middleware bypass, LLM price manipulation, approval fatigue, contract bugs) with status
+- [x] **W3-22** (P2) On-chain spending limits as a second line of defence: daily cap enforced by `DoubloonSettlement` per agent (reads the registry mandate)
 - [ ] **W3-23** (P2) Sandbox KYC provider adapter (`KycProvider`) for a real document flow, if the team opens a sandbox account
 
 ## W4: Frontend, MCP connector, demo and docs (Aristote, P3)
