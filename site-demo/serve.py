@@ -86,7 +86,8 @@ class SiteHandler(SimpleHTTPRequestHandler):
             return True
         if self.middleware is None:
             return False
-        decision = self.middleware.handle(self.path, self.headers, client=self.client_address[0])
+        decision = self.middleware.handle(self.path, self.headers, client=self.client_address[0],
+                                          method=self.command)
         if decision.serve_page:
             return False
         body = json.dumps(decision.body, indent=2).encode("utf-8")
@@ -141,11 +142,14 @@ def main():
     ap.add_argument("--port", type=int, default=8001)
     ap.add_argument("--gateway", default=os.environ.get("GATEWAY_URL", "http://localhost:8000"))
     ap.add_argument("--seller", default=DEFAULT_SELLER, help="seller_id whose website is served")
+    ap.add_argument("--authority", action="append", default=[],
+                    help="extra host[:port] the site is reached at (a tunnel), accepted in Web Bot Auth signatures")
     args = ap.parse_args()
     root = site_root(args.seller)
     SiteHandler.gateway = args.gateway
     SiteHandler.seller_id = args.seller
-    SiteHandler.middleware = load_middleware().SellerMiddleware(args.seller, args.gateway)
+    authorities = {f"{host}:{args.port}" for host in ("localhost", "127.0.0.1", "[::1]")} | set(args.authority)
+    SiteHandler.middleware = load_middleware().SellerMiddleware(args.seller, args.gateway, authorities=authorities)
     server = DualStackServer(("::", args.port), partial(SiteHandler, directory=str(root)))
     print(f"Site of seller {args.seller} on http://localhost:{args.port} (manifest proxied to {args.gateway}; "
           f"agents on paid pages are sent to the Doubloon network, humans see the page)")
