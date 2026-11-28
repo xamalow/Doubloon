@@ -13,7 +13,7 @@ import secrets
 from dataclasses import dataclass, field
 from typing import Optional
 
-from gateway import llm, p1_bridge
+from gateway import llm, p1_bridge, sellers_bridge
 from gateway.tiers import tiers_by_name
 from shared import config, db
 from shared.events import log_event
@@ -79,8 +79,14 @@ def looks_like_injection(text: str) -> bool:
     return bool(_INJECTION_PATTERNS.search(text))
 
 
-def _sellable_catalog() -> dict[str, dict]:
-    return {c["content_id"]: c for c in p1_bridge.get_catalog() if c["status"] != "excluded"}
+def _sellable_catalog(seller_id: str = sellers_bridge.DEFAULT_SELLER) -> dict[str, dict]:
+    return {c["content_id"]: c for c in sellers_bridge.get_catalog(seller_id) if c["status"] != "excluded"}
+
+
+# Agents outside the bank network (wallet KYA on the per-seller routes) may only buy single facts at the
+# reference price, at most 0.50 USDC per purchase (CLAUDE.md 4.5). Legacy unprefixed sessions keep their rules.
+WALLET_ONLY_TIERS = {"single_fact", "fact"}
+WALLET_ONLY_MAX_USDC = 0.50
 
 
 def _purchase_history(agent_id: str) -> list[dict]:
@@ -109,7 +115,7 @@ def _clarification_already_asked(session_id: str) -> bool:
 
 
 def validate_output(
-    out: SalesAgentOutput, agent_id: str, session_id: str, catalog: dict[str, dict]
+    out: SalesAgentOutput, agent_id: str, session_id: str, catalog: dict[str, dict], mode: str = "legacy"
 ) -> list[str]:
     """Deterministic checks (7.2 step 6). Empty list means the output may reach the buyer."""
     errors: list[str] = []
@@ -147,6 +153,12 @@ def validate_output(
         # The price follows what is delivered: a whole item is delivered, so never below its own tier.
         elif tier and TIER_RANK.get(offer.tier, 0) < TIER_RANK.get(item.get("suggested_tier") or "", 0):
             errors.append(f"tier {offer.tier} is below the tier of {cid} ({item['suggested_tier']})")
+
+    if mode == "wallet":
+        if offer.tier not in WALLET_ONLY_TIERS:
+            errors.append("agents outside the bank network may only buy single facts; offer a single_fact")
+        if offer.price_usdc > WALLET_ONLY_MAX_USDC + 1e-9:
+            errors.append(f"agents outside the bank network may spend at most {WALLET_ONLY_MAX_USDC:.2f} USDC per purchase")
 
     errors.extend(daily_limit_errors(agent_id, offer.content_ids, catalog))
     return errors
@@ -205,7 +217,8 @@ def _prompt(session_id: str, agent_id: str, buyer_message: str, catalog: dict[st
     return "\n\n".join(parts)
 
 
-def handle_message(session_id: str, agent_id: str, buyer_message: str) -> TurnResult:
+def handle_message(session_id: str, agent_id: str, buyer_message: str,
+                   seller_id: str = sellers_bridge.DEFAULT_SELLER, mode: str = "legacy") -> TurnResult:
     db.add_message(session_id, "buyer", buyer_message)
     # What the seller received, so the publisher's view never depends on the buyer's own logs.
     log_event(session_id, "gateway", "buyer_message_received", buyer_message[:120], {"message": buyer_message})
@@ -215,7 +228,7 @@ def handle_message(session_id: str, agent_id: str, buyer_message: str) -> TurnRe
         return _finish(session_id, "refuse", "Negotiation limit reached for this session. Start a new session.",
                        None, rounds, {"reason": "max_session_messages"})
 
-    catalog = _sellable_catalog()
+    catalog = _sellable_catalog(seller_id)
     heuristic_injection = looks_like_injection(buyer_message)
 
     feedback: Optional[list[str]] = None
@@ -238,7 +251,7 @@ def handle_message(session_id: str, agent_id: str, buyer_message: str) -> TurnRe
                       f"Sales agent proposed {out.offer.tier} at {out.offer.price_usdc:.2f} USDC",
                       {"offer": out.offer.model_dump()})
 
-        feedback = validate_output(out, agent_id, session_id, catalog)
+        feedback = validate_output(out, agent_id, session_id, catalog, mode)
         if not feedback:
             break
         log_event(session_id, "gateway", "offer_rejected",
@@ -262,14 +275,14 @@ def handle_message(session_id: str, agent_id: str, buyer_message: str) -> TurnRe
         offer = Offer(offer_id="off_" + secrets.token_hex(4), expires_in_s=config.OFFER_TTL_SECONDS,
                       **out.offer.model_dump())
         db.insert_offer({**offer.model_dump(), "session_id": session_id, "status": "proposed",
-                         "expires_at": db.iso_in(config.OFFER_TTL_SECONDS)})
+                         "expires_at": db.iso_in(config.OFFER_TTL_SECONDS), "seller_id": seller_id})
         log_event(session_id, "gateway", "offer_validated",
                   f"Offer {offer.offer_id} passed all checks: {offer.tier} at {offer.price_usdc:.2f} USDC",
-                  {"offer": offer.model_dump(),
+                  {"offer": offer.model_dump(), "seller_id": seller_id,
                    "checks": ["tier_exists", "price_matches_tier", "content_sellable", "daily_limit", "leak_filter"]})
 
     return _finish(session_id, out.action, out.message_to_buyer, offer, rounds,
-                   {"offer_id": offer.offer_id} if offer else {})
+                   {"offer_id": offer.offer_id, "seller_id": seller_id} if offer else {"seller_id": seller_id})
 
 
 def _finish(session_id: str, action: str, message: str, offer: Optional[Offer], rounds: int,

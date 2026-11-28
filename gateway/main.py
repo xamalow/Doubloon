@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from gateway import p1_bridge
-from gateway.routers import audit, compliance, discovery, events, kya, rules, session
+from gateway.routers import audit, compliance, discovery, events, kya, rules, sellers, session
 from shared import config, db, retention
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -67,7 +67,7 @@ async def security_headers(request: Request, call_next):
     return response
 
 
-for module in (discovery, kya, session, rules, audit, events, compliance):
+for module in (discovery, kya, session, sellers, rules, audit, events, compliance):
     app.include_router(module.router)
 
 for name in OPTIONAL_ROUTERS:
