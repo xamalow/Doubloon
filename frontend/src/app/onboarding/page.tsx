@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { WeBankLogo } from "@/components/shells";
 import { Button, Card, shortHex } from "@/components/ui";
 import * as api from "@/lib/client";
 import { DEMO_SELLER, DEMO_SITE_URL } from "@/lib/config";
@@ -605,8 +606,8 @@ function RulesStep({ tiers, setTiers, onNext }: { tiers: Tier[] | null; setTiers
   );
 }
 
-// Go live: the seller registers with its partner bank. Its payout wallet already exists there (Partner Bank
-// Business), so there is no wallet to connect or address to paste: the bank tells Doubloon where to pay.
+// Go live: the seller registers with its bank, WeBank. Its payout wallet already exists there (WeBank Business),
+// so there is no wallet to connect or address to paste: the bank tells Doubloon where to pay.
 function ActivateStep() {
   const [bank, setBank] = useState<{ wallet: string } | null>(null);
   const [busy, setBusy] = useState<"connect" | "live" | null>(null);
@@ -632,13 +633,7 @@ function ActivateStep() {
       <StepTitle title="Connect your bank" />
       <Card>
         <div className="flex flex-col items-center gap-6 py-6 text-center">
-          <span className="flex items-center gap-3 text-xl font-semibold">
-            <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
-              <rect width="24" height="24" rx="6" fill="#3a5ecf" />
-              <path d="M5 10.5 12 6l7 4.5M7 11v6M10.3 11v6M13.7 11v6M17 11v6M5.5 18h13" stroke="white" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            Partner Bank
-          </span>
+          <WeBankLogo height={40} />
           {!bank ? (
             <Button
               disabled={busy !== null}
@@ -656,7 +651,7 @@ function ActivateStep() {
               }}
               className="px-6 py-3 text-base"
             >
-              {busy === "connect" ? "Connecting…" : "Connect your Partner Bank account"}
+              {busy === "connect" ? "Connecting…" : "Connect your WeBank account"}
             </Button>
           ) : (
             <>

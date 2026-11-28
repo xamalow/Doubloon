@@ -10,7 +10,7 @@ const roles = [
 ];
 
 const screens = [
-  { href: "/bank", title: "Partner Bank", text: "Onboard a company, activate its agent wallet, set the mandate, connect the AI assistant.", scene: "Scene 1" },
+  { href: "/bank", title: "WeBank", text: "Onboard a company, activate its agent wallet, set the mandate, connect the AI assistant.", scene: "Scene 1" },
   { href: "/live", title: "Live", text: "The agent's reasoning, negotiations with each seller, bank checks, on-chain settlement, the cited answer.", scene: "Scenes 2 to 11" },
   { href: "/bank/agent", title: "AI agent wallet", text: "Spent today against the budget, balances per rail, every purchase with its transaction.", scene: "Scene 11" },
   { href: "/directory", title: "Directory", text: "Verified sellers, their published price ranges, and a search over what is for sale. Never a figure.", scene: "Scene 3" },

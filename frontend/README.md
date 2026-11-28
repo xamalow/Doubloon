@@ -4,8 +4,8 @@ One Next.js codebase, four demo apps, one server each:
 
 | App | Port | Who it is for | Screens |
 |---|---|---|---|
-| **Partner Bank** (simulated) | 3001 | Emily Carter, a personal customer | Accounts and recent activity, Agent Wallet (create it, MCP key, recharge, purchases), the approval page, settings |
-| **Partner Bank Business** (simulated) | 3003 | Velstrand Research, the seller's company | Payout wallet, revenue, incoming payments, revenue split |
+| **WeBank** (simulated) | 3001 | Emily Carter, a personal customer | Accounts and recent activity, Agent Wallet (create it, MCP key, recharge, purchases), the approval page, settings |
+| **WeBank Business** (simulated) | 3003 | Velstrand Research, the seller's company | Payout wallet, revenue, incoming payments, revenue split |
 | **Doubloon** | 3000 | A seller (Velstrand Research) | Original home, onboarding of the website, then its account: sales, pricing policy, treasury |
 | **Doubloon network, live** | 3002 | The audience | The live view: the agents' reasoning, negotiation, the bank's checks, settlement, the answer |
 

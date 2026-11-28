@@ -1,12 +1,12 @@
 "use client";
 
-// Headers of the demo apps (NEXT_PUBLIC_APP): Partner Bank (personal), Partner Bank Business (the seller's
-// company), Doubloon for sellers, and the network live view. The bank uses the intended operator's palette,
-// never its name or logo (CLAUDE.md 0.6). What is simulated is stated in the README, not on these screens.
+// Headers of the demo apps (NEXT_PUBLIC_APP): WeBank (personal), WeBank Business (the seller's company), Doubloon
+// for sellers, and the network live view. The bank is shown as WeBank, the competition's organiser (owner's
+// decision, CLAUDE.md 0.6); every app says "Built for hackathon purposes" at the bottom (layout).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CoinMark, Logo } from "@/components/Logo";
-import { DEMO_PERSON, DEMO_SELLER } from "@/lib/config";
+import { BANK_LOGO, DEMO_PERSON, DEMO_SELLER } from "@/lib/config";
 
 function NavLinks({ links }: { links: { href: string; label: string; match: (p: string) => boolean }[] }) {
   const path = usePathname();
@@ -19,6 +19,11 @@ function NavLinks({ links }: { links: { href: string; label: string; match: (p: 
       ))}
     </nav>
   );
+}
+
+export function WeBankLogo({ height = 30 }: { height?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={BANK_LOGO} alt="WeBank" style={{ height, width: "auto" }} />;
 }
 
 export function BankMark({ size = 26 }: { size?: number }) {
@@ -38,12 +43,13 @@ const initials = (name: string) =>
     .slice(0, 2)
     .toUpperCase();
 
-function BankShell({ title, links, who, home }: { title: string; links: { href: string; label: string; match: (p: string) => boolean }[]; who: string; home: string }) {
+function BankShell({ tag, links, who, home }: { tag?: string; links: { href: string; label: string; match: (p: string) => boolean }[]; who: string; home: string }) {
   return (
     <header className="border-b border-border bg-surface">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
         <Link href={home} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
-          <BankMark /> {title}
+          <WeBankLogo />
+          {tag && <span className="rounded-md bg-[var(--brand-red)] px-2 py-0.5 text-xs font-semibold tracking-wide text-white uppercase">{tag}</span>}
         </Link>
         <NavLinks links={links} />
         <span className="ml-auto flex items-center gap-2.5 text-muted">
@@ -58,7 +64,6 @@ function BankShell({ title, links, who, home }: { title: string; links: { href: 
 export function BankHeader() {
   return (
     <BankShell
-      title="Partner Bank"
       home="/bank"
       who={DEMO_PERSON.full}
       links={[
@@ -72,7 +77,7 @@ export function BankHeader() {
 export function BusinessHeader() {
   return (
     <BankShell
-      title="Partner Bank Business"
+      tag="Business"
       home="/business"
       who={`${DEMO_SELLER.name} Ltd`}
       links={[{ href: "/business", label: "Accounts", match: (p) => p === "/" || p.startsWith("/business") }]}
@@ -94,7 +99,7 @@ export function SellerHeader() {
             links={[
               { href: "/dashboard", label: "Sales", match: (p) => p === "/dashboard" },
               { href: "/dashboard/pricing", label: "Pricing policy", match: (p) => p.startsWith("/dashboard/pricing") },
-              { href: "/dashboard/treasury", label: "Treasury", match: (p) => p.startsWith("/dashboard/treasury") },
+              { href: "/dashboard/account", label: "Account", match: (p) => p.startsWith("/dashboard/account") },
             ]}
           />
         )}

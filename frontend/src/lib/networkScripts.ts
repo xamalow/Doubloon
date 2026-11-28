@@ -218,7 +218,7 @@ export function onboardingScene(customerId: string, customerName: string, agentI
       checks: [
         { name: "sanctions_name", ok: true, source: "OFAC SDN list", detail: "no match above the threshold", simulated: false },
         { name: "company_registry", ok: true, source: "GLEIF", detail: "fictional demo company, registry check simulated", simulated: true },
-        { name: "identity_documents", ok: true, source: "Partner Bank (simulated)", detail: "documents of a fictional demo customer, check simulated", simulated: true },
+        { name: "identity_documents", ok: true, source: "WeBank", detail: "documents of a fictional demo customer, check simulated", simulated: true },
       ],
     }),
     step(700, "bank", "customer_verified", `${customerName} is a verified customer`, { customer_id: customerId }),

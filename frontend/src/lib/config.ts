@@ -18,8 +18,10 @@ export const addressUrl = (addr: string) => `${EXPLORER_URL}/address/${addr}`;
 export const DEMO_PERSON = { first: "Emily", full: "Emily Carter" };
 export const DEMO_SELLER = { id: "velstrand", name: "Velstrand Research" };
 
-// Doubloon network (CLAUDE.md 0.6, 8): the bank is a simulated institution, never a real bank's name.
-export const BANK_LABEL = "Partner Bank (simulated)";
+// The partner bank shown in the demo: WeBank, the competition's organiser, by decision of the W4 owner
+// (CLAUDE.md 0.6 updated). Every demo app says "Built for hackathon purposes" at the bottom.
+export const BANK_LABEL = "WeBank";
+export const BANK_LOGO = "/brand/webank-logo.png";
 export const DEMO_FX_CNY_PER_USDC = Number(process.env.NEXT_PUBLIC_DEMO_FX_CNY_PER_USDC || 7.2);
 export const FRONTEND_URL = (process.env.NEXT_PUBLIC_FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
 export const MCP_HTTP_URL = process.env.NEXT_PUBLIC_MCP_URL || "http://localhost:8020/mcp";
