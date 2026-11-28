@@ -78,9 +78,14 @@ def _normalize(text):
     return text.translate(ARABIC_SEPARATORS)
 
 
+# ISO dates (2025-12-31, 2026-03) say when data is valid, they are not figures for sale.
+ISO_DATE = re.compile(r"(?<![\w.,])(?:19|20)\d{2}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?(?!\w|[.,]\d)")
+
+
 def extract_numbers(text):
     """[(token after normalization, set of canonical values)] for every number in text."""
-    return [(m.group(0), _interpretations(m.group(0))) for m in NUMBER.finditer(_normalize(text))]
+    text = ISO_DATE.sub(" ", _normalize(text))
+    return [(m.group(0), _interpretations(m.group(0))) for m in NUMBER.finditer(text)]
 
 
 def build_index(paid_texts, public_texts=()):

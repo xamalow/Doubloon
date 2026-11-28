@@ -4,6 +4,10 @@ Public API used by the other roles:
     get_catalog(status=None) -> list[dict]       metadata only, never raw text
     get_content(content_ids) -> dict[id, text]   refuses excluded or unknown ids
     get_preview_text(content_id) -> str | None   owner preview, excluded included
+
+Every write is mirrored into seller velstrand's network catalog
+(sellers.legacy.mirror_to_network), so `sellers.registry` and the unprefixed
+routes always serve the same items.
 """
 import json
 from contextlib import closing
@@ -89,6 +93,23 @@ def replace_catalog(items, contents, sources=None):
                              [(cid, url) for cid, url in sources.items() if url])
         conn.commit()
     _invalidate_leak_index()
+    _mirror(lambda legacy: legacy.mirror_to_network())
+
+
+def _mirror(action):
+    """Keep seller velstrand's network catalog (sellers/catalog_v2) in step with these tables."""
+    try:
+        from sellers import legacy
+    except ModuleNotFoundError:
+        return
+    action(legacy)
+
+
+def get_all_content():
+    """{content_id: raw_text} of every stored item. Used to mirror the catalog into the network."""
+    init_db()
+    with closing(get_connection()) as conn:
+        return {r["content_id"]: r["raw_text"] for r in conn.execute("SELECT content_id, raw_text FROM content")}
 
 
 def get_sources():
@@ -133,6 +154,7 @@ def set_status(content_id, status):
     if cur.rowcount == 0:
         return None
     _invalidate_leak_index()
+    _mirror(lambda legacy: legacy.mirror_status(content_id, status))
     return get_catalog_item(content_id)
 
 
