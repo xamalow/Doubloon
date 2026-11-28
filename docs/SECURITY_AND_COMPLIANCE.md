@@ -228,4 +228,34 @@ These are already documented in [SECURITY_P3.md](../payments/docs/SECURITY_P3.md
 | 5 | Manifest trust is trust on first use (see 3.1). | post-hackathon |
 | 6 | npm alerts in the WalletConnect dependencies (see 3.4). | after the wagmi upgrade |
 | 7 | Watermark: a deterrent, not DRM (see 3.3). | accepted |
-| 8 | The audit chain lives in the same database it protects: tampering is detectable, not prevented. Anchoring the head on-chain closes this. | script ready, needs gas |
+| 8 | The audit chain lives in the same database it protects: tampering is detectable, not prevented. Anchoring the head on-chain closes this. | **done** (28 Nov): `POST /bank/audit/anchor` writes the head to the AuditAnchor contract on Base Sepolia, see section 8 |
+
+
+---
+
+## 8. Bank layer (W3, 28 Nov 2026)
+
+The Partner Bank is a simulated institution with real infrastructure (`bank/`, `contracts/`). It holds the agents'
+wallets, so it adds custody, identity and on-chain controls on top of everything above. Details, permission tiers and
+risks: [payments/docs/SECURITY_P3.md](../payments/docs/SECURITY_P3.md) section 5. Evidence:
+[payments/docs/ONCHAIN_EVIDENCE_BANK.md](../payments/docs/ONCHAIN_EVIDENCE_BANK.md).
+
+| Control | What it does | Where | Real or simulated |
+|---|---|---|---|
+| KYC/KYB at onboarding | Customer names screened against the official OFAC SDN list (downloaded from the US Treasury, about 19,600 entries, fuzzy match); companies checked in the GLEIF registry; onboarding fails closed when the list is not loaded | `bank/kyc.py`, `scripts/update_sdn.py` | Real; documents of the fictional demo customers are simulated and flagged so |
+| Custodial agent wallets | One real wallet per agent and per seller, encrypted keystore (mode 600), password in the Keychain; no API, event or log ever returns a key (tested) | `bank/wallets.py` | Real |
+| KYA badge | Short-lived ES256 JWT (15 min) signed by the bank, public JWKS, revocable; checked against the on-chain AgentRegistry | `bank/credentials.py`, `AgentRegistry` | Real |
+| Mandate | Cap per purchase, daily budget, categories, rails, expiry, velocity, structuring; checked before every signature | `bank/mandates.py` | Real |
+| On-chain daily cap | The mandate's daily budget, enforced again by the settlement contract per agent and token: a compromised bank server still cannot settle more | `DoubloonSettlement.setDailyCap` | Real |
+| Compliance before payment | KYC status, sanctions on both wallets, seller active, licence, data labels (personal and restricted data blocked) | `bank/compliance.py` | Real |
+| Payment terms | The 402 must match the offer exactly (amount, asset, network, scheme, payTo = registry wallet) before the bank signs | `bank/rails.py` | Real |
+| Human approval | Above the threshold, in the AI assistant (MCP elicitation, the model cannot answer it); above the passkey threshold, a WebAuthn assertion bound to the exact payment terms | `bank/approvals.py` | Real |
+| Connector tokens | Scoped to one agent, stored hashed, revoked with the agent; a Bearer header that is not a live token gets 401 and never falls back to owner rights | `bank/router.py` | Real |
+| Settlement | Data delivered only after on-chain settlement; one transaction pays every party of a split; each EIP-3009 authorization usable once | `DoubloonSettlement`, `DCNYToken` | Real (test tokens) |
+| Audit anchoring | Head of the SHA-256 audit chain written on-chain | `AuditAnchor`, `POST /bank/audit/anchor` | Real |
+
+Open items of the bank layer: a local process sending no Bearer header is treated as the bank owner when
+`BANK_OWNER_TOKEN` is empty (set it whenever anything untrusted runs on the demo machine); the bank's operating keys
+are hot keys (production: HSM or managed key service); x402 USDC payments to a single seller do not go through the
+settlement contract, so the on-chain cap covers contract settlements only; the institution and its fiat money are
+simulated.
