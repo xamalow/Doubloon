@@ -11,6 +11,9 @@ import type { BankAgent, ConnectorToken, NetworkCatalogItem, PriceRange, SellerC
 const field = "rounded-xl border border-border bg-surface px-4 py-3 outline-none focus:border-accent";
 const primary = "btn-brand press rounded-xl bg-accent px-6 py-3 font-medium text-white disabled:opacity-40";
 
+// Where the repository is on the demo laptop (set by scripts/demo-apps.mjs); a placeholder elsewhere.
+const REPO_DIR = process.env.NEXT_PUBLIC_REPO_DIR || "/path/to/Doubloon";
+
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function remembered(key: string): number | null {
@@ -155,8 +158,8 @@ export function McpKeyCard({ agentId, initial, onCopied }: { agentId: string; in
         {
           mcpServers: {
             doubloon: {
-              command: "/path/to/Doubloon/.venv/bin/python",
-              args: ["/path/to/Doubloon/buyer-mcp/server.py"],
+              command: `${REPO_DIR}/.venv/bin/python`,
+              args: [`${REPO_DIR}/buyer-mcp/server.py`],
               env: { DOUBLOON_CONNECTOR_TOKEN: token.token, GATEWAY_URL: GATEWAY_URL || "http://localhost:8000" },
             },
           },

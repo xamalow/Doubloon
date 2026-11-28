@@ -6,6 +6,7 @@
 // app holds the shared mock state and the other two connect to it, so a purchase played in the live view
 // shows up on the bank account.
 import { spawn } from "node:child_process";
+import { resolve } from "node:path";
 
 const mock = process.argv.includes("--mock");
 // --public: the apps are served on https://<app>.<domain> through the Cloudflare tunnel (behind Cloudflare Access).
@@ -21,6 +22,8 @@ const apps = [
   { app: "live", port: 3002 },
 ];
 const shared = {
+  // The repository on this machine, so "Copy MCP configuration" gives paths that work as they are.
+  NEXT_PUBLIC_REPO_DIR: publicMode ? "" : resolve(process.cwd(), ".."),
   // Changes with every launch, so the screens start the demo story again (seller registration first).
   NEXT_PUBLIC_DEMO_RUN: String(Date.now()),
   NEXT_PUBLIC_BANK_APP_URL: appUrl("bank", 3001),
