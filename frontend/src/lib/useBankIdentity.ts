@@ -39,14 +39,13 @@ export function useBankIdentity() {
     (async () => {
       let cur = read();
       // A remembered id may point to a customer or agent that no longer exists (fresh database, mock reload).
-      // Both checks at once (each is a round trip to the bank). A closed (revoked) wallet is gone for the screens:
-      // the next one is created from Agent Wallet.
-      const [customerOk, agentOk] = await Promise.all([
-        cur.customerId ? api.getCustomer(cur.customerId).then(() => true, () => false) : false,
-        cur.agentId ? api.getAgent(cur.agentId).then((a) => a.status === "active", () => false) : false,
-      ]);
-      if (!customerOk) cur = { customerId: null, agentId: null };
-      else if (!agentOk) cur = { ...cur, agentId: null };
+      if (cur.customerId) await api.getCustomer(cur.customerId).catch(() => (cur = { customerId: null, agentId: null }));
+      // A closed (revoked) wallet is gone for the screens: the next one is created from Agent Wallet.
+      if (cur.agentId)
+        await api.getAgent(cur.agentId).then(
+          (a) => a.status !== "active" && (cur = { ...cur, agentId: null }),
+          () => (cur = { ...cur, agentId: null }),
+        );
       try {
         if (!cur.customerId) {
           // Sellers are bank customers too: prefer the customer who already has an agent wallet (the buyer).
