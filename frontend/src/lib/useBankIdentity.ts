@@ -50,7 +50,8 @@ export function useBankIdentity() {
         if (!cur.customerId) {
           // Sellers are bank customers too: prefer the customer who already has an agent wallet (the buyer).
           const customers = await api.listCustomers();
-          let chosen = customers[0]?.customer_id ?? null;
+          // Without any agent yet (a demo reset to nothing), the personal customer is the one using the bank app.
+          let chosen = (customers.find((c) => c.type === "person") ?? customers[0])?.customer_id ?? null;
           for (const c of customers) {
             if ((await api.listAgents(c.customer_id).catch(() => [])).length) {
               chosen = c.customer_id;

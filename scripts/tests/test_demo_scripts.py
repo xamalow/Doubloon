@@ -222,6 +222,17 @@ def test_reset_with_fresh_agent_creates_a_new_wallet_and_keeps_the_old_keystore(
     assert li_rows() == (1, 1)
 
 
+def test_reset_with_no_agent_leaves_only_the_customer(demo_env, monkeypatch, capsys):
+    """The demo starts from nothing: sellers and Emily as a verified customer, no agent wallet for anyone."""
+    seeded_state()
+    monkeypatch.setattr(demo_reset, "gateway_up", lambda url: False)
+    assert demo_reset.main(["--yes", "--no-agent"]) == 0
+    assert count("SELECT 1 FROM bank_agents") == 0
+    assert count("SELECT 1 FROM bank_customers WHERE name = ? AND type = 'person'", (demo_reset.demo_seed.DEMO_PERSON,)) == 1
+    assert li_rows() == (0, 0)
+    assert "no agent wallet" in capsys.readouterr().out
+
+
 def test_reset_on_an_empty_machine_just_seeds(demo_env, monkeypatch):
     monkeypatch.setattr(demo_reset, "gateway_up", lambda url: False)
     assert demo_reset.main(["--yes"]) == 0
