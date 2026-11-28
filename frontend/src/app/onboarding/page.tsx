@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BankCrest } from "@/components/shells";
+import { markRegistered } from "@/lib/registration";
 import { Button, Card, shortHex } from "@/components/ui";
 import * as api from "@/lib/client";
 import { DEMO_SELLER, DEMO_SITE_URL } from "@/lib/config";
@@ -653,11 +654,7 @@ function GoLiveStep() {
               try {
                 await api.setWallet(wallet);
                 await api.activate();
-                try {
-                  localStorage.setItem("doubloon.registered", "1");
-                } catch {
-                  // the business home still shows Doubloon once the first sale arrives
-                }
+                markRegistered();
                 setLive(true);
               } catch (e) {
                 setError(String(e));

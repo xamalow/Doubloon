@@ -21,6 +21,8 @@ const apps = [
   { app: "live", port: 3002 },
 ];
 const shared = {
+  // Changes with every launch, so the screens start the demo story again (seller registration first).
+  NEXT_PUBLIC_DEMO_RUN: String(Date.now()),
   NEXT_PUBLIC_BANK_APP_URL: appUrl("bank", 3001),
   NEXT_PUBLIC_SELLER_APP_URL: appUrl("app", 3000),
   NEXT_PUBLIC_LIVE_APP_URL: appUrl("live", 3002),
