@@ -90,6 +90,33 @@
   text-shadow: 0 1px 1px rgb(10 20 51 / 0.45);
 }
 
+/* "Your site is live": a navy medal springs in, its check draws itself, two rings ripple out, then the text rises. */
+@keyframes live-badge {
+  0% { transform: scale(0.4); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes live-check {
+  from { stroke-dashoffset: 24; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes live-ring {
+  0% { transform: scale(0.9); opacity: 0.55; }
+  100% { transform: scale(2.3); opacity: 0; }
+}
+@keyframes live-up {
+  from { transform: translateY(10px); opacity: 0; filter: blur(4px); }
+  to { transform: none; opacity: 1; filter: none; }
+}
+.live-badge { animation: live-badge 0.6s cubic-bezier(0.2, 0.9, 0.25, 1.2) both; }
+.live-check { stroke-dasharray: 24; animation: live-check 0.45s 0.35s ease-out both; }
+.live-ring { border: 2px solid var(--accent); animation: live-ring 1.4s 0.25s cubic-bezier(0.2, 0.7, 0.3, 1) both; }
+.live-up { animation: live-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@media (prefers-reduced-motion: reduce) {
+  .live-badge, .live-check, .live-ring, .live-up { animation: none !important; }
+  .live-ring { display: none; }
+}
+
 /* Keyboard focus stays visible on the bank screens. */
 .theme-bank :focus-visible {
   outline: 2px solid var(--accent);

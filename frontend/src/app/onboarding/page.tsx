@@ -620,10 +620,18 @@ function GoLiveStep() {
 
   if (live) {
     return (
-      <div className="animate-pop py-10 text-center">
-        <div className="text-6xl">🎉</div>
-        <h1 className="mt-5 text-3xl font-semibold">Your site is live</h1>
-        <div className="mt-8">
+      <div className="py-12 text-center">
+        <div className="relative mx-auto size-24">
+          <span className="live-ring absolute inset-0 rounded-full" />
+          <span className="live-ring absolute inset-0 rounded-full" style={{ animationDelay: "0.7s" }} />
+          <span className="live-badge btn-brand absolute inset-0 grid place-items-center rounded-full shadow-glow">
+            <svg viewBox="0 0 24 24" className="size-11" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path className="live-check" d="M5 12.5 10 17.5 19 7" />
+            </svg>
+          </span>
+        </div>
+        <h1 className="live-up mt-8 text-3xl font-semibold tracking-tight" style={{ animationDelay: "0.55s" }}>Your site is live</h1>
+        <div className="live-up mt-8" style={{ animationDelay: "0.75s" }}>
           <Link href="/dashboard" className="btn-brand press rounded-xl bg-accent px-6 py-3 font-medium text-white">
             Go to your dashboard
           </Link>
