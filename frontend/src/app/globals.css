@@ -27,7 +27,15 @@
   --warn: #b26a00;
   --bad: #c0262d;
   color-scheme: light;
+  /* A faint grid of dots: a map of the network, not a page. */
+  background-image: radial-gradient(circle, color-mix(in srgb, #2b4170 13%, transparent) 1px, transparent 1.2px);
+  background-size: 22px 22px;
 }
+
+@keyframes flow-slow {
+  to { stroke-dashoffset: -18; }
+}
+.animate-flow-slow { animation: flow-slow 2.4s linear infinite; }
 
 @keyframes pulse-ring {
   0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
