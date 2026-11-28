@@ -1,7 +1,13 @@
+"use client";
+
 import Link from "next/link";
+import { useEffect, useState } from "react";
+import { AnimatedBalance, CardChip, ProofLink } from "@/components/bankWidgets";
+import { when } from "@/components/payments";
+import * as api from "@/lib/client";
+import type { CustomerAccount, SellerTreasury } from "@/lib/types";
 import { CoinMark } from "@/components/Logo";
-import { BankCrest } from "@/components/shells";
-import { APP, BANK_LABEL } from "@/lib/config";
+import { APP, BANK_LABEL, DEMO_SELLER } from "@/lib/config";
 import { DEMO_MISSION } from "@/lib/networkMocks";
 
 const roles = [
@@ -79,25 +85,104 @@ function NetworkHome() {
   );
 }
 
-// Doubloon for sellers, a WeBank service: registration starts with the seller's WeBank business account.
+// WeBank Business, the seller company's banking home (seller app): its USD business account, its activity, and
+// Doubloon as a service of the bank: "Register" starts the Doubloon onboarding; once registered, its earnings show here.
 function SellerHome() {
+  const [account, setAccount] = useState<CustomerAccount | null>(null);
+  const [t, setT] = useState<SellerTreasury | null>(null);
+  const [registered, setRegistered] = useState(false);
+
+  useEffect(() => {
+    try {
+      setRegistered(localStorage.getItem("doubloon.registered") === "1");
+    } catch {
+      // storage blocked: registration shows once the first sale arrives
+    }
+    const load = () => {
+      api.getBusinessAccount(DEMO_SELLER.id).then(setAccount, () => setAccount(null));
+      api.getTreasury(DEMO_SELLER.id).then(setT, () => setT(null));
+    };
+    load();
+    const timer = setInterval(load, 4000);
+    return () => clearInterval(timer);
+  }, []);
+
+  const isMember = registered || !!t?.sales?.length;
+  const activity = [
+    ...(account?.movements ?? []).map((m, i) => ({ key: `m${i}`, ts: m.ts, title: m.note || m.kind, amount: m.amount, unit: "USD", tx: null as string | null, doubloon: false })),
+    ...(t?.sales ?? []).map((x) => ({ key: x.payment_id, ts: x.ts, title: "Doubloon · data sale to an AI agent", amount: x.amount_usdc, unit: "USDC", tx: x.tx_hash, doubloon: true })),
+  ].sort((a, b) => (a.ts < b.ts ? 1 : -1));
+  const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
   return (
-    <div className="relative flex min-h-[72vh] flex-col items-center justify-center overflow-hidden text-center">
-      <div className="pointer-events-none absolute -top-24 left-1/2 size-[520px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" />
-      <div className="animate-float">
-        <BankCrest size={64} />
+    <div className="space-y-7">
+      <h1 className="text-3xl font-semibold tracking-tight">{DEMO_SELLER.name} Ltd</h1>
+      <div className="grid gap-5 md:grid-cols-2">
+        <section className="card-brand lift rounded-2xl p-7 text-white">
+          <div className="flex items-start justify-between">
+            <span className="text-lg">Business account</span>
+            <CardChip />
+          </div>
+          <div className="mt-1 text-sm text-white/70">•••• 4410</div>
+          <div className="mt-8 text-4xl font-semibold">
+            {account ? <AnimatedBalance value={account.balance} storageKey="business.usd" /> : <AnimatedBalance value={t?.balances.usdc_base ?? null} storageKey="business.usdc" />}
+          </div>
+          <div className="text-white/80">{account ? "USD" : "USDC"}</div>
+        </section>
+
+        {isMember ? (
+          <section className="lift rounded-2xl border border-border bg-surface p-7 shadow-soft">
+            <div className="flex items-center justify-between">
+              <span className="flex items-center gap-2 text-lg">
+                <CoinMark size={20} /> Doubloon
+              </span>
+              <span className="rounded-full bg-ok/10 px-3 py-0.5 text-sm text-ok">Live</span>
+            </div>
+            <div className="mt-8 text-4xl font-semibold">
+              <AnimatedBalance value={t?.balances.usdc_base ?? null} storageKey="business.doubloon" />
+            </div>
+            <div className="text-muted">USDC earned from AI agents</div>
+            <Link href="/dashboard" className="btn-brand press mt-6 inline-block rounded-xl px-6 py-3 font-medium text-white">
+              Open Doubloon
+            </Link>
+          </section>
+        ) : (
+          <section className="lift relative overflow-hidden rounded-2xl border border-border bg-surface p-7 shadow-soft">
+            <div className="pointer-events-none absolute -right-10 -top-10 size-40 rounded-full bg-accent/10 blur-2xl" />
+            <span className="flex items-center gap-2 text-lg">
+              <CoinMark size={20} /> Doubloon
+            </span>
+            <div className="mt-5 text-2xl font-semibold tracking-tight">Sell your data to AI agents</div>
+            <Link href="/onboarding" className="btn-brand press mt-7 inline-block rounded-xl px-6 py-3 font-medium text-white">
+              Register
+            </Link>
+          </section>
+        )}
       </div>
-      <div className="animate-rise mt-6 flex items-center gap-2 text-muted" style={{ animationDelay: "80ms" }}>
-        <CoinMark size={18} /> <span className="font-medium text-foreground">Doubloon</span> · by WeBank
-      </div>
-      <h1 className="animate-rise mt-5 text-5xl font-semibold tracking-tight sm:text-6xl" style={{ animationDelay: "160ms" }}>
-        Sell your data
-        <br />
-        <span className="bg-gradient-to-r from-accent to-[var(--brand-navy,#101a33)] bg-clip-text text-transparent">to AI agents.</span>
-      </h1>
-      <Link href="/onboarding" className="animate-rise btn-brand press mt-12 rounded-2xl bg-accent px-8 py-4 text-lg font-medium text-white" style={{ animationDelay: "240ms" }}>
-        Register with WeBank Business
-      </Link>
+
+      <section className="rounded-2xl border border-border bg-surface shadow-soft">
+        <div className="border-b border-border px-7 py-4 text-lg">Activity</div>
+        {!activity.length ? (
+          <p className="px-7 py-12 text-center text-muted">Nothing yet.</p>
+        ) : (
+          <ul className="divide-y divide-border/70">
+            {activity.map((a, i) => (
+              <li key={a.key} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className="animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50">
+                <span className={`grid size-10 shrink-0 place-items-center rounded-full ${a.doubloon ? "bg-accent/10" : "bg-surface-2"}`}>{a.doubloon ? <CoinMark size={18} /> : a.amount >= 0 ? "↓" : "↗"}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{a.title}</span>
+                  <span className="block text-sm text-muted">{when(new Date(a.ts))}</span>
+                </span>
+                <span className={`shrink-0 font-medium tabular-nums ${a.amount >= 0 ? "text-ok" : ""}`}>
+                  {a.amount >= 0 ? "+" : "−"}
+                  {money(Math.abs(a.amount))} {a.unit}
+                </span>
+                <span className="w-4 shrink-0 text-center">{a.tx && <ProofLink hash={a.tx} />}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

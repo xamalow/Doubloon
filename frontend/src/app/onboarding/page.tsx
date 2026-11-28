@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BankCrest, WeBankLogo } from "@/components/shells";
+import { BankCrest } from "@/components/shells";
 import { Button, Card, shortHex } from "@/components/ui";
 import * as api from "@/lib/client";
 import { DEMO_SELLER, DEMO_SITE_URL } from "@/lib/config";
@@ -10,14 +10,13 @@ import { mockRulesText } from "@/lib/mocks";
 import type { CatalogItem, CatalogStatus, Tier } from "@/lib/types";
 import { useEventStream } from "@/lib/useEventStream";
 
-// Everything starts at the bank: the seller signs in with its WeBank business account first.
-const STEPS = ["Bank", "Website", "Content", "Prices", "Live"];
+// The seller starts from its WeBank Business space (already signed in): website, content, prices, live.
+const STEPS = ["Website", "Content", "Prices", "Live"];
 
 export default function Onboarding() {
   const [step, setStep] = useState(0);
   const [catalog, setCatalog] = useState<CatalogItem[]>([]);
   const [tiers, setTiers] = useState<Tier[] | null>(null);
-  const [wallet, setWallet] = useState<string | null>(null);
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -41,24 +40,16 @@ export default function Onboarding() {
       </ol>
 
       {step === 0 && (
-        <BankStep
-          onDone={(w) => {
-            setWallet(w);
+        <ScanStep
+          onDone={async () => {
+            setCatalog(await api.getCatalog());
             setStep(1);
           }}
         />
       )}
-      {step === 1 && (
-        <ScanStep
-          onDone={async () => {
-            setCatalog(await api.getCatalog());
-            setStep(2);
-          }}
-        />
-      )}
-      {step === 2 && <CatalogStep catalog={catalog} setCatalog={setCatalog} onNext={() => setStep(3)} />}
-      {step === 3 && <RulesStep tiers={tiers} setTiers={setTiers} onNext={() => setStep(4)} />}
-      {step === 4 && wallet && <GoLiveStep wallet={wallet} />}
+      {step === 1 && <CatalogStep catalog={catalog} setCatalog={setCatalog} onNext={() => setStep(2)} />}
+      {step === 2 && <RulesStep tiers={tiers} setTiers={setTiers} onNext={() => setStep(3)} />}
+      {step === 3 && <GoLiveStep />}
     </div>
   );
 }
@@ -616,62 +607,12 @@ function RulesStep({ tiers, setTiers, onNext }: { tiers: Tier[] | null; setTiers
   );
 }
 
-// Step 1: the seller signs in with its WeBank business account. Its payout wallet already exists there, so there
-// is no wallet to connect or address to paste: the bank tells Doubloon where to pay.
-function BankStep({ onDone }: { onDone: (wallet: string) => void }) {
-  const [account, setAccount] = useState<{ wallet: string } | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  return (
-    <>
-      <StepTitle title="Sign in with your bank" />
-      <Card>
-        <div className="flex flex-col items-center gap-7 py-8 text-center">
-          <div className="animate-float">
-            <WeBankLogo height={44} />
-          </div>
-          {!account ? (
-            <Button
-              disabled={busy}
-              onClick={async () => {
-                setBusy(true);
-                setError(null);
-                try {
-                  const t = await api.getTreasury(DEMO_SELLER.id);
-                  setAccount({ wallet: t.wallet_address });
-                } catch (e) {
-                  setError(String(e));
-                } finally {
-                  setBusy(false);
-                }
-              }}
-              className="px-7 py-3 text-base"
-            >
-              {busy ? "Connecting…" : "Continue with WeBank Business"}
-            </Button>
-          ) : (
-            <>
-              <div className="animate-pop flex items-center gap-4 rounded-2xl border border-border bg-surface-2/60 px-6 py-4 text-left shadow-soft">
-                <span className="grid size-11 place-items-center rounded-full bg-ok/15 text-lg text-ok">✓</span>
-                <span>
-                  <span className="block font-medium">{DEMO_SELLER.name} Ltd</span>
-                  <span className="block text-sm text-muted">WeBank Business · •••• 7731</span>
-                </span>
-              </div>
-              <Button onClick={() => onDone(account.wallet)} className="px-7 py-3 text-base">
-                Continue
-              </Button>
-            </>
-          )}
-          {error && <p className="text-sm text-bad">{error}</p>}
-        </div>
-      </Card>
-    </>
-  );
-}
-
-// Last step: go live. Sales are paid to the WeBank business account connected at the start.
-function GoLiveStep({ wallet }: { wallet: string }) {
+// Last step: go live. Sales are paid to the company's WeBank business account, read from the bank.
+function GoLiveStep() {
+  const [wallet, setWallet] = useState<string | null>(null);
+  useEffect(() => {
+    api.getTreasury(DEMO_SELLER.id).then((t) => setWallet(t.wallet_address), () => setWallet(null));
+  }, []);
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -699,18 +640,24 @@ function GoLiveStep({ wallet }: { wallet: string }) {
             <BankCrest size={30} />
             <span>
               <span className="block font-medium">Paid to WeBank Business</span>
-              <span className="block font-mono text-sm text-muted">{shortHex(wallet)}</span>
+              <span className="block font-mono text-sm text-muted">{wallet ? shortHex(wallet) : "…"}</span>
             </span>
           </div>
           <Button
             variant="ok"
-            disabled={busy}
+            disabled={busy || !wallet}
             onClick={async () => {
+              if (!wallet) return;
               setBusy(true);
               setError(null);
               try {
                 await api.setWallet(wallet);
                 await api.activate();
+                try {
+                  localStorage.setItem("doubloon.registered", "1");
+                } catch {
+                  // the business home still shows Doubloon once the first sale arrives
+                }
                 setLive(true);
               } catch (e) {
                 setError(String(e));

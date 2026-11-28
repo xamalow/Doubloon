@@ -5,7 +5,7 @@
 // the last value seen, and what happened since the last visit is highlighted.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatedBalance, ProofLink, RechargePanel } from "@/components/bankWidgets";
+import { AnimatedBalance, CardChip, ProofLink, RechargePanel } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import { DEMO_PERSON } from "@/lib/config";
@@ -138,7 +138,10 @@ export default function BankHome() {
 
       <div className="grid gap-5 md:grid-cols-2">
         <section className="card-brand shadow-glow rounded-2xl p-7 text-white">
-          <div className="text-lg">Current account</div>
+          <div className="flex items-start justify-between">
+            <span className="text-lg">Current account</span>
+            <CardChip />
+          </div>
           <div className="mt-10 text-4xl font-semibold">
             <AnimatedBalance value={account?.balance ?? null} storageKey="bank.account" />
           </div>
