@@ -93,7 +93,7 @@ function SellerHome() {
       <h1 className="animate-rise mt-5 text-5xl font-semibold tracking-tight sm:text-6xl" style={{ animationDelay: "160ms" }}>
         Sell your data
         <br />
-        <span className="bg-gradient-to-r from-accent to-[var(--brand-navy,#0b1f5c)] bg-clip-text text-transparent">to AI agents.</span>
+        <span className="bg-gradient-to-r from-accent to-[var(--brand-navy,#101a33)] bg-clip-text text-transparent">to AI agents.</span>
       </h1>
       <Link href="/onboarding" className="animate-rise btn-brand press mt-12 rounded-2xl bg-accent px-8 py-4 text-lg font-medium text-white" style={{ animationDelay: "240ms" }}>
         Register with WeBank Business

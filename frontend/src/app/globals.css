@@ -21,7 +21,7 @@
   --border: #1d2b52;
   --foreground: #e6ecff;
   --muted: #8a98c2;
-  --accent: #5b7cff;
+  --accent: #7f96cc;
   --ok: #34d399;
   --warn: #fbbf24;
   --bad: #f87171;
@@ -46,19 +46,19 @@
 }
 .animate-highlight { animation: highlight 2.4s ease-out both; }
 
-/* WeBank: palette of webank.com (blue #3A5ECF, navy #03091B, light backgrounds) and of its logo (red "We"). */
+/* WeBank in the demo: metallic navy blues on a soft grey-blue background (not plain white). */
 .theme-bank {
-  --brand-red: #e60012;
-  --brand-navy: #0b1f5c;
-  --background: #f3f6fb;
-  --surface: #ffffff;
-  --surface-2: #eaf1fb;
-  --border: #e1e7f0;
-  --foreground: #0a1433;
-  --muted: #64708a;
-  --accent: #3a5ecf;
-  --ok: #10a37f;
-  background-image: radial-gradient(1200px 500px at 85% -10%, #dfe8fb 0%, transparent 60%), radial-gradient(900px 400px at -10% 0%, #fde8ea 0%, transparent 55%);
+  --brand-navy: #101a33;
+  --brand-steel: #5a6c92;
+  --background: #e5e9f0;
+  --surface: #f9fafc;
+  --surface-2: #edf0f5;
+  --border: #d5dbe5;
+  --foreground: #0e1628;
+  --muted: #5d6779;
+  --accent: #2b4170;
+  --ok: #138a6b;
+  background-image: radial-gradient(1100px 520px at 85% -12%, #d3dae6 0%, transparent 60%), radial-gradient(900px 420px at -10% 0%, #dde2ea 0%, transparent 55%);
   background-attachment: fixed;
 }
 
@@ -86,13 +86,15 @@
   transform: scale(0.97);
 }
 .btn-brand {
-  background-image: linear-gradient(135deg, #4c6fe0 0%, var(--accent) 45%, var(--brand-navy, #0b1f5c) 100%);
-  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+  background-image: linear-gradient(135deg, #5a6c92 0%, #2b4170 45%, #101a33 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 8px 20px -8px rgb(16 26 51 / 0.55);
 }
 .card-brand {
   position: relative;
   overflow: hidden;
-  background-image: linear-gradient(135deg, #4c6fe0 0%, #3a5ecf 40%, #0b1f5c 100%);
+  /* metallic navy: a diagonal light streak over a steel-to-navy gradient */
+  background-image: linear-gradient(115deg, transparent 28%, rgb(255 255 255 / 0.09) 42%, transparent 58%), linear-gradient(135deg, #56688f 0%, #2b4170 42%, #101a33 100%);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
 }
 .card-brand::after {
   content: "";
@@ -110,8 +112,8 @@
   left: 0;
   top: 0;
   bottom: 0;
-  width: 4px;
-  background: var(--brand-red, #e60012);
+  width: 3px;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.08));
 }
 @keyframes drift {
   from { transform: translate(0, 0) rotate(0deg); }

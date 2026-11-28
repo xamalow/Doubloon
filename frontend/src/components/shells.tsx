@@ -21,20 +21,24 @@ function NavLinks({ links }: { links: { href: string; label: string; match: (p: 
   );
 }
 
-// The bank's crest: a modern shield (ours, not the bank's logo), with the name next to it.
+// The bank's mark: a sober monogram in metallic navy (ours, not the bank's logo), with the name next to it.
 export function BankCrest({ size = 30 }: { size?: number }) {
   return (
-    <svg width={size} height={(size * 36) / 32} viewBox="0 0 32 36" aria-hidden="true" className="drop-shadow-[0_4px_8px_rgba(58,94,207,0.35)]">
+    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="drop-shadow-[0_3px_6px_rgba(16,26,51,0.35)]">
       <defs>
-        <linearGradient id="crest-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#5b7ff0" />
-          <stop offset=".5" stopColor="#3a5ecf" />
-          <stop offset="1" stopColor="#0b1f5c" />
+        <linearGradient id="mark-g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#6a7ca3" />
+          <stop offset=".45" stopColor="#2b4170" />
+          <stop offset="1" stopColor="#101a33" />
+        </linearGradient>
+        <linearGradient id="mark-s" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#c9d1de" />
         </linearGradient>
       </defs>
-      <path d="M16 1 30 6v11c0 9-6.5 15.5-14 18C8.5 32.5 2 26 2 17V6Z" fill="url(#crest-g)" />
-      <path d="M10.5 7.6 16 5.8l5.5 1.8" fill="none" stroke="#e60012" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M9 13l3.4 11L16 15.5 19.6 24 23 13" fill="none" stroke="#fff" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#mark-g)" />
+      <path d="M2 9a8 8 0 0 1 8-8h12a8 8 0 0 1 8 8v2C22 7 10 7 2 11Z" fill="#ffffff" opacity=".12" />
+      <path d="M8.5 11.5 11.8 21 16 13.6 20.2 21 23.5 11.5" fill="none" stroke="url(#mark-s)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
@@ -43,7 +47,7 @@ export function WeBankLogo({ height = 30 }: { height?: number }) {
   return (
     <span className="flex items-center gap-2.5">
       <BankCrest size={Math.round(height * 0.95)} />
-      <span className="font-semibold tracking-tight text-[var(--brand-navy,#0b1f5c)]" style={{ fontSize: Math.round(height * 0.66) }}>
+      <span className="font-semibold tracking-tight text-[var(--brand-navy,#101a33)]" style={{ fontSize: Math.round(height * 0.66) }}>
         WeBank
       </span>
     </span>
@@ -73,7 +77,7 @@ function BankShell({ tag, links, who, home }: { tag?: string; links: { href: str
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
         <Link href={home} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
           <WeBankLogo />
-          {tag && <span className="rounded-md bg-[var(--brand-red)] px-2 py-0.5 text-xs font-semibold tracking-wide text-white uppercase">{tag}</span>}
+          {tag && <span className="rounded-md bg-[var(--brand-steel,#5a6c92)] px-2 py-0.5 text-xs font-semibold tracking-wide text-white uppercase">{tag}</span>}
         </Link>
         <NavLinks links={links} />
         <span className="ml-auto flex items-center gap-2.5 text-muted">
