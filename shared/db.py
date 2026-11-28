@@ -1,4 +1,4 @@
-"""SQLite access shared by every component. Owned by P2.
+"""Database access shared by every component (SQLite by default, Postgres behind DATABASE_URL). Owned by P2.
 
 One file, one connection per call. Every role reads and writes its tables
 through these helpers, so the schema stays in one place.
@@ -11,6 +11,7 @@ is a Unix epoch float, as P3 (its owner) writes it.
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -228,12 +229,37 @@ def _apply_schemas(conn: sqlite3.Connection, path: str) -> None:
     _initialized_paths[path] = len(_EXTRA_SCHEMAS)
 
 
-def get_connection() -> sqlite3.Connection:
-    """Plain connection to the shared database file. The caller commits and closes it.
+def database_url() -> Optional[str]:
+    """`DATABASE_URL` when it points at Postgres (hosted deployment, W2-22); None means SQLite at DB_PATH."""
+    from shared import config
+    url = config.env("DATABASE_URL", "") or ""
+    return url if url.split(":", 1)[0] in ("postgres", "postgresql", "postgresql+psycopg") else None
 
-    The first connection to a file creates every table, so scripts and other
-    roles can call log_event() without running the gateway first.
+
+def backend() -> str:
+    return "postgres" if database_url() else "sqlite"
+
+
+def get_connection() -> sqlite3.Connection:
+    """Plain connection to the shared database. The caller commits and closes it.
+
+    SQLite file at DB_PATH by default; Postgres when DATABASE_URL is a postgresql:// URL (shared/pg.py gives
+    a connection that behaves like sqlite3 and translates the SQL). The first connection to a database
+    creates every table, so scripts and other roles can call log_event() without running the gateway first.
     """
+    url = database_url()
+    if url:
+        from shared import pg
+        conn = pg.connect(url)
+        key = f"{url}#{os.getenv('DATABASE_SCHEMA', '')}"
+        if _initialized_paths.get(key) != len(_EXTRA_SCHEMAS):
+            try:
+                _apply_schemas(conn, key)
+                conn.commit()
+            except Exception:
+                conn.close()
+                raise
+        return conn  # type: ignore[return-value]
     path = db_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(path, timeout=10)
@@ -501,7 +527,7 @@ def offers_for_agent_today(agent_id: str, statuses: tuple[str, ...]) -> list[dic
         """SELECT lower(coalesce(
                (SELECT wallet_address FROM agents WHERE agent_id = ?),
                (SELECT wallet_address FROM sessions WHERE agent_id = ? AND wallet_address IS NOT NULL
-                ORDER BY rowid DESC LIMIT 1))) AS w""",
+                ORDER BY token_expires_at DESC LIMIT 1))) AS w""",
         (agent_id, agent_id),
     )
     if not wallet or not wallet["w"]:

@@ -24,10 +24,35 @@ def fresh_db(tmp_path, monkeypatch):
     # so the env var above is not enough: pin the value the gateway actually reads.
     from shared import config
     monkeypatch.setattr(config, "DEMO_SITE_URL", os.environ["DEMO_SITE_URL"])
+    schema = _fresh_postgres_schema(monkeypatch)
     from shared import db
     db.init_db()
     seed_mock_catalog()
     yield
+    if schema:
+        _drop_postgres_schema(schema)
+
+
+def _fresh_postgres_schema(monkeypatch):
+    """TEST_DATABASE_URL=postgresql://... runs the suite on Postgres (W2-22): one empty schema per test."""
+    url = os.environ.get("TEST_DATABASE_URL")
+    if not url:
+        return None
+    import secrets
+
+    import psycopg
+    schema = "t_" + secrets.token_hex(6)
+    with psycopg.connect(url, autocommit=True) as conn:
+        conn.execute(f"CREATE SCHEMA {schema}")
+    monkeypatch.setenv("DATABASE_URL", url)
+    monkeypatch.setenv("DATABASE_SCHEMA", schema)
+    return schema
+
+
+def _drop_postgres_schema(schema):
+    import psycopg
+    with psycopg.connect(os.environ["TEST_DATABASE_URL"], autocommit=True) as conn:
+        conn.execute(f"DROP SCHEMA IF EXISTS {schema} CASCADE")
 
 
 def seed_mock_catalog():
