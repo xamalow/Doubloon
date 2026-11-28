@@ -479,6 +479,10 @@ def split_amounts(payment: dict[str, Any], offer: dict[str, Any]) -> tuple[list[
 
 
 def _settle_contract(payment: dict[str, Any], agent: dict[str, Any], offer: dict[str, Any]) -> dict:
+    if not chain.deployed("DoubloonSettlement") or (payment["rail"] == "dcny_base" and not chain.deployed("DCNYToken")):
+        return _block(payment["payment_id"], "rail_unavailable",
+                      f"the settlement contract is not deployed on {chain.network()} yet", [], agent["agent_id"],
+                      payment["offer_id"])
     payees, amounts = split_amounts(payment, offer)
     log_event(None, "bank", "settlement_submitted",
               f"Bank relayer settles {payment['amount']:.2f} {'dCNY' if payment['rail'] == 'dcny_base' else 'USDC'} "
@@ -526,8 +530,11 @@ def authorize(body: AuthorizeIn, who: Caller = Depends(caller)) -> dict:
     agent = get_agent(body.agent_id)
     customer = get_customer(agent["customer_id"])
     offer = body.offer
-    if body.rail == "dcny_base" or offer.get("split"):
-        body.settlement = "contract"  # dCNY and split payments always go through DoubloonSettlement
+    split_parties = [p for p in (offer.get("split") or []) if p.get("address")]
+    if body.rail == "dcny_base" or (len(split_parties) > 1 and chain.deployed("DoubloonSettlement")):
+        # dCNY always settles through DoubloonSettlement; a USDC split does when the contract is deployed, and
+        # otherwise pays the seller directly through x402 (the split is then done by the seller's treasury).
+        body.settlement = "contract"
     offer_id = str(offer.get("offer_id") or "")
     if not offer_id:
         raise HTTPException(422, "offer.offer_id is required")
