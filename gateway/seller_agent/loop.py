@@ -11,7 +11,7 @@ import json
 from typing import Any, Optional
 
 from gateway import pricing, sales_agent, sellers_bridge
-from gateway.seller_agent import prompts
+from gateway.seller_agent import negotiation, prompts
 from gateway.seller_agent.tools import SellerContext, build_tools
 from shared import config, db, llm
 from shared.events import log_event
@@ -58,10 +58,16 @@ def _user_prompt(ctx: SellerContext, message: str, offer_id: Optional[str]) -> s
     if offer_id:
         offer = db.get_offer(offer_id)
         if offer and offer["session_id"] == ctx.session_id:
+            negotiation.record(ctx.session_id, ctx.seller_id, "buyer", "buyer_counter", offer_id=offer_id,
+                               note=message[:500])
             parts.append("<OFFER_THE_BUYER_REFERS_TO>\n" + json.dumps(
                 {k: offer.get(k) for k in ("offer_id", "content_ids", "scope", "price_usdc", "adjustments", "status",
                                            "floor_usdc", "reference_usdc", "ceiling_usdc", "kind")}, default=str)
                          + "\n</OFFER_THE_BUYER_REFERS_TO>")
+    st = negotiation.state(ctx.session_id)
+    parts.append("<NEGOTIATION>\n" + json.dumps({k: st[k] for k in ("seller_offers", "max_rounds", "final_offer_id",
+                                                                      "next_must_be_final", "history")}, default=str)
+                 + "\n</NEGOTIATION>")
     parts.append("<BUYER_MESSAGE>\n" + sales_agent._defang(message) + "\n</BUYER_MESSAGE>")
     parts.append("Decide and end your turn with one of: make_offer, counter_offer, final_offer, decline, "
                  "ask_clarification, answer.")

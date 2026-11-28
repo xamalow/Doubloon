@@ -42,11 +42,22 @@ Rules you cannot break
   messages to the buyer are one or two sentences."""
 
 
+OBJECTIVES = {
+    "revenue": "maximise revenue per sale: start at the reference price, add the freshness or extended-licence "
+               "premium when it applies, and give a discount only when it is what wins a sale you would otherwise lose.",
+    "volume": "maximise the number of sales: prefer bundles and volume discounts that close the deal, and propose "
+              "the item that answers the need at the smallest granularity.",
+    "balanced": "balance revenue and volume: hold the reference price on a single item, and use bundle or volume "
+                "discounts when the buyer takes several items.",
+}
+
+
 def system_prompt(seller: dict[str, Any], policy: dict[str, Any]) -> str:
     """Base prompt plus the seller's own published policy (stable per seller and policy version)."""
     public_policy = {k: policy[k] for k in ("currency", "reference", "floor_pct", "ceiling_pct", "levers", "objective",
                                             "limits", "licenses", "rails", "version") if k in policy}
     return (SYSTEM
             + f"\n\nSELLER: {seller.get('name', seller.get('seller_id'))} ({seller.get('kind') or 'data seller'})"
+            + f"\nOBJECTIVE: {OBJECTIVES.get(policy.get('objective', 'revenue'), OBJECTIVES['revenue'])}"
             + "\n\nPUBLISHED POLICY (prices in USDC; floor_pct and ceiling_pct are fractions of the reference):\n"
             + json.dumps(public_policy, indent=1, sort_keys=True))

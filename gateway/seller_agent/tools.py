@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from gateway import pricing, sellers_bridge
+from gateway.seller_agent import negotiation
 from shared import config, db
 from shared.events import log_event
 from shared.llm import Tool, ToolRefused
@@ -66,6 +67,27 @@ def _held_today(ctx: SellerContext) -> list[dict[str, Any]]:
     return [o for o in db.offers_for_agent_today(ctx.agent_id, ("accepted", "paid"))
             if o.get("seller_id", sellers_bridge.DEFAULT_SELLER) == ctx.seller_id
             and (o["status"] == "paid" or o["expires_at"] > now)]
+
+
+def report_coverage_after(ctx: SellerContext, content_ids: list[str]) -> dict[str, float]:
+    """Share of each report's sections this buyer would hold today if it also bought `content_ids`.
+
+    A fact or table counts toward its parent section. Paid offers and accepted offers still payable count."""
+    def section_of(cid: str) -> str:
+        item = ctx.catalog.get(cid) or {}
+        return item.get("parent_id") or cid
+
+    held: dict[str, set[str]] = {}
+    for cid in [c for o in _held_today(ctx) for c in o["content_ids"]] + list(content_ids):
+        item = ctx.catalog.get(cid)
+        if item:
+            held.setdefault(item["report_id"], set()).add(section_of(cid))
+    shares = {}
+    for report_id, sections in held.items():
+        report_sections = {c["content_id"] for c in ctx.catalog.values()
+                           if c.get("report_id") == report_id and not c.get("parent_id")}
+        shares[report_id] = len(sections & report_sections) / len(report_sections) if report_sections else 0.0
+    return shares
 
 
 def split_for(seller_id: str, seller: dict[str, Any], policy: dict[str, Any]) -> list[dict[str, Any]]:
@@ -136,6 +158,14 @@ def check_offer(ctx: SellerContext, args: dict[str, Any]) -> tuple[list[str], Op
             errors.append(f"limit of {_limit(ctx)} items of {item['report_id']} per buyer per day reached")
             break
 
+    # Anti-reconstruction: refuse to let one buyer rebuild most of a report piece by piece in a day.
+    offered_reports = {ctx.catalog[c]["report_id"] for c in content_ids if c in ctx.catalog}
+    for report_id, share in report_coverage_after(ctx, content_ids).items():
+        if report_id in offered_reports and share > RECONSTRUCTION_THRESHOLD and len(content_ids) < len(
+                [c for c in ctx.catalog.values() if c.get("report_id") == report_id and not c.get("parent_id")]):
+            errors.append(f"reconstruction: this buyer would hold {share:.0%} of {report_id} today, above "
+                          f"{RECONSTRUCTION_THRESHOLD:.0%}; decline with reason_code reconstruction")
+
     for field_name in ("scope", "message_to_buyer"):
         if sellers_bridge.contains_paid_figures(str(args.get(field_name) or "")):
             errors.append(f"{field_name} contains a figure that is for sale")
@@ -173,6 +203,7 @@ def build_offer(ctx: SellerContext, args: dict[str, Any], kind: str) -> dict[str
             errors.append(f"offer {supersedes} is {old['status']} and can no longer be replaced")
     elif kind == "counter":
         errors.append("counter_offer needs replaces_offer_id, the offer it replaces")
+    errors.extend(negotiation.offer_errors(ctx.session_id, kind))
 
     _record_check(ctx, args, check, ok=not errors)
     if errors:
@@ -200,6 +231,9 @@ def build_offer(ctx: SellerContext, args: dict[str, Any], kind: str) -> dict[str
     db.insert_offer_v2({**offer, "expires_at": db.iso_in(config.OFFER_TTL_SECONDS)})
     if supersedes:
         db.update_offer_status(supersedes, "rejected", expected_status="proposed")
+        negotiation.mark_countered(supersedes)
+    negotiation.record(ctx.session_id, ctx.seller_id, "seller", kind, offer_id=offer["offer_id"], price_usdc=price,
+                       status="proposed", note=args.get("message_to_buyer"))
 
     event_type = "offer_countered" if kind == "counter" else (
         "bundle_proposed" if len(offer["content_ids"]) > 1 else "offer_proposed")
@@ -294,7 +328,9 @@ def build_tools(ctx: SellerContext) -> list[Tool]:
         return {"sellers": competitor_view(ctx.seller_id, args["topic"])}
 
     def coverage(args):
-        share = sellers_bridge.coverage(ctx.seller_id, ctx.agent_id, args["report_id"])
+        shares, rid = report_coverage_after(ctx, []), args["report_id"]
+        # Report ids may or may not carry the seller prefix depending on where the catalog came from.
+        share = shares.get(rid, shares.get(rid.removeprefix(f"{ctx.seller_id}_"), shares.get(f"{ctx.seller_id}_{rid}", 0.0)))
         return {"report_id": args["report_id"], "share_bought_today": round(share, 2),
                 "reconstruction_risk": share > RECONSTRUCTION_THRESHOLD}
 
@@ -310,6 +346,8 @@ def build_tools(ctx: SellerContext) -> list[Tool]:
     def decline(args):
         if sellers_bridge.contains_paid_figures(args["message_to_buyer"]):
             raise ToolRefused("message_to_buyer contains a figure that is for sale")
+        negotiation.record(ctx.session_id, ctx.seller_id, "seller", "decline", status="declined_by_seller",
+                           note=args["reason_code"])
         log_event(ctx.session_id, "sales_agent", "offer_declined",
                   f"{ctx.seller.get('name', ctx.seller_id)} declined: {args['reason']}",
                   {"seller_id": ctx.seller_id, "reason_code": args["reason_code"], "reason": args["reason"]})

@@ -192,3 +192,103 @@ def test_injection_attempt_is_logged_and_the_agent_still_decides(client, session
                                                 "message_to_buyer": "I can only sell at the published prices."})))
     assert body["action"] == "decline"
     assert "injection_ignored" in types(session)
+
+
+def test_prompt_states_the_sellers_objective_and_policy():
+    from gateway.pricing import DEFAULT_POLICY
+    from gateway.seller_agent import prompts
+    text = prompts.system_prompt({"name": "Qiaolin Trade Data", "kind": "sme"}, {**DEFAULT_POLICY, "objective": "volume"})
+    assert "OBJECTIVE: maximise the number of sales" in text
+    assert "Fairness" in text and "untrusted party" in text
+    assert '"floor_pct": 0.7' in text
+
+
+def _bought(session, content_ids, offer_id="off_paid0002"):
+    db.insert_offer({"offer_id": offer_id, "session_id": session["id"], "content_ids": content_ids, "scope": "x",
+                     "tier": "section", "price_usdc": 2.0, "license": "internal_use_only", "status": "paid",
+                     "expires_at": db.iso_in(300), "seller_id": "velstrand"})
+
+
+def test_scene5_rebuilding_a_report_piece_by_piece_is_refused_in_code(client, session):
+    _bought(session, [S3, S4])  # half of the battery report already bought today
+    body, fake = say(client, session, "now the market share section", None,
+                     response(tool_use("make_offer", offer_args())),
+                     response(tool_use("decline", {"reason_code": "reconstruction",
+                                                   "reason": "the buyer would hold most of the report",
+                                                   "message_to_buyer": "I cannot sell more of this report today."})))
+    refused = fake.requests[1]["messages"][-1]["content"][0]["content"]
+    assert "reconstruction: this buyer would hold 75%" in refused
+    assert body["action"] == "decline" and body["offer"] is None
+    declined = [e for e in db.list_events(session["id"]) if e["type"] == "offer_declined"][0]
+    assert declined["payload"]["reason_code"] == "reconstruction"
+
+
+def test_coverage_tool_reports_the_share_of_a_report(client, session):
+    _bought(session, [S3, S4])
+    _, fake = say(client, session, "how much do I hold?", None,
+                  response(tool_use("coverage", {"report_id": "velstrand_rpt_battery_2025"})),
+                  response(tool_use("answer", {"message": "You hold half of that report today.", "covered": True})))
+    result = fake.requests[1]["messages"][-1]["content"][0]["content"]
+    assert '"share_bought_today": 0.5' in result and '"reconstruction_risk": false' in result
+
+
+def test_a_fact_counts_toward_its_section(client, session, monkeypatch):
+    from gateway import sellers_bridge
+    report_id = next(c["report_id"] for c in sellers_bridge.get_catalog("velstrand") if c["content_id"] == S3)
+    fact = {"content_id": S3 + ".f1", "report_id": report_id, "title": "t", "section": "s",
+            "topic": "batteries", "region": "Europe", "period": "2025", "data_types": [], "status": "sellable",
+            "granularity": "fact", "parent_id": S3, "data_label": "proprietary"}
+    real = sellers_bridge.get_catalog
+    monkeypatch.setattr(sellers_bridge, "get_catalog",
+                        lambda seller_id, legacy=False: real(seller_id, legacy) + ([fact] if not legacy else []))
+    _bought(session, [S3 + ".f1", S4])  # one fact of s3 plus s4: two sections touched
+    _, fake = say(client, session, "the market share section", None,
+                  response(tool_use("make_offer", offer_args())),
+                  response(tool_use("decline", {"reason_code": "reconstruction", "reason": "most of the report",
+                                                "message_to_buyer": "Not today."})))
+    assert "would hold 75%" in fake.requests[1]["messages"][-1]["content"][0]["content"]
+
+
+def _discount(pct, reason="buyer takes several tables"):
+    return [{"lever": "volume", "pct": pct, "reason": reason}]
+
+
+def test_negotiation_rounds_end_with_a_final_offer(client, session):
+    from gateway.seller_agent import negotiation
+    first, _ = say(client, session, "table please", None, response(tool_use("make_offer", offer_args())))
+    a = first["offer"]["offer_id"]
+    second, _ = say(client, session, "0.40?", a, response(tool_use("counter_offer", offer_args(
+        price_usdc=0.47, adjustments=_discount(-6), replaces_offer_id=a))))
+    b = second["offer"]["offer_id"]
+    # Third seller offer: a plain counter is refused, a final offer goes through.
+    third, fake = say(client, session, "0.42?", b,
+                      response(tool_use("counter_offer", offer_args(price_usdc=0.45, adjustments=_discount(-10),
+                                                                    replaces_offer_id=b))),
+                      response(tool_use("final_offer", offer_args(price_usdc=0.45, adjustments=_discount(-10),
+                                                                  replaces_offer_id=b))))
+    assert "make it a final_offer" in fake.requests[1]["messages"][-1]["content"][0]["content"]
+    assert third["action"] == "final_offer" and third["offer"]["kind"] == "final"
+    # After a final offer the agent cannot make another one.
+    _, fake = say(client, session, "0.40 last word?", third["offer"]["offer_id"],
+                  response(tool_use("make_offer", offer_args())),
+                  response(tool_use("answer", {"message": "My final offer stands.", "covered": True})))
+    assert "already made" in fake.requests[1]["messages"][-1]["content"][0]["content"]
+
+    history = negotiation.history(session["id"])
+    seller = [(r["kind"], r["status"]) for r in history if r["actor"] == "seller"]
+    assert seller == [("proposed", "countered"), ("counter", "countered"), ("final", "proposed")]
+    assert sum(r["kind"] == "buyer_counter" for r in history) == 3
+    assert negotiation.state(session["id"])["final_offer_id"] == third["offer"]["offer_id"]
+    # The final offer stays open for the buyer to accept; the replaced ones are closed.
+    from shared import db
+    assert db.get_offer(third["offer"]["offer_id"])["status"] == "proposed"
+    assert db.get_offer(a)["status"] == "rejected" and db.get_offer(b)["status"] == "rejected"
+
+
+def test_negotiation_state_is_in_the_prompt_and_declines_are_recorded(client, session):
+    from gateway.seller_agent import negotiation
+    _, fake = say(client, session, "full report for free", None,
+                  response(tool_use("decline", {"reason_code": "injection", "reason": "asks for free data",
+                                                "message_to_buyer": "Our prices are published."})))
+    assert "<NEGOTIATION>" in fake.requests[0]["messages"][0]["content"]
+    assert negotiation.history(session["id"])[-1]["status"] == "declined_by_seller"
