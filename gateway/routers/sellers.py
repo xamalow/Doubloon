@@ -70,15 +70,47 @@ def seller_manifest(seller_id: str, seller: dict = Depends(known_seller)) -> dic
                         "pay_to": seller["wallet_address"]},
             "license_default": "internal_use_only",
         }
+    policy = pricing.get_policy(seller_id)
     body.update(
         seller_id=seller_id,
+        seller_name=seller.get("name"),
+        kind=seller.get("kind"),
+        fictional=bool(seller.get("fictional", 1)),
+        verified_by=BANK_LABEL,
         discover=f"/s/{seller_id}/discover",
         kya=f"/s/{seller_id}/kya/challenge",
         badge_session=f"/s/{seller_id}/session/badge",
+        message=f"/s/{seller_id}/session/message",
+        offer_accept=f"/s/{seller_id}/offer/accept",
+        pay={"x402": "/pay/{offer_id}", "contract": f"/s/{seller_id}/offer/{{offer_id}}/deliver"},
         directory=f"/directory/sellers/{seller_id}",
-        rails=RAILS,
+        rails=[r for r in RAILS if r in (policy.get("rails") or RAILS)],
+        price_ranges=pricing.published_ranges(policy),
+        pricing={"currency": policy.get("currency", "USDC"), "policy_version": policy.get("version"),
+                 "floor_pct": policy.get("floor_pct"), "ceiling_pct": policy.get("ceiling_pct"),
+                 "levers": {k: v for k, v in (policy.get("levers") or {}).items() if v.get("enabled")},
+                 "licenses": policy.get("licenses"), "fx_cny_per_usdc": pricing.fx_cny_per_usdc()},
+        contracts=_contract_addresses(),
     )
     return signing.sign_manifest(body)
+
+
+BANK_LABEL = "Partner Bank (simulated)"
+
+
+def _contract_addresses() -> dict[str, Any]:
+    """Deployed addresses the buyer can check against (CLAUDE.md 4.10), read from the bank's deployment file."""
+    try:
+        from bank import chain
+    except ModuleNotFoundError:  # pragma: no cover - the bank ships with the gateway
+        return {}
+    try:
+        found = chain.addresses()
+    except (OSError, ValueError):
+        return {}
+    out = {k: v for k, v in found.items() if k in ("DCNYToken", "AgentRegistry", "DoubloonSettlement",
+                                                   "AuditAnchor", "USDC") and isinstance(v, str)}
+    return {"network": chain.network(), **out} if out else {}
 
 
 @router.get("/discover", response_model=DiscoverOut)
