@@ -1,14 +1,15 @@
 # Frontend (W4)
 
-One Next.js codebase, three demo apps, one server each:
+One Next.js codebase, four demo apps, one server each:
 
 | App | Port | Who it is for | Screens |
 |---|---|---|---|
-| **Partner Bank (simulated)** | 3001 | Li, the bank's customer | Accounts and recent activity, her AI agent, the approval page, account setup |
-| **Doubloon** | 3000 | A seller (Velstrand Research) | Original home, onboarding of the website, dashboard (sales, pricing policy, treasury, data) |
+| **Partner Bank** (simulated) | 3001 | Emily Carter, a personal customer | Accounts and recent activity, Agent Wallet (create it, MCP key, recharge, purchases), the approval page, settings |
+| **Partner Bank Business** (simulated) | 3003 | Velstrand Research, the seller's company | Payout wallet, revenue, incoming payments, revenue split |
+| **Doubloon** | 3000 | A seller (Velstrand Research) | Original home, onboarding of the website, then its account: sales, pricing policy, treasury |
 | **Doubloon network, live** | 3002 | The audience | The live view: the agents' reasoning, negotiation, the bank's checks, settlement, the answer |
 
-`NEXT_PUBLIC_APP` (`bank`, `seller`, `live`) picks the app: its header, its brand and the routes it serves (`src/middleware.ts`; other routes redirect to its home). Without it (`all`), one server serves every screen, for development.
+`NEXT_PUBLIC_APP` (`bank`, `business`, `seller`, `live`) picks the app: its header, its brand and the routes it serves (`src/middleware.ts`; other routes redirect to its home). Without it (`all`), one server serves every screen, for development.
 
 ## Run
 
@@ -16,16 +17,17 @@ One Next.js codebase, three demo apps, one server each:
 cd frontend
 npm install
 
-# The three apps on the real gateway (NEXT_PUBLIC_GATEWAY_URL, default http://localhost:8000)
+# The four apps on the real gateway (NEXT_PUBLIC_GATEWAY_URL, default http://localhost:8000)
 npm run demo
 
-# The three apps with no backend: scripted mock data shared by the three apps
+# The four apps with no backend: scripted mock data shared by the four apps
 npm run demo:mock
 
 # One app at a time
 npm run dev:bank      # :3001
 npm run dev:seller    # :3000
 npm run dev:live      # :3002
+npm run dev:business  # :3003
 
 # Every screen in one server (development)
 npm run dev           # :3000

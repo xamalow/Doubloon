@@ -6,12 +6,16 @@ import { CounterTile, clock, sameDay, usdcIn, when } from "@/components/payments
 import { BankActivity, MissionCard, buildMissions } from "@/components/networkLive";
 import { AddressLink, Button, Card, TxLink, atomicToUsdc, shortHex, toDate } from "@/components/ui";
 import * as api from "@/lib/client";
-import { USE_MOCKS } from "@/lib/config";
+import { APP, USE_MOCKS } from "@/lib/config";
 import { PHASES, labelFor } from "@/lib/eventLabels";
 import { DEMO_MISSION } from "@/lib/networkMocks";
 import type { AppEvent, Audit, Rail, Transaction } from "@/lib/types";
 import { useBankIdentity } from "@/lib/useBankIdentity";
 import { useEventStream } from "@/lib/useEventStream";
+
+// The live app of the demo (NEXT_PUBLIC_APP=live) shows only the missions and the activity; "all" keeps the
+// single-seller view and its counters for development.
+const LIGHT = APP === "live";
 
 // Missions for the network buyer agent (W4-08): the demo question first (scenes 2 to 11).
 const MISSION_PRESETS = [
@@ -404,9 +408,9 @@ export default function LiveView() {
             Live
             <span title={connected ? "Receiving events" : "Not connected to the gateway"} className={`size-2 rounded-full ${connected ? "animate-pulse bg-ok" : "bg-bad"}`} />
           </h1>
-          <p className="text-sm text-muted">AI agents finding, negotiating and buying data in the network, through their bank, as it happens.</p>
+          <p className="text-sm text-muted">AI agents finding, negotiating and buying information, through their bank, as it happens.</p>
         </div>
-        {USE_MOCKS && (
+        {USE_MOCKS && !LIGHT && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-xs text-muted">Single seller (original flow):</span>
             {MOCK_SCENARIOS.map((s) => (
@@ -422,6 +426,7 @@ export default function LiveView() {
 
       {error && <p className="animate-fade-in rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
 
+      {!LIGHT && (
       <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_200px_200px]">
         <div className="min-w-0 sm:col-span-2 xl:col-span-1">
           <NowBanner latest={latest} outcome={latest && threads[0] && latest.ts <= threads[0].lastTs ? outcome : null} />
@@ -431,8 +436,9 @@ export default function LiveView() {
         </div>
         <CounterTile label="Earned today" value={txs.length ? earnedToday : null} unit="USDC" right={<span>{todays.length} sale{todays.length === 1 ? "" : "s"} today</span>} accent />
       </div>
+      )}
 
-      {pendingApproval && (
+      {pendingApproval && !LIGHT && (
         <div className="animate-fade-in flex flex-wrap items-center gap-4 rounded-xl border border-warn/40 bg-warn/5 px-4 py-3">
           <div className="flex-1 text-sm">
             <span className="font-semibold text-warn">✋ Owner approval needed</span>
@@ -468,6 +474,11 @@ export default function LiveView() {
 
       <BankActivity events={network.bankActivity} onSelect={setSelected} />
 
+      {LIGHT && !network.missions.length && (
+        <p className="rounded-2xl border border-dashed border-border py-16 text-center text-muted">Waiting for an agent. Ask your AI assistant a question that needs paid information.</p>
+      )}
+
+      {!LIGHT && (
       <Card title="Agents buying from you" subtitle="Each purchase as a conversation: the buyer's AI agent on the left, your sales agent on the right" className={network.missions.length ? "" : "min-h-[60vh]"}>
         {threads.length ? (
           <div className="space-y-2.5">
@@ -481,6 +492,7 @@ export default function LiveView() {
         )}
         {sales.length > 0 && <PastPurchases sales={sales} />}
       </Card>
+      )}
 
       {selected && <PayloadDrawer event={selected} onClose={() => setSelected(null)} />}
     </div>
@@ -751,8 +763,9 @@ function NowBanner({ latest, outcome }: { latest: AppEvent | null; outcome: { to
 function MissionLauncher({ onError }: { onError: (e: string) => void }) {
   const id = useBankIdentity();
   const [mission, setMission] = useState(DEMO_MISSION);
-  const [rail, setRail] = useState<Rail>("dcny_base");
   const [busy, setBusy] = useState(false);
+  // The demo pays in USDC only.
+  const rail: Rail = "usdc_base";
   const start = async (text: string) => {
     if (!id.agentId) return;
     setBusy(true);
@@ -764,71 +777,59 @@ function MissionLauncher({ onError }: { onError: (e: string) => void }) {
       setTimeout(() => setBusy(false), 1500);
     }
   };
+  const chip = "rounded-full border border-border px-3 py-1 text-muted hover:bg-surface-2 hover:text-foreground disabled:opacity-40";
   return (
     <div className="rounded-xl border border-border bg-surface p-3 shadow-sm">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="min-w-[280px] flex-1 text-sm">
-          <span className="text-xs text-muted">Mission for the buyer agent{id.agentId ? ` (${id.agentId}, through the bank)` : ""}</span>
-          <input
-            value={mission}
-            onChange={(e) => setMission(e.target.value)}
-            className="w-full rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent"
-          />
-        </label>
-        <label className="text-sm">
-          <span className="text-xs text-muted">Rail for split payments</span>
-          <select value={rail} onChange={(e) => setRail(e.target.value as Rail)} className="rounded-lg border border-border bg-surface px-3 py-2 text-sm">
-            <option value="dcny_base">dCNY (e-CNY-style test token)</option>
-            <option value="usdc_base">USDC</option>
-          </select>
-        </label>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          value={mission}
+          onChange={(e) => setMission(e.target.value)}
+          aria-label="Mission for the buyer agent"
+          className="min-w-[260px] flex-1 rounded-lg border border-border bg-surface px-3 py-2 outline-none focus:border-accent"
+        />
         <Button disabled={busy || !id.agentId || !mission.trim()} onClick={() => start(mission)}>
           ▶ {busy ? "Starting…" : "Start mission"}
         </Button>
       </div>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        {id.ready && !id.agentId ? (
-          <span className="text-warn">No agent wallet yet: activate one at the Partner Bank first.</span>
-        ) : (
-          <>
-            <span className="text-muted">Presets:</span>
-            {MISSION_PRESETS.map((p) => (
-              <button key={p.label} onClick={() => setMission(p.mission)} className="rounded-full border border-border px-2.5 py-0.5 text-muted hover:bg-surface-2 hover:text-foreground">
-                {p.label}
+      {id.ready && !id.agentId && <p className="mt-2 text-sm text-warn">No agent wallet yet: create one in the bank first.</p>}
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer text-muted">Demo controls</summary>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          {MISSION_PRESETS.map((p) => (
+            <button key={p.label} onClick={() => setMission(p.mission)} className={chip}>
+              {p.label}
+            </button>
+          ))}
+          {USE_MOCKS && (
+            <>
+              <button onClick={() => void api.playOnboardingScene()} className={chip}>
+                Bank onboarding
               </button>
-            ))}
-            {USE_MOCKS && (
-              <>
-                <span className="ml-3 text-muted">Mock scenes:</span>
-                <button onClick={() => void api.playOnboardingScene()} className="rounded-full border border-border px-2.5 py-0.5 text-muted hover:bg-surface-2 hover:text-foreground">
-                  1 · Bank onboarding
-                </button>
-                <button onClick={() => void api.playWebScene()} className="rounded-full border border-border px-2.5 py-0.5 text-muted hover:bg-surface-2 hover:text-foreground">
-                  9 · Person and unregistered script
-                </button>
-                <button
-                  disabled={busy || !id.agentId}
-                  onClick={async () => {
-                    if (!id.agentId) return;
-                    setBusy(true);
-                    try {
-                      await api.playFullDemo(id.agentId, rail);
-                    } catch (e) {
-                      onError(String(e));
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
-                  className="rounded-full bg-accent px-2.5 py-0.5 font-medium text-white hover:brightness-110 disabled:opacity-40"
-                  title="Scenes 1 to 12 in order, the owner approving in the assistant after a few seconds"
-                >
-                  ▶ Full demo (auto)
-                </button>
-              </>
-            )}
-          </>
-        )}
-      </div>
+              <button onClick={() => void api.playWebScene()} className={chip}>
+                Person and unregistered script
+              </button>
+              <button
+                disabled={busy || !id.agentId}
+                onClick={async () => {
+                  if (!id.agentId) return;
+                  setBusy(true);
+                  try {
+                    await api.playFullDemo(id.agentId, rail);
+                  } catch (e) {
+                    onError(String(e));
+                  } finally {
+                    setBusy(false);
+                  }
+                }}
+                className="rounded-full bg-accent px-3 py-1 font-medium text-white hover:brightness-110 disabled:opacity-40"
+                title="Every scene in order, the owner approving in the assistant after a few seconds"
+              >
+                ▶ Full demo (auto)
+              </button>
+            </>
+          )}
+        </div>
+      </details>
     </div>
   );
 }

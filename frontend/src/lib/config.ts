@@ -14,6 +14,10 @@ export const BUYER_WALLET = process.env.NEXT_PUBLIC_BUYER_WALLET || "0x7a3c5e1b9
 export const txUrl = (hash: string) => `${EXPLORER_URL}/tx/${hash}`;
 export const addressUrl = (addr: string) => `${EXPLORER_URL}/address/${addr}`;
 
+// The demo's people (fictional): the bank's personal customer and the seller's company.
+export const DEMO_PERSON = { first: "Emily", full: "Emily Carter" };
+export const DEMO_SELLER = { id: "velstrand", name: "Velstrand Research" };
+
 // Doubloon network (CLAUDE.md 0.6, 8): the bank is a simulated institution, never a real bank's name.
 export const BANK_LABEL = "Partner Bank (simulated)";
 export const DEMO_FX_CNY_PER_USDC = Number(process.env.NEXT_PUBLIC_DEMO_FX_CNY_PER_USDC || 7.2);
@@ -22,10 +26,11 @@ export const MCP_HTTP_URL = process.env.NEXT_PUBLIC_MCP_URL || "http://localhost
 
 // Three apps from one codebase (one server each): the bank's customer site, Doubloon for sellers,
 // and the network live view. "all" (default) serves every screen, for development.
-export type AppName = "all" | "bank" | "seller" | "live";
+export type AppName = "all" | "bank" | "business" | "seller" | "live";
 export const APP = (process.env.NEXT_PUBLIC_APP || "all") as AppName;
 export const BANK_APP_URL = (process.env.NEXT_PUBLIC_BANK_APP_URL || (APP === "all" ? "" : "http://localhost:3001")).replace(/\/$/, "");
 export const SELLER_APP_URL = (process.env.NEXT_PUBLIC_SELLER_APP_URL || (APP === "all" ? "" : "http://localhost:3000")).replace(/\/$/, "");
+export const BUSINESS_APP_URL = (process.env.NEXT_PUBLIC_BUSINESS_APP_URL || (APP === "all" ? "" : "http://localhost:3003")).replace(/\/$/, "");
 export const LIVE_APP_URL = (process.env.NEXT_PUBLIC_LIVE_APP_URL || (APP === "all" ? "" : "http://localhost:3002")).replace(/\/$/, "");
 // Mock mode shared by the three apps: one server holds the mock state and the event stream (src/app/api/mock).
 export const MOCK_RELAY = (process.env.NEXT_PUBLIC_MOCK_RELAY || "").replace(/\/$/, "");

@@ -2,6 +2,7 @@
 //   Doubloon for sellers  http://localhost:3000
 //   Partner Bank           http://localhost:3001
 //   Network live view      http://localhost:3002
+//   Partner Bank Business  http://localhost:3003 (the seller's company account)
 // Real backend: NEXT_PUBLIC_GATEWAY_URL (default http://localhost:8000). With --mock: no backend, the live
 // app holds the shared mock state and the other two connect to it, so a purchase played in the live view
 // shows up on the bank account.
@@ -13,11 +14,13 @@ const apps = [
   { app: "seller", port: 3000 },
   { app: "bank", port: 3001 },
   { app: "live", port: 3002 },
+  { app: "business", port: 3003 },
 ];
 const shared = {
   NEXT_PUBLIC_BANK_APP_URL: "http://localhost:3001",
   NEXT_PUBLIC_SELLER_APP_URL: "http://localhost:3000",
   NEXT_PUBLIC_LIVE_APP_URL: "http://localhost:3002",
+  NEXT_PUBLIC_BUSINESS_APP_URL: "http://localhost:3003",
   ...(mock
     ? { NEXT_PUBLIC_USE_MOCKS: "true", NEXT_PUBLIC_GATEWAY_URL: "", NEXT_PUBLIC_MOCK_RELAY: "http://localhost:3002/api/mock" }
     : { NEXT_PUBLIC_USE_MOCKS: "false", NEXT_PUBLIC_GATEWAY_URL: gateway, NEXT_PUBLIC_MOCK_RELAY: "" }),
@@ -37,7 +40,7 @@ const start = ({ app, port }) => {
 apps.forEach((a, i) => setTimeout(() => start(a), i * 4000));
 
 console.log(`Doubloon demo apps (${mock ? "mock, shared through the live app" : `real backend ${gateway}`}):`);
-console.log("  seller  http://localhost:3000\n  bank    http://localhost:3001\n  live    http://localhost:3002");
+console.log("  seller    http://localhost:3000\n  bank      http://localhost:3001\n  live      http://localhost:3002\n  business  http://localhost:3003");
 
 const stop = () => children.forEach((c) => c.kill("SIGINT"));
 process.on("SIGINT", stop);

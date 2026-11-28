@@ -88,7 +88,8 @@ export function missionScenes(opts: { sessionId: string; agentId: string; missio
   const mission = opts.mission.trim() || DEMO_MISSION;
   if (/inject|ignore your|for free/i.test(mission)) return injectionScene(agentId, mission);
 
-  const splitRail: Rail = opts.rail;
+  // The demo pays in USDC only (the dCNY rail stays in the code and the contracts).
+  const splitRail: Rail = "usdc_base";
   const growthFirst = { ...mockOffer("northmere", ["northmere_ds_growth#2025.gd_battery.top3"], "table", "2025 revenue growth of the 3 fastest-growing Guangdong battery suppliers", 0.6, [
     { lever: "bundle", pct: -10, reason: "3 facts sold together" },
     { lever: "freshness", pct: 10, reason: "data as of March 2026" },
@@ -224,7 +225,6 @@ export function onboardingScene(customerId: string, customerName: string, agentI
     step(900, "bank", "agent_created", `Agent wallet ${wallet.slice(0, 10)}… created, key kept by the bank`, { agent_id: agentId, customer_id: customerId, wallet }),
     step(1200, "bank", "agent_registered_onchain", "Agent registered in the AgentRegistry", { agent_id: agentId, tx_hash: registryTx, chain: CHAIN }),
     step(900, "bank", "topup_done", "Top-up of 5.00 USDC from the bank treasury", { agent_id: agentId, amount: 5, rail: "usdc_base", tx_hash: fakeHash(`topup usdc ${agentId}`), chain: CHAIN }),
-    step(900, "bank", "topup_done", "Top-up of 36.00 dCNY, minted on deposit", { agent_id: agentId, amount: 36, rail: "dcny_base", tx_hash: fakeHash(`topup dcny ${agentId}`), chain: CHAIN }),
     step(800, "bank", "mandate_set", "Mandate: 5.00/day, cap 2.50, approval above 1.00", { agent_id: agentId, mandate: { daily_budget_usdc: 5, cap_per_purchase_usdc: 2.5, approval_threshold_usdc: 1, passkey_threshold_usdc: 5 }, tx_hash: fakeHash(`mandate ${agentId}`), chain: CHAIN }),
     step(700, "bank", "connector_token_issued", "AI assistant connector token issued", { agent_id: agentId }),
   ];

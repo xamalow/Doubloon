@@ -133,7 +133,7 @@ export default function BankSetupPage() {
 // ---- Customer and KYC/KYB ---------------------------------------------------------
 
 function OnboardCard({ onDone, onError }: { onDone: (c: BankCustomer) => void; onError: (e: string) => void }) {
-  const [form, setForm] = useState<NewCustomer>({ name: "Harbourlight Components Ltd (fictional)", type: "company", country: "CN", lei: "", demo_entity: true });
+  const [form, setForm] = useState<NewCustomer>({ name: "Emily Carter (fictional)", type: "person", country: "US", lei: "", demo_entity: true });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof NewCustomer, v: string | boolean) => setForm((f) => ({ ...f, [k]: v }));
   return (
@@ -239,7 +239,7 @@ function AccountCard({ account }: { account: CustomerAccount }) {
 // ---- Agent wallet --------------------------------------------------------------------
 
 function ActivateCard({ disabled, onActivate }: { disabled: boolean; onActivate: (label: string) => Promise<void> }) {
-  const [label, setLabel] = useState("Li's research assistant");
+  const [label, setLabel] = useState("My AI assistant");
   const [busy, setBusy] = useState(false);
   return (
     <Card title="2. Activate the AI agent wallet" subtitle="A real Base Sepolia wallet. Its key is generated and kept by the bank.">
@@ -288,7 +288,7 @@ function WalletCard({ agent, wallet, onTopUp, onRevoke }: { agent: BankAgent; wa
       </dl>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
-        {(["usdc_base", "dcny_base"] as Rail[]).map((r) => (
+        {(["usdc_base"] as Rail[]).map((r) => (
           <div key={r} className="rounded-lg border border-border bg-surface-2/50 p-3">
             <RailBadge rail={r} />
             <div className="mt-2 text-lg font-semibold">
@@ -315,8 +315,7 @@ function WalletCard({ agent, wallet, onTopUp, onRevoke }: { agent: BankAgent; wa
         <label className="text-sm">
           <span className="block text-muted">Rail</span>
           <select className={input} value={rail} onChange={(e) => setRail(e.target.value as Rail)}>
-            <option value="usdc_base">USDC (transfer from the bank treasury)</option>
-            <option value="dcny_base">dCNY (minted on deposit)</option>
+            <option value="usdc_base">USDC</option>
           </select>
         </label>
         <Button type="submit" disabled={busy || revoked || !(Number(amount) > 0)}>

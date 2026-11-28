@@ -11,7 +11,8 @@
     "dev:bank": "NEXT_PUBLIC_APP=bank NEXT_DIST_DIR=.next-bank next dev -p 3001",
     "dev:live": "NEXT_PUBLIC_APP=live NEXT_DIST_DIR=.next-live next dev -p 3002",
     "demo": "node scripts/demo-apps.mjs",
-    "demo:mock": "node scripts/demo-apps.mjs --mock"
+    "demo:mock": "node scripts/demo-apps.mjs --mock",
+    "dev:business": "NEXT_PUBLIC_APP=business NEXT_DIST_DIR=.next-business next dev -p 3003"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.1.0",

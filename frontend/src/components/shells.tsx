@@ -1,25 +1,27 @@
 "use client";
 
-// Headers and footers of the three demo apps (NEXT_PUBLIC_APP): Partner Bank, Doubloon for sellers, the live view.
+// Headers of the demo apps (NEXT_PUBLIC_APP): Partner Bank (personal), Partner Bank Business (the seller's
+// company), Doubloon for sellers, and the network live view. Simulated parts carry a small "Simulated" pill
+// (CLAUDE.md 0.5); the bank uses the intended operator's palette, never its name or logo (0.6).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CoinMark, Logo } from "@/components/Logo";
-import { BANK_LABEL, USE_MOCKS } from "@/lib/config";
+import { DEMO_PERSON, DEMO_SELLER, USE_MOCKS } from "@/lib/config";
 
-function MockBadge() {
-  return USE_MOCKS ? (
-    <span className="rounded-full border border-warn/40 px-2.5 py-0.5 text-xs text-warn" title="No backend: every event, figure and hash is scripted">
-      mock data
+export function SimulatedPill({ title = "A simulated institution: no banking licence, no real customer money. Its ledger, wallets and on-chain actions are real (Base Sepolia)." }: { title?: string }) {
+  return (
+    <span title={title} className="rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
+      Simulated
     </span>
-  ) : null;
+  );
 }
 
 function NavLinks({ links }: { links: { href: string; label: string; match: (p: string) => boolean }[] }) {
   const path = usePathname();
   return (
-    <nav className="-mx-1 flex max-w-full gap-1 overflow-x-auto text-sm">
+    <nav className="-mx-1 flex max-w-full gap-1 overflow-x-auto">
       {links.map((l) => (
-        <Link key={l.href} href={l.href} className={`shrink-0 rounded-md px-3 py-1.5 transition ${l.match(path) ? "bg-surface-2 font-medium text-foreground" : "text-muted hover:text-foreground"}`}>
+        <Link key={l.href} href={l.href} className={`shrink-0 rounded-lg px-3.5 py-2 transition ${l.match(path) ? "bg-surface-2 font-medium text-accent" : "text-muted hover:text-foreground"}`}>
           {l.label}
         </Link>
       ))}
@@ -27,7 +29,7 @@ function NavLinks({ links }: { links: { href: string; label: string; match: (p: 
   );
 }
 
-export function BankMark({ size = 22 }: { size?: number }) {
+export function BankMark({ size = 26 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
       <rect width="24" height="24" rx="6" fill="var(--accent)" />
@@ -36,60 +38,88 @@ export function BankMark({ size = 22 }: { size?: number }) {
   );
 }
 
-export function BankHeader() {
-  const path = usePathname();
-  const home = path === "/" || path === "/bank";
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+
+function BankShell({ title, links, who, home }: { title: string; links: { href: string; label: string; match: (p: string) => boolean }[]; who: string; home: string }) {
   return (
     <header className="border-b border-border bg-surface">
-      <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-        <Link href="/bank" className="flex items-center gap-2 text-[17px] font-semibold tracking-tight">
-          <BankMark /> Partner Bank
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
+        <Link href={home} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
+          <BankMark /> {title}
+          <SimulatedPill />
         </Link>
-        <NavLinks
-          links={[
-            { href: "/bank", label: "Accounts", match: () => home },
-            { href: "/bank/agent", label: "AI agent", match: (p) => p.startsWith("/bank/agent") || p.startsWith("/bank/approve") },
-          ]}
-        />
-        <div className="ml-auto flex items-center gap-3 text-sm">
-          <MockBadge />
-          <span className="flex items-center gap-2 text-muted">
-            <span className="grid size-7 place-items-center rounded-full bg-accent/10 text-xs font-semibold text-accent">LW</span>
-            <span className="hidden sm:inline">Li Wen</span>
-          </span>
-        </div>
+        <NavLinks links={links} />
+        <span className="ml-auto flex items-center gap-2.5 text-muted">
+          <span className="grid size-8 place-items-center rounded-full bg-accent/10 text-xs font-semibold text-accent">{initials(who)}</span>
+          <span className="hidden sm:inline">{who}</span>
+        </span>
       </div>
     </header>
   );
 }
 
-export function BankFooter() {
+export function BankHeader() {
   return (
-    <footer className="mx-auto max-w-5xl px-4 pb-8 text-xs text-muted sm:px-6">
-      {BANK_LABEL}: a demo institution, no banking licence and no real customer money. Its ledger, wallets and on-chain actions are real (Base Sepolia).{" "}
-      <Link href="/bank/setup" className="underline hover:text-foreground">
-        Account setup
-      </Link>
-    </footer>
+    <BankShell
+      title="Partner Bank"
+      home="/bank"
+      who={DEMO_PERSON.full}
+      links={[
+        { href: "/bank", label: "Accounts", match: (p) => p === "/" || p === "/bank" },
+        { href: "/bank/agent", label: "Agent Wallet", match: (p) => p.startsWith("/bank/agent") || p.startsWith("/bank/approve") },
+      ]}
+    />
+  );
+}
+
+export function BusinessHeader() {
+  return (
+    <BankShell
+      title="Partner Bank Business"
+      home="/business"
+      who={`${DEMO_SELLER.name} Ltd`}
+      links={[{ href: "/business", label: "Accounts", match: (p) => p === "/" || p.startsWith("/business") }]}
+    />
   );
 }
 
 export function SellerHeader() {
+  const path = usePathname();
+  const inAccount = path.startsWith("/dashboard");
   return (
     <header className="border-b border-border bg-surface/80 backdrop-blur">
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-6">
-        <Link href="/">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
+        <Link href="/" className="flex items-center gap-2.5">
           <Logo />
+          {USE_MOCKS && <SimulatedPill title="Demo data: the seller and its figures are fictional" />}
         </Link>
-        <NavLinks
-          links={[
-            { href: "/onboarding", label: "Onboarding", match: (p) => p.startsWith("/onboarding") },
-            { href: "/dashboard", label: "Dashboard", match: (p) => p.startsWith("/dashboard") },
-          ]}
-        />
-        <div className="ml-auto">
-          <MockBadge />
-        </div>
+        {inAccount && (
+          <NavLinks
+            links={[
+              { href: "/dashboard", label: "Sales", match: (p) => p === "/dashboard" },
+              { href: "/dashboard/pricing", label: "Pricing policy", match: (p) => p.startsWith("/dashboard/pricing") },
+              { href: "/dashboard/treasury", label: "Treasury", match: (p) => p.startsWith("/dashboard/treasury") },
+            ]}
+          />
+        )}
+        <span className="ml-auto flex items-center gap-2.5 text-muted">
+          {inAccount ? (
+            <>
+              <span className="grid size-8 place-items-center rounded-full bg-accent/10 text-xs font-semibold text-accent">{initials(DEMO_SELLER.name)}</span>
+              <span className="hidden sm:inline">{DEMO_SELLER.name}</span>
+            </>
+          ) : (
+            <Link href="/dashboard" className="rounded-lg px-3.5 py-2 hover:text-foreground">
+              Sign in
+            </Link>
+          )}
+        </span>
       </div>
     </header>
   );
@@ -98,15 +128,12 @@ export function SellerHeader() {
 export function LiveHeader() {
   return (
     <header className="border-b border-border bg-surface/80 backdrop-blur">
-      <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-3 sm:px-6">
-        <span className="flex items-center gap-2 text-[17px] font-semibold tracking-[-0.035em]">
-          <CoinMark size={20} /> Doubloon network
+      <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-4 sm:px-6">
+        <span className="flex items-center gap-2 text-lg font-semibold tracking-[-0.035em]">
+          <CoinMark size={22} /> Doubloon network
         </span>
         <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">Live</span>
-        <span className="hidden text-sm text-muted sm:inline">Agents, sellers and the bank, as it happens</span>
-        <div className="ml-auto">
-          <MockBadge />
-        </div>
+        {USE_MOCKS && <SimulatedPill title="Demo data: scripted events, fake transaction hashes" />}
       </div>
     </header>
   );

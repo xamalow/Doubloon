@@ -39,7 +39,6 @@ import {
   MOCK_NETWORK_CATALOG,
   MOCK_POLICIES,
   MOCK_SELLERS,
-  MOCK_SPENDING,
   fakeAddress,
   fakeHash,
   kycChecks,
@@ -277,18 +276,18 @@ const bankEvent = (type: string, summary: string, payload: Record<string, unknow
 
 const net = {
   customers: new Map<string, BankCustomer>([[DEMO_CUSTOMER.customer_id, structuredClone(DEMO_CUSTOMER)]]),
-  agents: new Map<string, BankAgent>([[DEMO_AGENT.agent_id, structuredClone(DEMO_AGENT)]]),
-  // Topped up with 5 USDC and 36 dCNY, minus the two purchases of MOCK_SPENDING.
-  wallets: new Map<string, Record<Rail, number>>([[DEMO_AGENT.agent_id, { usdc_base: 4.55, dcny_base: 34.2 }]]),
-  spent: new Map<string, number>([[DEMO_AGENT.agent_id, 0.7]]), // the two purchases of MOCK_SPENDING
+  // Emily starts with no agent wallet: she creates it, gets the MCP key and recharges it during the demo.
+  agents: new Map<string, BankAgent>(),
+  wallets: new Map<string, Record<Rail, number>>(),
+  spent: new Map<string, number>(),
   accounts: new Map<string, CustomerAccount>([
-    [DEMO_CUSTOMER.customer_id, { customer_id: DEMO_CUSTOMER.customer_id, balance: 250, movements: [{ ts: "2026-11-27T10:00:00Z", kind: "deposit", amount: 250, note: "Opening deposit (simulated fiat)" }] }],
+    [DEMO_CUSTOMER.customer_id, { customer_id: DEMO_CUSTOMER.customer_id, balance: 2480.5, movements: [{ ts: "2026-11-25T10:00:00Z", kind: "deposit", amount: 2480.5, note: "Salary" }] }],
   ]),
   approvals: new Map<string, ApprovalRequest>(),
   policies: structuredClone(MOCK_POLICIES) as Record<string, PricingPolicy>,
   drafts: new Map<string, PricingPolicy>(),
   splits: new Map<string, SplitShare[]>(),
-  spending: [...MOCK_SPENDING],
+  spending: [] as SpendingEntry[],
 };
 
 // ---- Real bank responses -> the types of types.ts (bank/router.py, W3) ----------

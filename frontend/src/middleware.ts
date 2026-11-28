@@ -3,9 +3,10 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const APP = process.env.NEXT_PUBLIC_APP || "all";
 
-const HOME: Record<string, string> = { bank: "/bank", live: "/live" };
+const HOME: Record<string, string> = { bank: "/bank", business: "/business", live: "/live" };
 const ALLOWED: Record<string, (p: string) => boolean> = {
   bank: (p) => p === "/" || p.startsWith("/bank"),
+  business: (p) => p === "/" || p.startsWith("/business"),
   seller: (p) => p === "/" || p.startsWith("/onboarding") || p.startsWith("/dashboard"),
   live: (p) => p === "/" || p.startsWith("/live"),
 };

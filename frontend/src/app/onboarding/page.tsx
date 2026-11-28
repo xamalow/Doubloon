@@ -7,7 +7,7 @@ import { CHAIN_NAME } from "@/lib/config";
 import Link from "next/link";
 import { Button, Card, shortHex } from "@/components/ui";
 import * as api from "@/lib/client";
-import { DEMO_SITE_URL, LIVE_APP_URL } from "@/lib/config";
+import { DEMO_SITE_URL } from "@/lib/config";
 import { mockRulesText } from "@/lib/mocks";
 import type { CatalogItem, CatalogStatus, Manifest, Tier } from "@/lib/types";
 import { useEventStream } from "@/lib/useEventStream";
@@ -657,20 +657,11 @@ function ActivateStep() {
       <div className="animate-fade-in text-center">
         <div className="text-5xl">🎉</div>
         <h1 className="mt-3 text-2xl font-semibold">Your site is live</h1>
-        <p className="mt-1 text-muted">AI agents can now find and buy your data. You get paid in USDC.</p>
-        <div className="mt-6 flex justify-center gap-3">
-          {/* The live view is its own app in the demo (LIVE_APP_URL); same app in development. */}
-          <a href={`${LIVE_APP_URL}/live`} target={LIVE_APP_URL ? "_blank" : undefined} rel="noreferrer" className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:brightness-110">
-            Watch agents buy
-          </a>
-          <Link href="/dashboard" className="rounded-lg border border-border px-4 py-2 text-sm font-medium hover:bg-surface-2">
-            Dashboard
+        <div className="mt-6">
+          <Link href="/dashboard" className="rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white hover:brightness-110">
+            Go to your dashboard
           </Link>
         </div>
-        <details className="mx-auto mt-8 max-w-xl text-left text-sm">
-          <summary className="cursor-pointer text-center text-muted">Technical details</summary>
-          <pre className="mt-3 max-h-72 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs">{JSON.stringify(result.manifest, null, 2)}</pre>
-        </details>
       </div>
     );
   }
