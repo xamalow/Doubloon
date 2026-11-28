@@ -9,7 +9,9 @@ STATUS=/opt/doubloon/deploy-status.json
 LOG=/var/log/doubloon-deploy.log
 exec >>"$LOG" 2>&1
 cd "$APP" || exit 1
-git config --global --add safe.directory "$APP" 2>/dev/null
+# systemd runs this without HOME, so a global git setting is not read: trust the checkout on every git call.
+export HOME=/root
+git() { command git -c safe.directory="$APP" "$@"; }
 git fetch -q origin main || { echo "$(date -Is) fetch failed"; exit 0; }
 PREV=$(git rev-parse HEAD); NEXT=$(git rev-parse origin/main)
 [ "$PREV" = "$NEXT" ] && exit 0
