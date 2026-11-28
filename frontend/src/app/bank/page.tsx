@@ -309,7 +309,7 @@ function WalletCard({ agent, wallet, onTopUp, onRevoke }: { agent: BankAgent; wa
       >
         <label className="text-sm">
           <span className="block text-muted">Top up</span>
-          <input className={`${input} w-24`} type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <input className="w-24 rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-accent" type="number" min="0.01" step="0.01" value={amount} onChange={(e) => setAmount(e.target.value)} />
         </label>
         <label className="text-sm">
           <span className="block text-muted">Rail</span>
