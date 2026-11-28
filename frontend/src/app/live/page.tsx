@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CoinMark } from "@/components/Logo";
 import { CounterTile, clock, sameDay, usdcIn, when } from "@/components/payments";
-import { BankActivity, MissionCard, NetworkMap, buildMissions } from "@/components/networkLive";
+import { BankActivity, MissionCard, MissionSummary, NetworkMap, buildMissions } from "@/components/networkLive";
 import { AddressLink, Button, Card, TxLink, atomicToUsdc, shortHex, toDate } from "@/components/ui";
 import * as api from "@/lib/client";
 import { APP, USE_MOCKS } from "@/lib/config";
@@ -427,7 +427,7 @@ export default function LiveView() {
 
       )}
 
-      <MissionLauncher onError={setError} />
+      {!LIGHT && <MissionLauncher onError={setError} />}
 
       {error && <p className="animate-fade-in rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
 
@@ -459,7 +459,19 @@ export default function LiveView() {
         </div>
       )}
 
-      {network.missions.length > 0 && (
+      {LIGHT &&
+        network.missions.map((m) => (
+          <MissionSummary
+            key={m.key}
+            mission={m}
+            sellerNames={sellerNames}
+            live={!m.answer && !m.done && now - Date.parse(m.lastTs) < 90_000}
+            onSelect={setSelected}
+            onMockApprove={USE_MOCKS ? (id) => void api.decideApproval(id, "approve", "assistant_elicitation").catch((e) => setError(String(e))) : undefined}
+          />
+        ))}
+
+      {!LIGHT && network.missions.length > 0 && (
         <Card title={LIGHT ? "Missions" : "Missions in the network"} subtitle={LIGHT ? undefined : "Each question the agent works on: its reasoning, the sellers it talks to, the bank's checks and the on-chain settlement"}>
           <div className="space-y-2.5">
             {network.missions.map((m, i) => (
@@ -477,11 +489,9 @@ export default function LiveView() {
         </Card>
       )}
 
-      <BankActivity events={network.bankActivity} onSelect={setSelected} />
+      {!LIGHT && <BankActivity events={network.bankActivity} onSelect={setSelected} />}
 
-      {LIGHT && !network.missions.length && (
-        <p className="rounded-2xl border border-dashed border-border py-16 text-center font-mono text-sm text-muted">no mission yet</p>
-      )}
+      {LIGHT && <MissionLauncher onError={setError} />}
 
       {!LIGHT && (
       <Card title="Agents buying from you" subtitle="Each purchase as a conversation: the buyer's AI agent on the left, your sales agent on the right" className={network.missions.length ? "" : "min-h-[60vh]"}>
@@ -783,7 +793,7 @@ function MissionLauncher({ onError }: { onError: (e: string) => void }) {
     }
   };
   const chip = "rounded-full border border-border px-3 py-1 text-muted hover:bg-surface-2 hover:text-foreground disabled:opacity-40";
-  return (
+  const body = (
     <div className="rounded-xl border border-border bg-surface p-3 shadow-sm">
       <div className="flex flex-wrap items-center gap-2">
         <input
@@ -836,5 +846,13 @@ function MissionLauncher({ onError }: { onError: (e: string) => void }) {
         </div>
       </details>
     </div>
+  );
+  // The network view stays clean: the presenter's controls fold away at the bottom.
+  if (!LIGHT) return body;
+  return (
+    <details className="pt-4 text-sm">
+      <summary className="cursor-pointer text-center text-muted/70 hover:text-muted">Start a mission</summary>
+      <div className="mt-3">{body}</div>
+    </details>
   );
 }
