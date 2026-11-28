@@ -560,8 +560,23 @@ function RulesStep({ tiers, setTiers, onNext }: { tiers: Tier[] | null; setTiers
     }
   };
 
+  // The prices set here are the ones the seller's agent negotiates from: they become the references of its pricing
+  // policy (fact, table, section), not only the legacy tiers.
   const confirm = async () => {
     await api.confirmRules();
+    if (tiers?.length) {
+      try {
+        const policy = await api.getPricingPolicy(DEMO_SELLER.id);
+        const reference = { ...policy.reference };
+        const g: Record<string, keyof typeof reference> = { single_fact: "fact", small_table: "table", full_section: "section" };
+        for (const t of tiers) if (g[t.tier]) reference[g[t.tier]] = t.price_usdc;
+        await api.putPricingPolicy(DEMO_SELLER.id, { ...policy, reference });
+        await api.confirmPricingPolicy(DEMO_SELLER.id);
+      } catch (e) {
+        setError(String(e));
+        return;
+      }
+    }
     onNext();
   };
 
