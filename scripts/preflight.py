@@ -133,6 +133,14 @@ def main():
         if pay_to:
             report("OK", f"publisher {pay_to}", f"{usdc.functions.balanceOf(Web3.to_checksum_address(pay_to)).call() / 1_000_000:.2f} USDC")
 
+    print("== bank (W3)")
+    try:
+        from bank import health
+        for level, name, detail in health.checks():
+            report(level, name, detail)
+    except Exception as e:
+        report("FAIL", "bank checks", f"{type(e).__name__}: {e}")
+
     blocking = results.count("FAIL")
     print(f"\n{results.count('OK')} ok, {results.count('WARN')} warning(s), {blocking} blocking")
     sys.exit(1 if blocking else 0)
