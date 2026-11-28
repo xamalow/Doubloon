@@ -96,3 +96,23 @@ def test_logo_is_served_and_declared(client):
     import server
     icons = server.mcp._lowlevel_server.icons
     assert icons and icons[0].src == "https://mcp.example.test/icon.png"
+
+
+def test_authorize_page_offers_continue_with_webank(client, monkeypatch):
+    """The page links to the bank app's consent page with the OAuth request; the bank app then posts the token back."""
+    monkeypatch.setenv("DOUBLOON_FRONTEND_URL", "https://bank.example.test")
+    client_id = register(client)
+    _, challenge = pkce()
+    params = {"response_type": "code", "client_id": client_id, "redirect_uri": REDIRECT, "code_challenge": challenge,
+              "code_challenge_method": "S256", "state": "xyz"}
+    page = client.get("/authorize", params=params)
+    assert page.status_code == 200 and "Continue with WeBank" in page.text
+    link = page.text.split('class="bank" href="')[1].split('"')[0].replace("&amp;", "&")
+    u = urlparse(link)
+    assert f"{u.scheme}://{u.netloc}{u.path}" == "https://bank.example.test/bank/connect"
+    q = {k: v[0] for k, v in parse_qs(u.query).items()}
+    assert q["client_id"] == client_id and q["redirect_uri"] == REDIRECT and q["code_challenge"] == challenge
+    assert q["client"] == "Claude" and "connector_token" not in q
+    # What the bank app posts after "Allow" is the same form as a pasted token: a code comes back.
+    r = authorize(client, client_id, challenge)
+    assert r.status_code == 302 and "code=" in r.headers["location"]

@@ -67,6 +67,15 @@ On the bank page (`/bank`, "Connect your AI assistant") the owner creates a conn
 | `MCP_HTTP_PORT` | `8020` | Port of the HTTP mode |
 | `MCP_LEGACY_KEY_MODE` | `0` | `1` = old key-in-`.env` mode |
 
+### Claude with only the URL ("Continue with WeBank")
+
+On the public demo, add `https://mcp.doubloonhq.com/mcp` as a custom connector in Claude (Settings › Connectors), then
+**Connect**. The connector's page offers **Continue with WeBank**: the bank app (`/bank/connect`) shows which assistant asks,
+for which agent wallet and within which limits (it can create the wallet there); on **Allow** the bank creates the
+connector token and posts it to the connector's `/authorize` (never in a URL), and Claude is connected with nothing to
+copy. Pasting a token by hand stays available on the same page. The connector builds the link from
+`DOUBLOON_FRONTEND_URL` (the bank app); the bank app posts only to its own connector (`NEXT_PUBLIC_MCP_URL`).
+
 ### Local AI assistant (stdio)
 
 Claude Desktop: Settings, Developer, Edit Config, then add (absolute paths):
