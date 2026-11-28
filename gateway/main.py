@@ -24,6 +24,7 @@ OPTIONAL_ROUTERS = [
     "gateway.routers.publisher_scan",  # P1
     "payments.router",                 # P3: /query, /receipt, /transactions, /balance, /publisher/stats
     "payments.buyer_router",           # P3: /buyer/run, /buyer/approve
+    "bank.router",                     # W3: /bank/* (Partner Bank, simulated institution)
 ]
 
 
