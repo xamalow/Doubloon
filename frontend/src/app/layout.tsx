@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
+import { DemoReset } from "@/components/DemoReset";
 import { Nav } from "@/components/Nav";
 import { RealVsSimulated } from "@/components/RealVsSimulated";
 import { BankHeader, LiveHeader, SellerHeader } from "@/components/shells";
@@ -31,6 +32,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     // A slightly larger base size: every rem-based size scales with it.
     <html lang="en" className="text-[17px]">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased ${bank ? "theme-bank" : APP === "live" ? "theme-live" : ""}`}>
+        <DemoReset />
         <Providers>
           {header}
           <main className={`mx-auto px-4 sm:px-6 ${APP === "live" ? "max-w-[1500px] py-5" : APP === "all" ? "max-w-[1400px] py-8" : "max-w-6xl py-8"}`}>{children}</main>
