@@ -1,7 +1,7 @@
 {
  "DCNYToken": "0x566169162A4152C44DCc4e7b9bcC4F2956B3b9b7",
  "AgentRegistry": "0xbA13546Db9f551D5F53dc7D62B296b4d518A59c0",
- "DoubloonSettlement": "0xB7013be884113502ac693a6fA4A860A2B2991F49",
+ "DoubloonSettlement": "0x7Bb4974B9f2d2a668f257fC1C638731e94dFEeBC",
  "AuditAnchor": "0x5c9d4E1083b370Db51eE695F482c4A816D5BaEee",
  "USDC": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
  "chain_id": 84532,
@@ -11,7 +11,9 @@
  "tx": {
   "DCNYToken": "0xea2844eabce77d944bd1e087d7ac868baa15ff604064c736ea20256923428b1b",
   "AgentRegistry": "0xec39ba29be8955e2eed366ee9bf443eae7f27adeea0786705328e02faa347fd7",
-  "DoubloonSettlement": "0xfed2d4edc5c5dfa75a3f9e8abd1611b2aa18ec8f0e142badc006100b92493611",
+  "DoubloonSettlement": "0x80c4cfb24abe58e852a3907cca170a4918d090d118716e5a69f5964d655b7aba",
   "AuditAnchor": "0x77b75d0e916273b77fb1ece4d5357ff099e01e381cdbbe4391d632fe0e37e8ec"
- }
+ },
+ "DoubloonSettlement_previous": "0xB7013be884113502ac693a6fA4A860A2B2991F49",
+ "DoubloonSettlement_deployed_at": "2026-11-28T07:43:00.345283+00:00"
 }
