@@ -1,0 +1,217 @@
+month,supplier,export_volume_mwh,unit_price_usd_kwh,destination_region
+2024-01,Haiyun Storage Systems,219.1,66.94,Middle East
+2024-02,Haiyun Storage Systems,191.8,66.17,Middle East
+2024-03,Haiyun Storage Systems,260.2,64.31,Europe
+2024-04,Haiyun Storage Systems,261.7,63.75,Europe
+2024-05,Haiyun Storage Systems,277.1,62.47,Europe
+2024-06,Haiyun Storage Systems,267.1,62.57,Middle East
+2024-07,Haiyun Storage Systems,288.7,61.82,Europe
+2024-08,Haiyun Storage Systems,312.8,60.46,Europe
+2024-09,Haiyun Storage Systems,313.3,60.07,Middle East
+2024-10,Haiyun Storage Systems,309.2,59.32,Europe
+2024-11,Haiyun Storage Systems,324.4,57.49,Europe
+2024-12,Haiyun Storage Systems,395.1,56.61,Europe
+2025-01,Haiyun Storage Systems,338.5,55.83,Middle East
+2025-02,Haiyun Storage Systems,296.9,55.17,Europe
+2025-03,Haiyun Storage Systems,406.1,54.38,Middle East
+2025-04,Haiyun Storage Systems,391.3,53.12,Europe
+2025-05,Haiyun Storage Systems,438.3,53.03,Southeast Asia
+2025-06,Haiyun Storage Systems,461.6,51.64,Southeast Asia
+2025-07,Haiyun Storage Systems,463.1,50.17,Europe
+2025-08,Haiyun Storage Systems,462.2,50.24,Middle East
+2025-09,Haiyun Storage Systems,533.2,49.53,Europe
+2025-10,Haiyun Storage Systems,528.4,48.11,Middle East
+2025-11,Haiyun Storage Systems,556.7,47.75,Europe
+2025-12,Haiyun Storage Systems,591.6,46.19,Europe
+2026-01,Haiyun Storage Systems,525.5,45.86,Europe
+2026-02,Haiyun Storage Systems,477.3,45.07,Middle East
+2026-03,Haiyun Storage Systems,683.3,43.23,Southeast Asia
+2024-01,Lumenvolt Cells,307.3,72.75,Southeast Asia
+2024-02,Lumenvolt Cells,277.1,71.30,Europe
+2024-03,Lumenvolt Cells,388.1,69.89,Europe
+2024-04,Lumenvolt Cells,390.6,70.26,Europe
+2024-05,Lumenvolt Cells,409.5,68.85,Europe
+2024-06,Lumenvolt Cells,390.1,67.07,Europe
+2024-07,Lumenvolt Cells,420.8,66.04,Europe
+2024-08,Lumenvolt Cells,421.5,65.41,Latin America
+2024-09,Lumenvolt Cells,421.4,64.95,Europe
+2024-10,Lumenvolt Cells,471.9,64.11,Europe
+2024-11,Lumenvolt Cells,443.1,63.14,Europe
+2024-12,Lumenvolt Cells,493.3,62.49,Latin America
+2025-01,Lumenvolt Cells,441.7,60.24,Latin America
+2025-02,Lumenvolt Cells,414.5,59.47,Europe
+2025-03,Lumenvolt Cells,550.5,59.29,Europe
+2025-04,Lumenvolt Cells,512.5,58.18,Europe
+2025-05,Lumenvolt Cells,561.4,57.23,Latin America
+2025-06,Lumenvolt Cells,548.3,55.96,Latin America
+2025-07,Lumenvolt Cells,607.3,55.38,Europe
+2025-08,Lumenvolt Cells,567.1,54.53,Europe
+2025-09,Lumenvolt Cells,606.1,53.46,Europe
+2025-10,Lumenvolt Cells,654.4,52.37,Europe
+2025-11,Lumenvolt Cells,624.9,51.45,Southeast Asia
+2025-12,Lumenvolt Cells,682.6,50.16,Europe
+2026-01,Lumenvolt Cells,660.9,49.01,Southeast Asia
+2026-02,Lumenvolt Cells,542.2,48.19,Latin America
+2026-03,Lumenvolt Cells,728.7,47.27,Latin America
+2024-01,Jadeport Batteries,122.3,62.59,South Asia
+2024-02,Jadeport Batteries,110.3,61.90,South Asia
+2024-03,Jadeport Batteries,132.1,61.12,Southeast Asia
+2024-04,Jadeport Batteries,145.5,59.94,Southeast Asia
+2024-05,Jadeport Batteries,143.4,59.64,South Asia
+2024-06,Jadeport Batteries,160.7,58.89,Southeast Asia
+2024-07,Jadeport Batteries,166.8,57.21,Southeast Asia
+2024-08,Jadeport Batteries,167.1,57.22,Southeast Asia
+2024-09,Jadeport Batteries,166.9,55.94,South Asia
+2024-10,Jadeport Batteries,171.7,55.43,Southeast Asia
+2024-11,Jadeport Batteries,179.1,54.54,Southeast Asia
+2024-12,Jadeport Batteries,211.1,53.94,Southeast Asia
+2025-01,Jadeport Batteries,187.5,52.89,Southeast Asia
+2025-02,Jadeport Batteries,152.6,52.44,Southeast Asia
+2025-03,Jadeport Batteries,212.1,51.07,South Asia
+2025-04,Jadeport Batteries,209.7,49.87,Europe
+2025-05,Jadeport Batteries,218.6,49.78,Southeast Asia
+2025-06,Jadeport Batteries,229.6,48.56,Southeast Asia
+2025-07,Jadeport Batteries,226.1,47.38,Southeast Asia
+2025-08,Jadeport Batteries,228.9,46.63,Europe
+2025-09,Jadeport Batteries,240.2,46.09,Southeast Asia
+2025-10,Jadeport Batteries,243.9,44.74,South Asia
+2025-11,Jadeport Batteries,276.2,44.75,Southeast Asia
+2025-12,Jadeport Batteries,307.3,44.01,Southeast Asia
+2026-01,Jadeport Batteries,262.7,42.86,Southeast Asia
+2026-02,Jadeport Batteries,236.2,41.53,South Asia
+2026-03,Jadeport Batteries,314.8,41.26,South Asia
+2024-01,Ambercrest Power,218.1,89.83,Europe
+2024-02,Ambercrest Power,174.8,88.20,Europe
+2024-03,Ambercrest Power,232.9,87.28,Europe
+2024-04,Ambercrest Power,250.9,86.13,Europe
+2024-05,Ambercrest Power,245.5,86.33,North America
+2024-06,Ambercrest Power,241.8,83.93,Europe
+2024-07,Ambercrest Power,241.6,82.49,Europe
+2024-08,Ambercrest Power,264.3,82.60,Europe
+2024-09,Ambercrest Power,267.6,79.61,North America
+2024-10,Ambercrest Power,257.1,80.23,Europe
+2024-11,Ambercrest Power,259.7,78.29,North America
+2024-12,Ambercrest Power,296.1,77.03,North America
+2025-01,Ambercrest Power,251.1,76.33,Europe
+2025-02,Ambercrest Power,226.2,74.06,Europe
+2025-03,Ambercrest Power,307.1,72.80,Europe
+2025-04,Ambercrest Power,298.3,72.16,North America
+2025-05,Ambercrest Power,295.6,70.55,Europe
+2025-06,Ambercrest Power,323.9,69.93,North America
+2025-07,Ambercrest Power,326.4,69.47,North America
+2025-08,Ambercrest Power,330.5,66.75,Europe
+2025-09,Ambercrest Power,325.7,65.68,Europe
+2025-10,Ambercrest Power,334.6,65.60,North America
+2025-11,Ambercrest Power,332.7,64.60,Middle East
+2025-12,Ambercrest Power,349.1,62.91,Europe
+2026-01,Ambercrest Power,310.3,61.91,Europe
+2026-02,Ambercrest Power,285.7,59.85,North America
+2026-03,Ambercrest Power,342.4,59.54,North America
+2024-01,Tidewell Battery,197.9,106.87,Europe
+2024-02,Tidewell Battery,167.2,104.20,Europe
+2024-03,Tidewell Battery,216.7,103.71,Europe
+2024-04,Tidewell Battery,211.6,101.05,North America
+2024-05,Tidewell Battery,228.6,100.33,Europe
+2024-06,Tidewell Battery,224.9,98.81,Europe
+2024-07,Tidewell Battery,226.1,96.61,Southeast Asia
+2024-08,Tidewell Battery,220.1,96.35,North America
+2024-09,Tidewell Battery,224.4,95.61,North America
+2024-10,Tidewell Battery,238.2,92.77,Southeast Asia
+2024-11,Tidewell Battery,241.7,91.28,Europe
+2024-12,Tidewell Battery,267.9,89.52,Southeast Asia
+2025-01,Tidewell Battery,242.9,89.60,Europe
+2025-02,Tidewell Battery,193.3,88.15,Europe
+2025-03,Tidewell Battery,263.4,86.08,Europe
+2025-04,Tidewell Battery,261.3,84.09,Southeast Asia
+2025-05,Tidewell Battery,280.1,84.19,North America
+2025-06,Tidewell Battery,286.5,81.57,North America
+2025-07,Tidewell Battery,286.2,81.64,Europe
+2025-08,Tidewell Battery,277.1,80.09,Southeast Asia
+2025-09,Tidewell Battery,284.4,77.04,Southeast Asia
+2025-10,Tidewell Battery,273.8,76.65,Europe
+2025-11,Tidewell Battery,288.1,74.61,North America
+2025-12,Tidewell Battery,330.1,74.36,Europe
+2026-01,Tidewell Battery,291.4,73.01,North America
+2026-02,Tidewell Battery,244.3,70.74,Europe
+2026-03,Tidewell Battery,310.8,69.14,North America
+2024-01,Pearl Delta Cellworks,247.4,69.76,Southeast Asia
+2024-02,Pearl Delta Cellworks,220.1,69.57,Latin America
+2024-03,Pearl Delta Cellworks,271.5,68.36,Europe
+2024-04,Pearl Delta Cellworks,285.4,67.29,Southeast Asia
+2024-05,Pearl Delta Cellworks,275.5,66.01,Europe
+2024-06,Pearl Delta Cellworks,299.1,65.80,Latin America
+2024-07,Pearl Delta Cellworks,289.1,63.82,Latin America
+2024-08,Pearl Delta Cellworks,306.5,64.38,Southeast Asia
+2024-09,Pearl Delta Cellworks,293.7,62.50,Southeast Asia
+2024-10,Pearl Delta Cellworks,299.5,61.97,Latin America
+2024-11,Pearl Delta Cellworks,297.1,60.67,Latin America
+2024-12,Pearl Delta Cellworks,354.8,59.29,Europe
+2025-01,Pearl Delta Cellworks,290.1,58.89,Latin America
+2025-02,Pearl Delta Cellworks,239.4,58.11,Latin America
+2025-03,Pearl Delta Cellworks,323.7,57.80,Europe
+2025-04,Pearl Delta Cellworks,317.5,56.57,Southeast Asia
+2025-05,Pearl Delta Cellworks,316.6,55.46,Southeast Asia
+2025-06,Pearl Delta Cellworks,333.8,54.82,Latin America
+2025-07,Pearl Delta Cellworks,324.1,52.94,Latin America
+2025-08,Pearl Delta Cellworks,323.8,52.93,Southeast Asia
+2025-09,Pearl Delta Cellworks,359.2,51.81,Latin America
+2025-10,Pearl Delta Cellworks,366.3,50.99,Southeast Asia
+2025-11,Pearl Delta Cellworks,337.7,50.31,Latin America
+2025-12,Pearl Delta Cellworks,400.2,48.46,Latin America
+2026-01,Pearl Delta Cellworks,350.5,48.43,Latin America
+2026-02,Pearl Delta Cellworks,283.5,46.93,Southeast Asia
+2026-03,Pearl Delta Cellworks,381.3,46.57,Europe
+2024-01,Orchidline Energy,165.1,64.34,Middle East
+2024-02,Orchidline Energy,142.1,63.87,Africa
+2024-03,Orchidline Energy,188.2,62.85,Middle East
+2024-04,Orchidline Energy,175.1,61.36,Middle East
+2024-05,Orchidline Energy,173.8,60.94,Europe
+2024-06,Orchidline Energy,188.2,59.50,Europe
+2024-07,Orchidline Energy,178.3,59.32,Europe
+2024-08,Orchidline Energy,174.3,58.18,Middle East
+2024-09,Orchidline Energy,178.2,56.90,Middle East
+2024-10,Orchidline Energy,182.2,56.57,Europe
+2024-11,Orchidline Energy,189.5,55.10,Middle East
+2024-12,Orchidline Energy,202.6,54.55,Middle East
+2025-01,Orchidline Energy,166.4,53.81,Europe
+2025-02,Orchidline Energy,145.1,53.29,Europe
+2025-03,Orchidline Energy,192.6,52.59,Europe
+2025-04,Orchidline Energy,193.6,51.13,Europe
+2025-05,Orchidline Energy,205.4,50.26,Middle East
+2025-06,Orchidline Energy,205.3,49.71,Europe
+2025-07,Orchidline Energy,208.8,49.25,Europe
+2025-08,Orchidline Energy,193.1,47.40,Africa
+2025-09,Orchidline Energy,204.2,47.04,Middle East
+2025-10,Orchidline Energy,206.1,45.87,Middle East
+2025-11,Orchidline Energy,205.8,44.87,Middle East
+2025-12,Orchidline Energy,207.8,44.01,Middle East
+2026-01,Orchidline Energy,181.2,43.52,Middle East
+2026-02,Orchidline Energy,169.4,43.26,Middle East
+2026-03,Orchidline Energy,208.5,42.45,Middle East
+2024-01,Coralbay Cells,140.8,96.68,Southeast Asia
+2024-02,Coralbay Cells,113.1,95.85,North America
+2024-03,Coralbay Cells,147.9,94.71,North America
+2024-04,Coralbay Cells,144.1,93.29,Southeast Asia
+2024-05,Coralbay Cells,131.2,89.99,North America
+2024-06,Coralbay Cells,133.5,88.94,North America
+2024-07,Coralbay Cells,137.8,88.71,Southeast Asia
+2024-08,Coralbay Cells,134.5,86.49,Southeast Asia
+2024-09,Coralbay Cells,139.5,85.81,North America
+2024-10,Coralbay Cells,130.9,84.72,North America
+2024-11,Coralbay Cells,138.6,83.96,Europe
+2024-12,Coralbay Cells,150.8,82.93,Southeast Asia
+2025-01,Coralbay Cells,129.2,81.39,Southeast Asia
+2025-02,Coralbay Cells,105.5,78.91,Europe
+2025-03,Coralbay Cells,131.1,78.31,Southeast Asia
+2025-04,Coralbay Cells,130.3,76.61,Southeast Asia
+2025-05,Coralbay Cells,130.6,76.68,Southeast Asia
+2025-06,Coralbay Cells,129.4,73.66,North America
+2025-07,Coralbay Cells,121.1,72.48,Southeast Asia
+2025-08,Coralbay Cells,134.8,71.21,North America
+2025-09,Coralbay Cells,133.3,69.93,North America
+2025-10,Coralbay Cells,119.2,70.07,Southeast Asia
+2025-11,Coralbay Cells,121.5,68.81,North America
+2025-12,Coralbay Cells,138.8,67.48,North America
+2026-01,Coralbay Cells,111.6,65.82,North America
+2026-02,Coralbay Cells,94.4,64.31,Southeast Asia
+2026-03,Coralbay Cells,128.6,63.35,Southeast Asia

@@ -1,0 +1,63 @@
+{
+  "fictional": true,
+  "seller": {
+    "seller_id": "qiaolin",
+    "name": "Qiaolin Trade Data",
+    "kind": "sme",
+    "domain": null,
+    "city": "Shenzhen",
+    "description": "Shenzhen export agent that ships battery cells for Greater Bay Area manufacturers and sells the trade data it compiles from its own export declarations. Fictional company, demo data.",
+    "channel": "upload"
+  },
+  "datasets": [
+    {
+      "report_id": "qiaolin_ds_exports",
+      "file": "files/qiaolin_ds_exports.csv",
+      "title": "Battery supplier exports: monthly volumes and unit prices",
+      "topic": "exports",
+      "region": "Greater Bay Area (Guangdong)",
+      "period": "2024-2026",
+      "as_of": "2026-03-31",
+      "granularity": "dataset_slice",
+      "period_column": "month",
+      "slice_by": "supplier",
+      "data_label": "proprietary",
+      "columns": [
+        {
+          "name": "month",
+          "description": "Month of shipment, YYYY-MM"
+        },
+        {
+          "name": "supplier",
+          "description": "Manufacturer of the exported cells"
+        },
+        {
+          "name": "export_volume_mwh",
+          "description": "Cells exported in the month, MWh"
+        },
+        {
+          "name": "unit_price_usd_kwh",
+          "description": "Average FOB export price, USD per kWh"
+        },
+        {
+          "name": "destination_region",
+          "description": "Main destination region of the month's shipments"
+        }
+      ],
+      "suppliers": [
+        "Haiyun Storage Systems",
+        "Lumenvolt Cells",
+        "Jadeport Batteries",
+        "Ambercrest Power",
+        "Tidewell Battery",
+        "Pearl Delta Cellworks",
+        "Orchidline Energy",
+        "Coralbay Cells"
+      ],
+      "generator": {
+        "script": "site-demo/sellers/generate.py",
+        "seed": 20260331
+      }
+    }
+  ]
+}
