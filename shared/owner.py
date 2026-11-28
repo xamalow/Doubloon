@@ -53,6 +53,9 @@ def owner_only(env_var: str, what: str = "this action"):
             if x_owner_token and sum(hmac.compare_digest(given, t.encode()) for t in tokens):
                 return
             raise HTTPException(403, f"{what} needs a valid X-Owner-Token")
+        # Hosted behind a reverse proxy, every request comes from loopback: no shortcut, a token is required.
+        if os.getenv("DOUBLOON_HOSTED", "").strip() == "1":
+            raise HTTPException(403, f"{what}: set {env_var} (hosted mode has no loopback shortcut)")
         # request.client is the TCP peer, not a forwarded header, so it cannot be spoofed by the caller
         if request.client and is_loopback(request.client.host):
             return

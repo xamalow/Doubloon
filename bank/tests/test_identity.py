@@ -147,3 +147,32 @@ def test_wallets_survive_a_database_reset(client, li, tmp_path, monkeypatch):
 def test_owner_routes_refuse_even_a_valid_connector_token(client, li):
     assert client.post(f"/bank/agents/{li['agent']['agent_id']}/connector-token", headers=li["auth"]).status_code == 401
     assert client.get("/bank/customers", headers=li["auth"]).status_code == 401
+
+
+def test_verification_never_creates_a_signing_key(tmp_path):
+    """W1 request: a process that only verifies badges (seller middleware) must not mint a bank key."""
+    from bank import credentials
+    credentials.reset_key_cache()
+    key_file = tmp_path / "bank_signing_key"
+    assert not key_file.exists()
+    assert credentials.jwks() == {"keys": []}
+    try:
+        credentials.verify_badge("a.b.c")
+        raise AssertionError("verified without any key")
+    except credentials.BadgeInvalid as e:
+        assert "no bank signing key" in e.reason
+    assert not key_file.exists()
+
+
+def test_revoke_connector_token(client, li):
+    from bank.router import revoke_connector_token
+    assert revoke_connector_token(li["token"]) is True
+    assert client.get("/bank/connector/me", headers=li["auth"]).status_code == 401
+    assert revoke_connector_token(li["token"]) is False
+
+
+def test_hosted_mode_has_no_loopback_shortcut(client, monkeypatch):
+    monkeypatch.setenv("DOUBLOON_HOSTED", "1")
+    assert client.get("/bank/customers").status_code == 403
+    monkeypatch.setenv("BANK_OWNER_TOKEN", "x" * 40)
+    assert client.get("/bank/customers", headers={"X-Owner-Token": "x" * 40}).status_code == 200
