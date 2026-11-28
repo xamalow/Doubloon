@@ -34,3 +34,6 @@ Doubloon_*.pdf
 
 # W3 bank: signing key of the KYA badges (custodial wallets live in keys/bank, already ignored)
 .bank_signing_key
+
+# W4: agent worktrees of the coding assistant
+.claude/worktrees/
