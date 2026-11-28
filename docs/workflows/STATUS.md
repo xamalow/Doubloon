@@ -53,7 +53,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 ## W3: Bank layer, wallets, contracts and payments (Cosme, P4)
 
 - [x] **W3-01** (P0) `bank/` package skeleton: `router.py` (registered in `OPTIONAL_ROUTERS`), `db.py` tables (5.1), `schemas.py`, stub responses for every 4.6 route
-- [ ] **W3-02** (P0) `contracts/`: Foundry project, the 4 contracts of 4.10 with OpenZeppelin, full tests (roles, EIP-3009 flows, split sums, revoke, pause)
+- [x] **W3-02** (P0) `contracts/`: Foundry project, the 4 contracts of 4.10 with OpenZeppelin, full tests (roles, EIP-3009 flows, split sums, revoke, pause)
 - [ ] **W3-03** (P0) Deploy to Base Sepolia (`script/Deploy.s.sol`), write `contracts/deployments/base-sepolia.json`, export ABIs (`scripts/export_abis.py`), verify on Basescan when possible
 - [x] **W3-04** (P0) Real wallets (`bank/wallets.py`): create a wallet per agent and per seller with `eth_account`, store it with the existing encrypted keystore mechanism (`shared/keys.py`, `scripts/encrypt_keys.py`), never return a key; bank treasury, bank admin and relayer wallets from `.env` keystores
 - [x] **W3-05** (P0) Credentials: ES256 key management, `POST /bank/credentials`, JWKS, `verify_badge` with on-chain registry check and cache

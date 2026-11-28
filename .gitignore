@@ -37,3 +37,8 @@ Doubloon_*.pdf
 
 # W4: agent worktrees of the coding assistant
 .claude/worktrees/
+
+# W3 contracts: Foundry build output
+contracts/out/
+contracts/cache/
+contracts/broadcast/
