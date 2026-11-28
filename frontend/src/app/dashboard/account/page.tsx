@@ -31,6 +31,7 @@ export default function AccountPage() {
     if (e.type === "payment_settled" || e.type === "settlement_confirmed" || e.type === "content_delivered") void load();
   });
 
+  const movedOut = (t?.payouts ?? []).filter((p) => p.rail === "usdc_base").reduce((a, p) => a + p.amount, 0);
   const rows = [
     ...(t?.sales ?? []).map((x) => ({ key: x.payment_id, ts: x.ts, title: "Data sale to an AI agent", amount: x.amount_usdc, tx: x.tx_hash })),
     ...(t?.payouts ?? []).map((p, i) => ({ key: `p${i}${p.ts}`, ts: p.ts, title: "To the business account", amount: -p.amount, tx: p.tx_hash })),
@@ -60,14 +61,16 @@ export default function AccountPage() {
         <section className="rounded-2xl border border-border bg-surface p-7 shadow-soft lift">
           <div className="text-lg">Revenue</div>
           <div className="mt-6 space-y-4">
-            <div className="flex items-baseline justify-between">
-              <span className="text-muted">Today</span>
-              <span className="text-2xl font-semibold tabular-nums">{t ? money(t.revenue_today) : "—"}</span>
-            </div>
-            <div className="flex items-baseline justify-between">
-              <span className="text-muted">Total</span>
-              <span className="text-2xl font-semibold tabular-nums">{t ? money(t.revenue_total ?? t.revenue_today) : "—"}</span>
-            </div>
+            {[
+              ["Today", t?.revenue_today],
+              ["Total earned", t ? (t.revenue_total ?? t.revenue_today) : undefined],
+              ["Moved to business account", t ? movedOut : undefined],
+            ].map(([label, v]) => (
+              <div key={label as string} className="flex items-baseline justify-between gap-4">
+                <span className="text-muted">{label}</span>
+                <span className="text-2xl font-semibold tabular-nums">{v === undefined ? "—" : `${label === "Moved to business account" && (v as number) > 0 ? "−" : ""}${money(v as number)}`}</span>
+              </div>
+            ))}
           </div>
           {!!t?.split.length && (
             <div className="mt-6 flex flex-wrap gap-2 border-t border-border pt-5">
