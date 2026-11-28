@@ -154,8 +154,18 @@ def build_facts(seller_id: str, truth: Optional[dict] = None) -> tuple[list[dict
     return items, texts
 
 
+def report_as_of(truth: Optional[dict]) -> dict[str, str]:
+    """{report_id: as_of} stated at report level in a truth file. It beats the date guessed from the period
+    (a 2025 report whose data is valid to 2025-11-30, a 2025 growth table refreshed on 2026-03-31)."""
+    return {r["report_id"]: r["as_of"] for r in (truth or {}).get("reports", []) if r.get("as_of")}
+
+
 def refresh_facts(seller_id: str, truth: Optional[dict] = None) -> int:
-    """Rebuild this seller's fact batch from its current sections. Returns the number of pieces."""
+    """Date the seller's sections from its truth file, then rebuild its fact batch from them (pieces inherit
+    the section's as_of). Returns the number of pieces."""
+    truth = truth if truth is not None else load_truth(seller_id)
+    for report_id, as_of in report_as_of(truth).items():
+        sdb.set_report_as_of(seller_id, report_id, as_of)
     items, texts = build_facts(seller_id, truth)
     sdb.replace_seller_catalog(seller_id, items, texts, origin=ORIGIN)
     return len(items)

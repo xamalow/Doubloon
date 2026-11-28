@@ -33,7 +33,9 @@ MAX_CSV_ROWS = 100_000
 MAX_SLICES = 500
 SUPPORTED = (".csv", ".pdf")
 
-PERIOD_COLUMN = re.compile(r"^(date|month|period|year|quarter|as_of)$", re.I)
+PERIOD_COLUMN = re.compile(r"^(date|month|period|year|quarter)$", re.I)
+# Column giving the date each row is valid for, when it differs from the period it describes.
+AS_OF_COLUMN = re.compile(r"^(as_of|asof|as of|valid_as_of|data_as_of)$", re.I)
 PERIOD_VALUE = re.compile(r"^(?:19|20)\d{2}(?:-(?:0[1-9]|1[0-2])(?:-\d{2})?|-?Q[1-4])?$")
 
 
@@ -122,11 +124,13 @@ def plan_csv(text: str, report_id: str, title: str, slice_by: Optional[str] = No
     if len(rows) > MAX_CSV_ROWS:
         raise UploadRejected(f"the CSV has more than {MAX_CSV_ROWS} rows")
     columns = [c for c in rows[0].keys() if c]
-    period_col = next((c for c in columns if PERIOD_COLUMN.match(c.strip())), None)
+    as_of_col = next((c for c in columns if AS_OF_COLUMN.match(c.strip())), None)
+    candidates = [c for c in columns if c != as_of_col]
+    period_col = next((c for c in candidates if PERIOD_COLUMN.match(c.strip())), None)
     if period_col is None:
-        period_col = next((c for c in columns if all(PERIOD_VALUE.match((r.get(c) or "").strip()) for r in rows)), None)
-    metrics = [c for c in columns if c != period_col and all(_number(r.get(c, "")) for r in rows if r.get(c, "").strip())]
-    dimensions = [c for c in columns if c not in metrics and c != period_col]
+        period_col = next((c for c in candidates if all(PERIOD_VALUE.match((r.get(c) or "").strip()) for r in rows)), None)
+    metrics = [c for c in candidates if c != period_col and all(_number(r.get(c, "")) for r in rows if r.get(c, "").strip())]
+    dimensions = [c for c in candidates if c not in metrics and c != period_col]
     if slice_by is not None and slice_by not in dimensions:
         raise UploadRejected(f"slice_by must be one of the text columns: {dimensions}")
     dim = slice_by or (dimensions[0] if dimensions else None)
@@ -145,6 +149,7 @@ def plan_csv(text: str, report_id: str, title: str, slice_by: Optional[str] = No
     slices = []
     for (value, year), group in sorted(groups.items()):
         periods = sorted((r.get(period_col) or "").strip() for r in group) if period_col else []
+        stated = sorted(filter(None, (_as_of(r.get(as_of_col) or "") for r in group))) if as_of_col else []
         label = f"{value}, {year}" if dim and period_col else value if dim else year
         slices.append({
             "content_id": f"{report_id}#{_slug(value)}.{year}" if dim else f"{report_id}#{year}",
@@ -153,7 +158,7 @@ def plan_csv(text: str, report_id: str, title: str, slice_by: Optional[str] = No
             "section": label,
             "text": f"{title}\n{label}\n{_table(columns, group)}",
             "period": year if year != "all" else None,
-            "as_of": _as_of(periods[-1]) if periods else None,
+            "as_of": stated[-1] if stated else (_as_of(periods[-1]) if periods else None),
             "rows": len(group),
         })
     values = sorted({v for v, _ in groups})
@@ -166,7 +171,7 @@ def plan_csv(text: str, report_id: str, title: str, slice_by: Optional[str] = No
         + f"Sold per slice ({dim or 'year'} and year). Metrics: {', '.join(metrics) or 'none'}."
     )
     return {"slices": slices, "overview": overview, "period": span, "data_types": data_types,
-            "dimension": dim, "period_column": period_col, "metrics": metrics}
+            "dimension": dim, "period_column": period_col, "as_of_column": as_of_col, "metrics": metrics}
 
 
 def _safe(value: Any, index) -> Any:
@@ -208,7 +213,7 @@ def _csv_items(seller_id, data: bytes, report_id, title, topic, region, data_lab
     })
     contents[overview_id] = _safe(plan["overview"], index)
     return items, contents, {"dimension": plan["dimension"], "period_column": plan["period_column"],
-                             "metrics": plan["metrics"]}
+                             "as_of_column": plan["as_of_column"], "metrics": plan["metrics"]}
 
 
 def _pdf_items(seller_id, data: bytes, filename, report_id, topic, region, data_label):
