@@ -32,7 +32,8 @@ def offer_accept(body: OfferAcceptIn, request: Request,
     return accept_offer(body, session.session_id, session.agent_id, "velstrand")
 
 
-def accept_offer(body: OfferAcceptIn, session_id: str, agent_id: str, seller_id: str) -> OfferAcceptOut:
+def accept_offer(body: OfferAcceptIn, session_id: str, agent_id: str, seller_id: str,
+                 mode: str = "legacy") -> OfferAcceptOut:
     """Lock a proposed offer of this session for its payment window."""
     session = SimpleNamespace(session_id=session_id, agent_id=agent_id)
     offer = db.get_offer(body.offer_id)
@@ -44,7 +45,7 @@ def accept_offer(body: OfferAcceptIn, session_id: str, agent_id: str, seller_id:
         db.update_offer_status(offer["offer_id"], "expired", expected_status="proposed")
         raise HTTPException(status_code=409, detail="Offer expired, ask the Sales agent again")
 
-    limit = sales_agent.daily_limit_errors(session.agent_id, offer["content_ids"], sales_agent._sellable_catalog(seller_id),
+    limit = sales_agent.daily_limit_errors(session.agent_id, offer["content_ids"], sales_agent._sellable_catalog(seller_id, mode),
                                            exclude_offer=offer["offer_id"])
     if limit:
         db.update_offer_status(offer["offer_id"], "rejected", expected_status="proposed")

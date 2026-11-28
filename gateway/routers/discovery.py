@@ -47,13 +47,13 @@ def _matches(item: dict, query: str) -> bool:
 @router.get("/discover", response_model=DiscoverOut)
 def discover(request: Request, q: str = "", identity: AgentIdentity = Depends(agent_identity)) -> DiscoverOut:
     log_request(request, identity)
-    return discover_seller(sellers_bridge.DEFAULT_SELLER, q)
+    return discover_seller(sellers_bridge.DEFAULT_SELLER, q, legacy=True)
 
 
-def discover_seller(seller_id: str, q: str = "") -> DiscoverOut:
+def discover_seller(seller_id: str, q: str = "", legacy: bool = False) -> DiscoverOut:
     """Free summary of one seller's catalog: metadata and tiers, never a figure."""
     seller = sellers_bridge.get_seller(seller_id) or {}
-    catalog = [c for c in sellers_bridge.get_catalog(seller_id) if c["status"] != "excluded"]
+    catalog = [c for c in sellers_bridge.get_catalog(seller_id, legacy=legacy) if c["status"] != "excluded"]
     matches = [c for c in catalog if not q or _matches(c, q)]
 
     items = []
