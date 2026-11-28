@@ -38,11 +38,11 @@ def test_small_purchase_is_signed_by_the_bank_with_the_custodial_key(client, li)
     auth = payload.payload["authorization"]
     assert auth["from"].lower() == li["agent"]["wallet_address"].lower()
     assert auth["to"].lower() == seller_wallet().lower() and int(auth["value"]) == 100_000
-    # same offer twice is refused
+    # same offer again (lost answer): the same authorization comes back, never a second one
     again = client.post("/bank/payments/authorize", headers=li["auth"], json={
         "agent_id": li["agent"]["agent_id"], "offer": offer("off_small1", 0.10),
-        "payment_required": required_header(0.10)})
-    assert again.status_code == 409
+        "payment_required": required_header(0.10)}).json()
+    assert again["payment_signature"] == r["payment_signature"] and again["repeated"]
     settled = client.post(f"/bank/payments/{r['payment_id']}/settled", headers=li["auth"],
                           json={"tx_hash": "0x" + "ab" * 32}).json()
     assert settled["status"] == "settled"
@@ -95,6 +95,9 @@ def test_approval_in_the_ai_assistant(client, li):
     done = client.get(f"/bank/approvals/{approval_id}", headers=li["auth"],
                       params={"payment_required": required_header(2.00)}).json()
     assert done["payment"]["status"] == "signed"
+    reread = client.get(f"/bank/approvals/{approval_id}", headers=li["auth"]).json()
+    assert reread["payment"]["payment_signature"] == done["payment"]["payment_signature"]
+    assert reread["offer"]["pay_to"] and reread["expires_at"] and "seller_name" in reread
     events = [e["type"] for e in client.get("/events").json()]
     assert "approval_requested" in events and "approval_decided" in events
 
@@ -140,7 +143,26 @@ def test_revoked_agent_cannot_pay(client, remote_client, li):
     client.post(f"/bank/agents/{li['agent']['agent_id']}/revoke")
     r = remote_client.post("/bank/payments/authorize", headers=li["auth"], json={
         "agent_id": li["agent"]["agent_id"], "offer": offer("off_rev", 0.10), "payment_required": required_header(0.10)})
-    assert r.status_code == 403  # the connector token died with the agent
+    assert r.status_code == 401  # the connector token died with the agent
     owner = client.post("/bank/payments/authorize", json={
         "agent_id": li["agent"]["agent_id"], "offer": offer("off_rev", 0.10), "payment_required": required_header(0.10)})
     assert owner.json()["status"] == "blocked" and owner.json()["reason_code"] == "agent_inactive"
+
+
+def test_statement_and_overview(client, li):
+    authorize(client, li, offer("off_st1", 0.10))
+    authorize(client, li, offer("off_st2", 0.60))
+    st = client.get(f"/bank/customers/{li['customer']['customer_id']}/statement").json()
+    assert st["total_usdc"] == 0.70 and st["lines"][0]["purchases"] == 2
+    authorize(client, li, offer("off_st3", 9.00))  # above the cap: blocked
+    ov = client.get("/bank/overview").json()
+    assert ov["audit"]["verified"] is True and ov["audit"]["length"] > 0
+    assert ov["blocked_payments"][0]["reason_code"] == "cap_per_purchase"
+
+
+def test_unchanged_mandate_is_not_rewritten(client, li):
+    body = {"daily_budget_usdc": 5, "cap_per_purchase_usdc": 2.5, "approval_threshold_usdc": 1,
+            "passkey_threshold_usdc": 5}
+    client.put(f"/bank/agents/{li['agent']['agent_id']}/mandate", json=body)
+    again = client.put(f"/bank/agents/{li['agent']['agent_id']}/mandate", json=body).json()
+    assert again.get("unchanged") is True

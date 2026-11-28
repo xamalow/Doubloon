@@ -24,7 +24,16 @@ from shared.events import log_event
 from shared.owner import owner_only
 
 router = APIRouter(prefix="/bank", tags=["bank (simulated institution)"])
-bank_owner = owner_only("BANK_OWNER_TOKEN", "bank administration")
+_owner_rule = owner_only("BANK_OWNER_TOKEN", "bank administration")
+
+
+def bank_owner(request: Request, authorization: Optional[str] = Header(None),
+               x_owner_token: Optional[str] = Header(None)) -> None:
+    """Owner routes never accept a connector token: a request carrying a Bearer header is not the owner, even
+    from this machine (the MCP connector and any local script run here too)."""
+    if (authorization or "").strip().lower().startswith("bearer"):
+        raise HTTPException(401, "owner routes do not accept a connector token")
+    _owner_rule(request, x_owner_token)
 OPENING_BALANCE = 1000.0  # fictional current-account money of a demo customer, in USDC equivalent
 
 
@@ -50,11 +59,15 @@ class Caller(BaseModel):
 
 def caller(request: Request, authorization: Optional[str] = Header(None),
            x_owner_token: Optional[str] = Header(None)) -> Caller:
-    agent_id = connector_agent(authorization)
-    if agent_id:
+    if (authorization or "").strip().lower().startswith("bearer"):
+        # A Bearer header is a connector token or nothing: never fall back to the owner rule, or a process on
+        # this machine (the MCP connector, any local script) could pass a forged token and act as the owner.
+        agent_id = connector_agent(authorization)
+        if not agent_id:
+            raise HTTPException(401, "unknown or revoked connector token")
         return Caller(kind="connector", agent_id=agent_id)
     try:
-        bank_owner(request, x_owner_token)
+        _owner_rule(request, x_owner_token)
     except HTTPException:
         raise HTTPException(403, "needs a connector token for this agent, or the bank owner")
     return Caller(kind="owner")
@@ -94,6 +107,16 @@ def agent_view(agent: dict[str, Any]) -> dict[str, Any]:
             "explorer": f"{chain.explorer_tx(agent['registry_tx'])}" if agent.get("registry_tx") else None}
 
 
+@router.get("/connector/me")
+def connector_me(who: Caller = Depends(caller)) -> dict:
+    """Which agent a connector token belongs to, so the MCP connector needs only the token."""
+    if who.kind != "connector":
+        raise HTTPException(400, "call this with a connector token")
+    agent = get_agent(who.agent_id)
+    return {"agent_id": agent["agent_id"], "customer_id": agent["customer_id"], "label": agent["label"],
+            "wallet_address": agent["wallet_address"], "status": agent["status"]}
+
+
 # ---------------------------------------------------------------- customers and KYC/KYB
 
 class CustomerIn(BaseModel):
@@ -129,6 +152,17 @@ def create_customer(body: CustomerIn) -> dict:
         log_event(None, "bank", "customer_blocked", f"{body.name} refused at onboarding",
                   {"customer_id": customer_id, "reason": next(c["detail"] for c in checks if not c["ok"])})
     return {"customer_id": customer_id, "kyc": {"status": status, "checks": checks}}
+
+
+@router.get("/customers", dependencies=[Depends(bank_owner)])
+def list_customers() -> dict:
+    rows = bdb.all_rows("SELECT customer_id, name, type, country, demo_entity, kyc_status, created_at "
+                        "FROM bank_customers ORDER BY created_at")
+    for r in rows:
+        r["demo_entity"] = bool(r["demo_entity"])
+        r["agents"] = [a["agent_id"] for a in bdb.all_rows(
+            "SELECT agent_id FROM bank_agents WHERE customer_id = ? ORDER BY created_at", (r["customer_id"],))]
+    return {"customers": rows, "institution": BANK_NAME}
 
 
 @router.get("/customers/{customer_id}", dependencies=[Depends(bank_owner)])
@@ -295,6 +329,10 @@ def set_mandate(agent_id: str, body: MandateIn) -> dict:
     problems = mandate.validate()
     if problems:
         raise HTTPException(422, "; ".join(problems))
+    current = bdb.one("SELECT mandate_hash FROM bank_mandates WHERE agent_id = ?", (agent_id,))
+    if current and current["mandate_hash"] == mandate.hash():
+        return {"agent_id": agent_id, "mandate": mandate.as_dict(), "mandate_hash": mandate.hash(), "registry_tx": None,
+                "unchanged": True}
     mandate_hash = mandates.save(agent_id, mandate)
     try:
         tx = registry.update_mandate(agent_id, mandate_hash)
@@ -377,7 +415,7 @@ def _sign(payment: dict[str, Any], agent: dict[str, Any], payment_required: Opti
         return _block(payment["payment_id"], "payment_terms", "; ".join(problems), [], agent["agent_id"],
                       payment["offer_id"])
     header, summary = rails.sign_x402(agent["wallet_address"], required, mandates.get(agent["agent_id"]).cap_per_purchase_usdc)
-    bdb.run("UPDATE bank_payments SET status = 'signed' WHERE payment_id = ?", (payment["payment_id"],))
+    bdb.run("UPDATE bank_payments SET status = 'signed', signature = ? WHERE payment_id = ?", (header, payment["payment_id"]))
     log_event(None, "bank", "payment_signed",
               f"Bank signed {payment['amount_usdc']:.2f} USDC for {payment['offer_id']} with the custodial key",
               {"agent_id": agent["agent_id"], "offer_id": payment["offer_id"], "payment_id": payment["payment_id"],
@@ -399,6 +437,10 @@ def authorize(body: AuthorizeIn, who: Caller = Depends(caller)) -> dict:
     pay_to = offer.get("pay_to") or (seller or {}).get("wallet_address")
 
     existing = bdb.one("SELECT * FROM bank_payments WHERE agent_id = ? AND offer_id = ?", (body.agent_id, offer_id))
+    if existing and existing["status"] == "signed" and existing.get("signature"):
+        # Same agent, same offer: the answer was lost, give back the same authorization (never a second one).
+        return {"status": "signed", "payment_id": existing["payment_id"], "payment_signature": existing["signature"],
+                "repeated": True}
     if existing and existing["status"] in ("signed", "settled"):
         raise HTTPException(409, f"offer {offer_id} was already {existing['status']} for this agent")
     if existing and existing["status"] == "approval_required":
@@ -498,11 +540,18 @@ def read_approval(approval_id: str, payment_required: Optional[str] = None, who:
     out = {"approval_id": approval_id, "status": approval["status"], "channel": approval.get("channel"),
            "requires_passkey": approval["requires_passkey"], "amount_usdc": approval["amount_usdc"],
            "rail": approval["rail"], "seller_id": approval.get("seller_id"), "justification": approval["justification"],
-           "offer": {k: approval["offer"].get(k) for k in ("offer_id", "scope", "price_usdc", "content_ids", "seller_id")}}
-    if approval["status"] == "approved" and payment_required:
+           "offer": {k: approval["offer"].get(k) for k in (
+               "offer_id", "scope", "price_usdc", "content_ids", "seller_id", "granularity", "floor_usdc",
+               "reference_usdc", "ceiling_usdc", "adjustments", "pay_to", "license")},
+           "seller_name": (compliance.seller_info(approval.get("seller_id")) or {}).get("name") or approval.get("seller_id"),
+           "created_at": approval["created_at"], "expires_at": approval["expires_at"]}
+    if approval["status"] == "approved":
         payment = bdb.one("SELECT * FROM bank_payments WHERE payment_id = ?", (approval["payment_id"],))
-        if payment and payment["status"] == "approval_required":
+        if payment and payment["status"] == "approval_required" and payment_required:
             out["payment"] = _sign(payment, get_agent(approval["agent_id"]), payment_required)
+        elif payment and payment["status"] in ("signed", "settled"):
+            out["payment"] = {"status": payment["status"], "payment_id": payment["payment_id"],
+                              "payment_signature": payment.get("signature"), "tx_hash": payment.get("tx_hash")}
     return out
 
 
@@ -612,6 +661,23 @@ def treasury(seller_id: str) -> dict:
             "split": split["parties"] if split else [], "sales": sales[:50], "payouts": payouts}
 
 
+@router.get("/customers/{customer_id}/statement", dependencies=[Depends(bank_owner)])
+def statement(customer_id: str, month: Optional[str] = None) -> dict:
+    """Monthly statement: a netted summary per seller, category and rail. Every purchase was already settled;
+    this is a summary, never a debt."""
+    customer = get_customer(customer_id)
+    month = month or datetime.now(timezone.utc).strftime("%Y-%m")
+    rows = bdb.all_rows("SELECT seller_id, category, rail, COUNT(*) AS purchases, SUM(amount) AS amount, "
+                        "SUM(amount_usdc) AS amount_usdc FROM bank_payments WHERE customer_id = ? AND ts LIKE ? "
+                        "AND status IN ('signed', 'settled') GROUP BY seller_id, category, rail ORDER BY amount_usdc DESC",
+                        (customer_id, f"{month}%"))
+    total = round(sum(r["amount_usdc"] or 0 for r in rows), 2)
+    log_event(None, "bank", "statement_generated", f"Statement {month} of {customer['name']}: {total:.2f} USDC",
+              {"customer_id": customer_id, "month": month, "total_usdc": total})
+    return {"customer_id": customer_id, "name": customer["name"], "month": month, "lines": rows, "total_usdc": total,
+            "note": "every purchase was settled when it was made; this statement is a summary"}
+
+
 # ---------------------------------------------------------------- overview
 
 @router.get("/overview", dependencies=[Depends(bank_owner)])
@@ -620,11 +686,21 @@ def overview() -> dict:
         "SELECT c.customer_id, c.name, c.kyc_status, COALESCE(SUM(CASE WHEN p.status IN ('signed','settled') "
         "THEN p.amount_usdc END), 0) AS spent_usdc, COUNT(p.payment_id) AS payments FROM bank_customers c "
         "LEFT JOIN bank_payments p ON p.customer_id = c.customer_id GROUP BY c.customer_id ORDER BY spent_usdc DESC")
-    blocked = bdb.all_rows("SELECT payment_id, agent_id, offer_id, amount_usdc, reason, ts FROM bank_payments "
-                           "WHERE status = 'blocked' ORDER BY ts DESC LIMIT 50")
+    blocked = bdb.all_rows("SELECT payment_id, agent_id, seller_id, offer_id, amount_usdc, rail, reason, ts "
+                           "FROM bank_payments WHERE status = 'blocked' ORDER BY ts DESC LIMIT 50")
+    for b in blocked:
+        b["reason_code"] = (b.get("reason") or "").split(":")[0] or None
     decided = bdb.all_rows("SELECT approval_id, agent_id, amount_usdc, status, channel, decided_at FROM bank_approvals "
                            "ORDER BY created_at DESC LIMIT 50")
     txs = bdb.all_rows("SELECT purpose, tx_hash, status, ts FROM bank_chain_txs ORDER BY id DESC LIMIT 50")
-    return {"institution": BANK_NAME, "network": chain.network(), "contracts": chain.addresses(),
+    from shared import audit_chain
+    with db.connect() as conn:
+        verified = audit_chain.verify(conn)
+    anchor = bdb.one("SELECT tx_hash, ts FROM bank_chain_txs WHERE purpose LIKE 'anchor%' AND status = 'confirmed' "
+                     "ORDER BY id DESC LIMIT 1")
+    audit = {"head": verified["head"], "length": verified["checked"], "verified": verified["ok"],
+             "problems": verified["problems"][:5], "last_anchor_tx": anchor["tx_hash"] if anchor else None,
+             "last_anchor_at": anchor["ts"] if anchor else None}
+    return {"institution": BANK_NAME, "network": chain.network(), "contracts": chain.addresses(), "audit": audit,
             "customers": per_customer, "blocked_payments": blocked, "approvals": decided, "chain_txs": txs,
             "generated_at": datetime.now(timezone.utc).isoformat()}

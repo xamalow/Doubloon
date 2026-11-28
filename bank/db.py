@@ -168,6 +168,9 @@ def ensure_schema() -> None:
         return
     with db.connect() as conn:
         conn.executescript(SCHEMA)
+        columns = {r[1] for r in conn.execute("PRAGMA table_info(bank_payments)")}
+        if "signature" not in columns:  # added after the first release of the table
+            conn.execute("ALTER TABLE bank_payments ADD COLUMN signature TEXT")
     _ready.add(path)
 
 

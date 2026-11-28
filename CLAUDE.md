@@ -409,7 +409,7 @@ Verification helper for W1 and W2: `bank/credentials.py: verify_badge(token, che
 Wallets, mandates, funding:
 ```
 GET  /bank/agents/{agent_id}/wallet     -> {wallet_address, balances: {usdc_base, dcny_base}, eth_for_gas,
-                                            spent_today, remaining_today, mandate}   (balances read on-chain)
+                                            spent_today_usdc, remaining_today_usdc, mandate, status}   (balances read on-chain, None when unreadable)
 PUT  /bank/agents/{agent_id}/mandate    (owner) {daily_budget_usdc, cap_per_purchase_usdc, approval_threshold_usdc,
                                             passkey_threshold_usdc, allowed_categories: [...], allowed_rails: [...], expires_at}
                                             -> also writes mandate_hash to the registry (tx)
@@ -430,8 +430,9 @@ POST /bank/payments/authorize
          justification: "<agent's reason, shown to the approver>"}
   -> {status: "signed", payment_id, payment_signature}                 settlement = x402: buyer sends it as PAYMENT-SIGNATURE
   -> {status: "settled", payment_id, tx_hash}                          settlement = contract: the bank relayer settled it
-  -> {status: "approval_required", approval_id}
-  -> {status: "blocked", reason_code, reason, checks}
+  -> {status: "approval_required", approval_id, requires_passkey, reason}
+  -> {status: "blocked", payment_id, reason_code, reason, checks}
+  Same agent and offer again after a lost answer: the same signed payment comes back (`repeated: true`), never a second one.
 ```
 Checks, in this order, all logged: agent active (local + registry) → mandate (cap, daily budget, category, rail, expiry) → structuring (existing `check_velocity` logic) → compliance (4.6.1) → payment terms match the offer exactly (existing `check_payment_required` logic: amount, network, asset, scheme, `payTo` or split = registry addresses) → human approval if above the approval threshold (4.6.3: in the AI assistant, passkey above the passkey threshold) → sign with the agent's custodial key → (contract settlement) relayer submits `DoubloonSettlement.settle`.
 
@@ -466,8 +467,8 @@ Above `passkey_threshold_usdc`, an approval without a valid assertion over that 
 
 Records and seller side:
 ```
-GET  /bank/agents/{agent_id}/spending       -> [{payment_id, ts, seller_id, offer_id, content_ids, amount, rail,
-                                                 tx_hash, category, receipt_url}]
+GET  /bank/agents/{agent_id}/spending       -> {agent_id, payments: [{payment_id, ts, seller_id, offer_id, content_ids, amount, rail,
+                                                 tx_hash, category, explorer}]}
 GET  /bank/customers/{customer_id}/statement?month=2026-11  -> netted summary per seller, per category, per rail
 POST /bank/sellers                          (owner) {customer_id, seller_id} -> seller wallet (real), registered for payouts
 GET  /bank/sellers/{seller_id}/treasury     (owner) -> {balances, revenue_today, split, payouts with tx links}

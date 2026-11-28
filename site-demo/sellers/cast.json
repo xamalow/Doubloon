@@ -1,0 +1,95 @@
+{
+  "fictional": true,
+  "note": "One shared cast for the three demo sellers. Every company and every figure is invented for the Doubloon demo. site-demo/sellers/generate.py builds the sellers' data from this file only, so the three sellers stay consistent.",
+  "region": "Greater Bay Area (Guangdong)",
+  "suppliers": [
+    {
+      "supplier_id": "haiyun",
+      "name": "Haiyun Storage Systems",
+      "city": "Zhuhai",
+      "chemistry": "LFP",
+      "segment": "Stationary storage",
+      "export_markets": ["Europe", "Middle East", "Southeast Asia"],
+      "velstrand": {"revenue_growth_2025_pct": 68.4, "capacity_2024_gwh": 14.2, "capacity_2025_gwh": 23.6, "unit_price_2025_usd_kwh": 52.8},
+      "northmere": {"revenue_growth_2024_pct": 52.3, "revenue_growth_2025_pct": 71.2, "capacity_2023_gwh": 9.1, "capacity_2024_gwh": 14.3, "capacity_2025_gwh": 24.1, "headcount_2024": 3147, "headcount_2025": 4872},
+      "qiaolin": {"export_share": 0.31, "volume_growth": 0.62}
+    },
+    {
+      "supplier_id": "lumenvolt",
+      "name": "Lumenvolt Cells",
+      "city": "Shenzhen",
+      "chemistry": "LFP",
+      "segment": "Electric vehicles",
+      "export_markets": ["Europe", "Southeast Asia", "Latin America"],
+      "velstrand": {"revenue_growth_2025_pct": 47.9, "capacity_2024_gwh": 30.6, "capacity_2025_gwh": 41.7, "unit_price_2025_usd_kwh": 57.3},
+      "northmere": {"revenue_growth_2024_pct": 38.1, "revenue_growth_2025_pct": 44.6, "capacity_2023_gwh": 24.7, "capacity_2024_gwh": 30.8, "capacity_2025_gwh": 40.7, "headcount_2024": 8263, "headcount_2025": 10931},
+      "qiaolin": {"export_share": 0.22, "volume_growth": 0.41}
+    },
+    {
+      "supplier_id": "jadeport",
+      "name": "Jadeport Batteries",
+      "city": "Foshan",
+      "chemistry": "Sodium-ion and LFP",
+      "segment": "Two-wheelers and storage",
+      "export_markets": ["Southeast Asia", "South Asia", "Europe"],
+      "velstrand": {"revenue_growth_2025_pct": 39.2, "capacity_2024_gwh": 6.7, "capacity_2025_gwh": 9.6, "unit_price_2025_usd_kwh": 49.6},
+      "northmere": {"revenue_growth_2024_pct": 27.4, "revenue_growth_2025_pct": 46.3, "capacity_2023_gwh": 4.3, "capacity_2024_gwh": 6.7, "capacity_2025_gwh": 9.9, "headcount_2024": 1274, "headcount_2025": 1936},
+      "qiaolin": {"export_share": 0.38, "volume_growth": 0.47}
+    },
+    {
+      "supplier_id": "ambercrest",
+      "name": "Ambercrest Power",
+      "city": "Huizhou",
+      "chemistry": "NMC",
+      "segment": "Electric vehicles",
+      "export_markets": ["Europe", "North America", "Middle East"],
+      "velstrand": {"revenue_growth_2025_pct": 28.7, "capacity_2024_gwh": 24.3, "capacity_2025_gwh": 28.9, "unit_price_2025_usd_kwh": 71.4},
+      "northmere": {"revenue_growth_2024_pct": 31.6, "revenue_growth_2025_pct": 26.9, "capacity_2023_gwh": 19.5, "capacity_2024_gwh": 24.3, "capacity_2025_gwh": 29.5, "headcount_2024": 6418, "headcount_2025": 7085},
+      "qiaolin": {"export_share": 0.18, "volume_growth": 0.24}
+    },
+    {
+      "supplier_id": "tidewell",
+      "name": "Tidewell Battery",
+      "city": "Dongguan",
+      "chemistry": "NMC cylindrical",
+      "segment": "Power tools and e-bikes",
+      "export_markets": ["Europe", "North America", "Southeast Asia"],
+      "velstrand": {"revenue_growth_2025_pct": 21.5, "capacity_2024_gwh": 9.3, "capacity_2025_gwh": 10.9, "unit_price_2025_usd_kwh": 83.9},
+      "northmere": {"revenue_growth_2024_pct": 12.9, "revenue_growth_2025_pct": 23.4, "capacity_2023_gwh": 8.2, "capacity_2024_gwh": 9.3, "capacity_2025_gwh": 11.2, "headcount_2024": 2381, "headcount_2025": 2694},
+      "qiaolin": {"export_share": 0.44, "volume_growth": 0.19}
+    },
+    {
+      "supplier_id": "pearldelta",
+      "name": "Pearl Delta Cellworks",
+      "city": "Guangzhou",
+      "chemistry": "LFP",
+      "segment": "Electric vehicles and buses",
+      "export_markets": ["Latin America", "Southeast Asia", "Europe"],
+      "velstrand": {"revenue_growth_2025_pct": 16.3, "capacity_2024_gwh": 38.7, "capacity_2025_gwh": 42.4, "unit_price_2025_usd_kwh": 55.6},
+      "northmere": {"revenue_growth_2024_pct": 19.7, "revenue_growth_2025_pct": 14.8, "capacity_2023_gwh": 33.1, "capacity_2024_gwh": 38.9, "capacity_2025_gwh": 41.8, "headcount_2024": 9726, "headcount_2025": 10143},
+      "qiaolin": {"export_share": 0.14, "volume_growth": 0.13}
+    },
+    {
+      "supplier_id": "orchidline",
+      "name": "Orchidline Energy",
+      "city": "Shenzhen",
+      "chemistry": "LFP",
+      "segment": "Stationary storage",
+      "export_markets": ["Middle East", "Europe", "Africa"],
+      "velstrand": {"revenue_growth_2025_pct": 9.8, "capacity_2024_gwh": 12.6, "capacity_2025_gwh": 13.4, "unit_price_2025_usd_kwh": 50.7},
+      "northmere": {"revenue_growth_2024_pct": 24.8, "revenue_growth_2025_pct": 11.7, "capacity_2023_gwh": 10.4, "capacity_2024_gwh": 12.6, "capacity_2025_gwh": 13.9, "headcount_2024": 1862, "headcount_2025": 2047},
+      "qiaolin": {"export_share": 0.27, "volume_growth": 0.08}
+    },
+    {
+      "supplier_id": "coralbay",
+      "name": "Coralbay Cells",
+      "city": "Zhongshan",
+      "chemistry": "NMC pouch",
+      "segment": "Consumer electronics",
+      "export_markets": ["Southeast Asia", "North America", "Europe"],
+      "velstrand": {"revenue_growth_2025_pct": -4.6, "capacity_2024_gwh": 7.9, "capacity_2025_gwh": 7.6, "unit_price_2025_usd_kwh": 76.2},
+      "northmere": {"revenue_growth_2024_pct": 3.1, "revenue_growth_2025_pct": -6.2, "capacity_2023_gwh": 7.5, "capacity_2024_gwh": 7.9, "capacity_2025_gwh": 7.4, "headcount_2024": 1533, "headcount_2025": 1391},
+      "qiaolin": {"export_share": 0.35, "volume_growth": -0.07}
+    }
+  ]
+}

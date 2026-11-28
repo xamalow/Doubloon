@@ -57,18 +57,46 @@ def _password() -> str:
     return password
 
 
+def _keystore_address(path: Path) -> str:
+    """The public address written in a keystore file, read without decrypting it."""
+    from eth_utils import to_checksum_address
+    return to_checksum_address("0x" + json.loads(path.read_text())["address"].removeprefix("0x"))
+
+
+def _record(address: str, owner_kind: str, owner_id: str, path: Path) -> None:
+    rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
+    bdb.run("INSERT OR IGNORE INTO bank_wallets (address, owner_kind, owner_id, keystore_path, created_at) "
+            "VALUES (?,?,?,?,?)", (address, owner_kind, owner_id, str(rel), db.now_iso()))
+
+
 def create_wallet(owner_kind: str, owner_id: str) -> str:
-    """Generate a wallet, store its encrypted keystore, return its address."""
-    account = Account.create()
+    """Generate a wallet, store its encrypted keystore, return its address. If a keystore already exists for
+    this owner (database reset), it is reused: the wallet and its on-chain history stay the same."""
     path = wallets_dir() / f"{owner_kind}_{owner_id}.json"
+    if path.exists():
+        address = _keystore_address(path)
+        _record(address, owner_kind, owner_id, path)
+        return address
+    account = Account.create()
     keystore = Account.encrypt(account.key, _password())
     fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w") as f:
         json.dump(keystore, f)
-    rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-    bdb.run("INSERT INTO bank_wallets (address, owner_kind, owner_id, keystore_path, created_at) VALUES (?,?,?,?,?)",
-            (account.address, owner_kind, owner_id, str(rel), db.now_iso()))
+    _record(account.address, owner_kind, owner_id, path)
     return account.address
+
+
+def reattach_keystores() -> list[dict]:
+    """Rebuild bank_wallets from the keystore files after a database reset (public addresses only)."""
+    out = []
+    for path in sorted(wallets_dir().glob("*.json")):
+        owner_kind, _, owner_id = path.stem.partition("_")
+        if owner_kind not in ("agent", "seller") or not owner_id:
+            continue
+        address = _keystore_address(path)
+        _record(address, owner_kind, owner_id, path)
+        out.append({"owner_kind": owner_kind, "owner_id": owner_id, "address": address})
+    return out
 
 
 def _account(address: str) -> LocalAccount:
