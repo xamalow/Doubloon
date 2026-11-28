@@ -813,63 +813,85 @@ export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelec
   );
 }
 
-// ---------------------------------------------------------------- network map
+// ---------------------------------------------------------------- infrastructure diagram
 
-type NodeKey = "agent" | "bank" | "chain" | string;
+type Part = "assistant" | "connector" | "bank" | "network" | "sellers" | "chain";
 
-// Who acts now: the node of the latest event lights up, so the screen reads as a network, not a website.
-function activeNode(e: AppEvent | undefined): NodeKey | null {
-  if (!e) return null;
-  if (e.actor === "bank") return e.type.startsWith("settlement") ? "chain" : "bank";
-  if (e.actor === "chain" || e.actor === "facilitator") return "chain";
-  if (e.actor === "buyer") return "agent";
-  const s = typeof e.payload.seller_id === "string" ? e.payload.seller_id : null;
-  if (e.actor === "sales_agent" || e.actor === "middleware") return s;
-  if (e.actor === "gateway") return e.type === "payment_settled" || e.type === "content_delivered" ? "chain" : s ?? "agent";
-  return null;
+// Which part of the infrastructure acts now, from the latest event.
+function activePart(e: AppEvent | undefined): { part: Part | null; seller: string | null } {
+  if (!e) return { part: null, seller: null };
+  const seller = typeof e.payload.seller_id === "string" ? e.payload.seller_id : null;
+  if (e.actor === "bank") return { part: e.type.startsWith("settlement") ? "chain" : "bank", seller };
+  if (e.actor === "chain" || e.actor === "facilitator") return { part: "chain", seller };
+  if (e.actor === "buyer") return { part: e.payload.source === "mcp" ? "connector" : "assistant", seller };
+  if (e.actor === "sales_agent") return { part: "sellers", seller };
+  if (e.actor === "middleware") return { part: "sellers", seller };
+  if (e.actor === "gateway") return { part: e.type === "payment_settled" ? "chain" : e.type === "content_delivered" ? "sellers" : "network", seller };
+  return { part: null, seller: null };
 }
 
-function Node({ label, icon, on, sub }: { label: string; icon: string; on: boolean; sub?: string }) {
+function Box({ on, icon, title, lines, children, className = "" }: { on: boolean; icon: string; title: string; lines: string[]; children?: React.ReactNode; className?: string }) {
   return (
-    <div className={`flex min-w-[140px] items-center gap-3 rounded-2xl border px-4 py-3 transition-all duration-500 ${on ? "animate-pulse-ring border-accent bg-accent/15" : "border-border bg-surface"}`}>
-      <span className={`grid size-10 place-items-center rounded-xl text-lg ${on ? "bg-accent text-white" : "bg-surface-2"}`}>{icon}</span>
-      <span className="min-w-0">
-        <span className="block truncate font-medium">{label}</span>
-        {sub && <span className="block truncate font-mono text-[11px] text-muted uppercase">{sub}</span>}
-      </span>
+    <div className={`relative rounded-2xl border p-4 transition-all duration-500 ${on ? "animate-pulse-ring border-accent bg-accent/15" : "border-border bg-surface"} ${className}`}>
+      <div className="flex items-center gap-2.5">
+        <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-lg ${on ? "bg-accent text-background" : "bg-surface-2"}`}>{icon}</span>
+        <span className="font-semibold">{title}</span>
+      </div>
+      <ul className="mt-2.5 space-y-0.5 text-xs text-muted">
+        {lines.map((l) => (
+          <li key={l}>· {l}</li>
+        ))}
+      </ul>
+      {children}
     </div>
   );
 }
 
-function Link_({ on }: { on: boolean }) {
+function Arrow({ label, on, vertical = false }: { label: string; on: boolean; vertical?: boolean }) {
+  const line = on ? "repeating-linear-gradient(90deg, var(--accent) 0 10px, transparent 10px 18px)" : "var(--border)";
   return (
-    <span
-      className={`hidden h-0.5 min-w-8 flex-1 rounded-full md:block ${on ? "animate-flow" : ""}`}
-      style={{ background: on ? "repeating-linear-gradient(90deg, var(--accent) 0 12px, transparent 12px 24px)" : "var(--border)", backgroundSize: "24px 2px" }}
-    />
+    <div className={`flex items-center justify-center ${vertical ? "flex-col py-1" : "flex-col px-1"} text-center`}>
+      <span className={`font-mono text-[10px] tracking-wide uppercase ${on ? "text-accent" : "text-muted"}`}>{label}</span>
+      <span className={`mt-1 h-0.5 w-full min-w-10 rounded-full ${on ? "animate-flow" : ""}`} style={{ background: line, backgroundSize: "18px 2px" }} />
+      <span className={`-mt-[7px] self-end text-xs ${on ? "text-accent" : "text-muted"}`}>▶</span>
+    </div>
   );
 }
 
 export function NetworkMap({ events, sellerNames }: { events: AppEvent[]; sellerNames: Record<string, string> }) {
   const last = events.at(-1);
-  const on = activeNode(last);
+  const { part, seller } = activePart(last);
   const sellers = Object.keys(sellerNames).length ? Object.entries(sellerNames) : [["velstrand", "Velstrand Research"], ["qiaolin", "Qiaolin Trade Data"], ["northmere", "Northmere Industrial Insights"]];
-  const sellerOn = sellers.some(([id]) => id === on);
   return (
     <div className="rounded-2xl border border-border bg-surface/60 p-5">
-      <div className="flex flex-col items-stretch gap-4 md:flex-row md:items-center">
-        <Node label="AI agent" icon="🤖" sub="buyer" on={on === "agent"} />
-        <Link_ on={on === "agent" || on === "bank"} />
-        <div className="flex flex-col gap-3">
-          <Node label="WeBank" icon="🏦" sub="checks · signs" on={on === "bank"} />
-          <Node label="Base" icon="⛓️" sub="settlement" on={on === "chain"} />
-        </div>
-        <Link_ on={sellerOn || on === "chain"} />
-        <div className="flex flex-col gap-3">
-          {sellers.map(([id, name]) => (
-            <Node key={id} label={name} icon="🏷️" sub="seller agent" on={on === id} />
-          ))}
-        </div>
+      <div className="grid items-center gap-2 lg:grid-cols-[1fr_auto_1fr_auto_1.15fr_auto_1.15fr_auto_1.2fr]">
+        <Box on={part === "assistant"} icon="💬" title="AI assistant" lines={["the user asks a question", "any MCP client"]} />
+        <Arrow label="asks" on={part === "assistant" || part === "connector"} />
+        <Box on={part === "connector"} icon="🔌" title="MCP connector" lines={["no key, no budget", "acts through the bank"]} />
+        <Arrow label="pay?" on={part === "connector" || part === "bank"} />
+        <Box on={part === "bank"} icon="🏦" title="WeBank" lines={["agent wallet + mandate", "KYC, KYA, compliance", "signs every payment"]} />
+        <Arrow label="badge" on={part === "bank" || part === "network"} />
+        <Box on={part === "network"} icon="🕸️" title="Doubloon network" lines={["directory of verified sellers", "seller agents negotiate", "prices inside published ranges"]} />
+        <Arrow label="buys" on={part === "network" || part === "sellers"} />
+        <Box on={part === "sellers"} icon="🏷️" title="Sellers" lines={["websites and datasets"]}>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {sellers.map(([id, name]) => (
+              <span key={id} className={`rounded-full px-2 py-0.5 text-[11px] transition ${seller === id && part === "sellers" ? "bg-accent text-background" : "bg-surface-2 text-muted"}`}>
+                {String(name).split(" ")[0]}
+              </span>
+            ))}
+          </div>
+        </Box>
+      </div>
+      <div className="mt-3 grid items-center gap-2 lg:grid-cols-[1fr_auto_1fr_auto_1.15fr_auto_1.15fr_auto_1.2fr]">
+        <div className="hidden lg:col-span-4 lg:block" />
+        <Box
+          on={part === "chain"}
+          icon="⛓️"
+          title="Base blockchain"
+          lines={["every payment settles here before any data is delivered", "one transaction can pay several parties"]}
+          className="lg:col-span-5"
+        />
       </div>
       <div className="mt-4 h-5 truncate font-mono text-xs text-muted">
         {last ? (

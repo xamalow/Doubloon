@@ -27,11 +27,10 @@ export const MCP_HTTP_URL = process.env.NEXT_PUBLIC_MCP_URL || "http://localhost
 
 // Three apps from one codebase (one server each): the bank's customer site, Doubloon for sellers,
 // and the network live view. "all" (default) serves every screen, for development.
-export type AppName = "all" | "bank" | "business" | "seller" | "live";
+export type AppName = "all" | "bank" | "seller" | "live";
 export const APP = (process.env.NEXT_PUBLIC_APP || "all") as AppName;
 export const BANK_APP_URL = (process.env.NEXT_PUBLIC_BANK_APP_URL || (APP === "all" ? "" : "http://localhost:3001")).replace(/\/$/, "");
 export const SELLER_APP_URL = (process.env.NEXT_PUBLIC_SELLER_APP_URL || (APP === "all" ? "" : "http://localhost:3000")).replace(/\/$/, "");
-export const BUSINESS_APP_URL = (process.env.NEXT_PUBLIC_BUSINESS_APP_URL || (APP === "all" ? "" : "http://localhost:3003")).replace(/\/$/, "");
 export const LIVE_APP_URL = (process.env.NEXT_PUBLIC_LIVE_APP_URL || (APP === "all" ? "" : "http://localhost:3002")).replace(/\/$/, "");
 // Mock mode shared by the three apps: one server holds the mock state and the event stream (src/app/api/mock).
 export const MOCK_RELAY = (process.env.NEXT_PUBLIC_MOCK_RELAY || "").replace(/\/$/, "");

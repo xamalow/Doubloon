@@ -2,15 +2,15 @@
 // Same shape as public/brand/doubloon-mark.svg; high-resolution files and the app icon are in public/brand.
 import { useId } from "react";
 
-export function CoinMark({ size = 22 }: { size?: number }) {
+export function CoinMark({ size = 22, light = false }: { size?: number; light?: boolean }) {
   const id = useId();
   return (
     <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6a7ca3" />
-          <stop offset="0.5" stopColor="#2b4170" />
-          <stop offset="1" stopColor="#101a33" />
+          <stop offset="0" stopColor={light ? "#dbe3f5" : "#6a7ca3"} />
+          <stop offset="0.5" stopColor={light ? "#9fb2dd" : "#2b4170"} />
+          <stop offset="1" stopColor={light ? "#6a7ca3" : "#101a33"} />
         </linearGradient>
       </defs>
       <path

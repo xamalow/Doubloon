@@ -5,7 +5,7 @@
 // decision, CLAUDE.md 0.6); every app says "Built for hackathon purposes" at the bottom (layout).
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Logo } from "@/components/Logo";
+import { CoinMark } from "@/components/Logo";
 import { DEMO_PERSON, DEMO_SELLER } from "@/lib/config";
 
 function NavLinks({ links }: { links: { href: string; label: string; match: (p: string) => boolean }[] }) {
@@ -102,27 +102,17 @@ export function BankHeader() {
   );
 }
 
-export function BusinessHeader() {
-  return (
-    <BankShell
-      tag="Business"
-      home="/business"
-      who={`${DEMO_SELLER.name} Ltd`}
-      links={[{ href: "/business", label: "Accounts", match: (p) => p === "/" || p.startsWith("/business") }]}
-    />
-  );
-}
-
 export function SellerHeader() {
   const path = usePathname();
   const inAccount = path.startsWith("/dashboard");
   return (
     <header className="border-b border-border bg-surface/85 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
+        {/* Doubloon is a WeBank service: the bank's logo leads, the product name follows. */}
         <Link href="/" className="flex items-center gap-3">
-          <WeBankLogo height={28} />
+          <WeBankLogo height={30} />
           <span className="h-6 w-px bg-border" />
-          <Logo />
+          <span className="text-lg font-medium tracking-tight text-muted">Doubloon</span>
         </Link>
         {inAccount && (
           <NavLinks
@@ -150,9 +140,9 @@ export function LiveHeader() {
     <header className="border-b border-border bg-background">
       <div className="flex items-center gap-3 px-5 py-2.5 font-mono text-xs tracking-wide text-muted uppercase">
         <span className="size-2 animate-pulse rounded-full bg-ok" />
-        <BankCrest size={16} />
+        <CoinMark size={18} light />
         <span className="text-foreground">Doubloon network</span>
-        <span>· by WeBank · live</span>
+        <span>· live</span>
       </div>
     </header>
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav } from "@/components/Nav";
 import { RealVsSimulated } from "@/components/RealVsSimulated";
-import { BankHeader, BusinessHeader, LiveHeader, SellerHeader } from "@/components/shells";
+import { BankHeader, LiveHeader, SellerHeader } from "@/components/shells";
 import { APP } from "@/lib/config";
 import { Providers } from "./providers";
 import "./globals.css";
@@ -12,7 +12,6 @@ const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"]
 
 const META: Record<string, Metadata> = {
   bank: { title: "WeBank", description: "Your accounts and your agent wallet.", icons: { icon: "/brand/webank-crest.svg" } },
-  business: { title: "WeBank Business", description: "Your company's accounts and incoming payments.", icons: { icon: "/brand/webank-crest.svg" } },
   seller: { title: "Doubloon by WeBank", description: "Sell your data to AI agents, through your bank.", icons: { icon: "/brand/webank-crest.svg" } },
   live: { title: "Doubloon network, live", description: "AI agents, sellers and the bank, as it happens." },
   all: {
@@ -26,8 +25,8 @@ export const metadata: Metadata = { icons: { icon: "/brand/doubloon-icon.svg" },
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   // Doubloon sells under the bank's crest: the seller app wears the bank's colours too.
-  const bank = APP === "bank" || APP === "business" || APP === "seller";
-  const header = APP === "bank" ? <BankHeader /> : APP === "business" ? <BusinessHeader /> : APP === "seller" ? <SellerHeader /> : APP === "live" ? <LiveHeader /> : <Nav />;
+  const bank = APP === "bank" || APP === "seller";
+  const header = APP === "bank" ? <BankHeader /> : APP === "seller" ? <SellerHeader /> : APP === "live" ? <LiveHeader /> : <Nav />;
   return (
     // A slightly larger base size: every rem-based size scales with it.
     <html lang="en" className="text-[17px]">

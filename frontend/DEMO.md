@@ -2,12 +2,11 @@
 
 The story: Li runs an SME and banks with the WeBank. She asks her AI assistant: *"Which battery suppliers in Guangdong grew fastest in 2025, and at what price do they sell?"*. Her agent finds verified sellers, negotiates, pays within its mandate and returns a cited answer. Back in her bank, she sees what it bought and what it cost.
 
-The demo runs as **four separate apps**, each on its own server and in its own window:
+The demo runs as **three separate apps**, each on its own server and in its own window:
 
 | App | URL | Who it is | Shown in |
 |---|---|---|---|
 | **WeBank** (simulated) | http://localhost:3001 | Emily Carter's online banking (a personal customer, fictional) | Steps 1 and 4 |
-| **WeBank Business** (simulated) | http://localhost:3003 | Velstrand Research's company account | Step 4 |
 | **Doubloon** | http://localhost:3000 | The seller's side: Velstrand Research puts its website on the network | Step 2 |
 | **Doubloon network, live** | http://localhost:3002 | What happens between the agents, for the audience | Step 3 |
 
