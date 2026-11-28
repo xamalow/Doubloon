@@ -3,7 +3,8 @@
 contains_paid_figures(text) -> bool is called on every outgoing message
 (Sales agent replies, discover summaries, catalog metadata).
 
-The sensitive set is every number found in sellable or excluded content,
+The sensitive set is every number found in sellable or excluded content
+(legacy catalog and every seller's catalog_v2),
 minus the numbers that are public anyway (numbers in free content, years,
 small integers 0 to 10). Numbers are compared on their value, so 31.4,
 31,4, 31.40 and 31.4% all match, as do 17,340, 17 340 and 17.340.
@@ -95,12 +96,24 @@ def build_index(paid_texts, public_texts=()):
 
 
 def _load_index():
+    """Paid figures of the legacy publisher catalog and of every seller in the network (catalog_v2)."""
     from ingestion.store import get_texts_by_status
-    rows = get_texts_by_status()
-    return build_index(
-        [text for status, text in rows if status != "free"],
-        [text for status, text in rows if status == "free"],
-    )
+    by_seller = {"velstrand": list(get_texts_by_status())}
+    try:
+        from sellers.db import texts_by_status
+    except ModuleNotFoundError:
+        pass
+    else:
+        for seller_id, status, text in texts_by_status():
+            by_seller.setdefault(seller_id, []).append((status, text))
+    # A number one seller gives away for free stays paid for the others.
+    index = frozenset()
+    for rows in by_seller.values():
+        index |= build_index(
+            [text for status, text in rows if status != "free"],
+            [text for status, text in rows if status == "free"],
+        )
+    return index
 
 
 def _current_index():

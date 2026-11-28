@@ -5,7 +5,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 
 ## W1: Sellers, data and web (Nathanaël, P1)
 
-- [ ] **W1-01** (P0) Create `sellers/` package: `db.py` (tables of 5.1 via `register_schema`), `schemas.py`, `registry.py` with the 4.2 Python API, stub data first
+- [x] **W1-01** (P0) Create `sellers/` package: `db.py` (tables of 5.1 via `register_schema`), `schemas.py`, `registry.py` with the 4.2 Python API, stub data first
 - [ ] **W1-02** (P0) Seller onboarding paths: from a crawled URL (existing scan, now per seller) and from uploaded files (CSV, PDF; XLSX optional) through `POST /s/{seller_id}/publisher/upload` (owner only)
 - [ ] **W1-03** (P0) Migrate the current single-publisher catalog to `seller_id = velstrand` (content ids prefixed `velstrand_`), keep the old tables readable
 - [ ] **W1-04** (P0) Fact-level catalog: split each section into facts (one company, one metric, one period) and small tables, with `parent_id`, `as_of`, `data_label`

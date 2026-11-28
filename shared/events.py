@@ -59,6 +59,7 @@ def _add(actor: str, *types: str) -> None:
 # W1: sellers, data and web
 _add("gateway", "directory_searched")
 _add("middleware", "agent_detected", "agent_redirected", "agent_not_registered", "human_served")
+_add("publisher", "upload_received", "upload_ready", "upload_failed", "seller_seeded")
 
 # W2: gateway, agents and CI
 _add("buyer", "agent_thought", "plan_made", "sellers_compared", "counter_sent", "content_checked", "answer_ready")

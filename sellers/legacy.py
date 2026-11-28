@@ -1,0 +1,63 @@
+"""Bridge between the single-publisher catalog and the seller registry.
+
+Before the network, one publisher (Velstrand) had the `catalog` and `content`
+tables with unprefixed content ids (`rpt_battery_2025#s2`). In the network the
+same items belong to seller `velstrand` with prefixed ids
+(`velstrand_rpt_battery_2025#s2`) and the new fields of section 4.2.
+The unprefixed routes keep reading the legacy tables, so both views must stay
+in step.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any, Optional
+
+DEFAULT_SELLER_ID = "velstrand"
+PREFIX = f"{DEFAULT_SELLER_ID}_"
+
+_TIER_TO_GRANULARITY = {"single_fact": "section", "small_table": "table", "full_section": "section"}
+_SENSITIVITY_TO_LABEL = {"public": "public", "proprietary": "proprietary", "internal": "restricted"}
+
+
+def prefixed(content_id: str) -> str:
+    return content_id if content_id.startswith(PREFIX) else PREFIX + content_id
+
+
+def unprefixed(content_id: str) -> str:
+    return content_id[len(PREFIX):] if content_id.startswith(PREFIX) else content_id
+
+
+def as_of_from_period(period: Optional[str]) -> Optional[str]:
+    """The data is valid up to the end of the last year of its period ("2021-2025" -> 2025-12-31)."""
+    years = re.findall(r"\b(?:19|20)\d{2}\b", period or "")
+    return f"{max(years)}-12-31" if years else None
+
+
+def to_v2(item: dict[str, Any], source_url: Optional[str] = None) -> dict[str, Any]:
+    """A legacy catalog item with the network fields, as seller velstrand."""
+    return {
+        **{k: item.get(k) for k in ("report_id", "title", "section", "topic", "region", "period",
+                                     "sensitivity", "status", "suggested_tier")},
+        "content_id": prefixed(item["content_id"]),
+        "seller_id": DEFAULT_SELLER_ID,
+        "data_types": list(item.get("data_types") or []),
+        "granularity": _TIER_TO_GRANULARITY.get(item.get("suggested_tier") or "", "section"),
+        "data_label": _SENSITIVITY_TO_LABEL.get(item.get("sensitivity") or "", "proprietary"),
+        "as_of": as_of_from_period(item.get("period")),
+        "exclusive": False,
+        "parent_id": None,
+        "source_url": source_url,
+    }
+
+
+def legacy_catalog(status: Optional[str] = None) -> list[dict[str, Any]]:
+    from ingestion import store
+    sources = store.get_sources()
+    return [to_v2(i, sources.get(i["content_id"])) for i in store.get_catalog(status)]
+
+
+def legacy_content(content_ids: list[str]) -> dict[str, str]:
+    """Raw text by prefixed id, read from the legacy tables (raises ContentNotAvailable like the store)."""
+    from ingestion import store
+    texts = store.get_content([unprefixed(c) for c in content_ids])
+    return {prefixed(cid): text for cid, text in texts.items()}
