@@ -19,8 +19,8 @@ OFFER_FACT = OfferDraft(content_ids=[FACT["content_id"]], scope="2025 market sha
 
 def with_fact_item(monkeypatch):
     real = sellers_bridge.get_catalog
-    monkeypatch.setattr(sellers_bridge, "get_catalog",
-                        lambda seller_id: real(seller_id) + ([FACT] if seller_id == "velstrand" else []))
+    monkeypatch.setattr(sellers_bridge, "get_catalog", lambda seller_id, legacy=False: real(seller_id, legacy) + (
+        [FACT] if seller_id == "velstrand" and not legacy else []))
 
 
 def with_second_seller(monkeypatch):

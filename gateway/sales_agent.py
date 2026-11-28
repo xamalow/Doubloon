@@ -79,8 +79,10 @@ def looks_like_injection(text: str) -> bool:
     return bool(_INJECTION_PATTERNS.search(text))
 
 
-def _sellable_catalog(seller_id: str = sellers_bridge.DEFAULT_SELLER) -> dict[str, dict]:
-    return {c["content_id"]: c for c in sellers_bridge.get_catalog(seller_id) if c["status"] != "excluded"}
+def _sellable_catalog(seller_id: str = sellers_bridge.DEFAULT_SELLER, mode: str = "legacy") -> dict[str, dict]:
+    """Legacy sessions (unprefixed routes) see the original ids; per-seller sessions see the registry's."""
+    catalog = sellers_bridge.get_catalog(seller_id, legacy=(mode == "legacy"))
+    return {c["content_id"]: c for c in catalog if c["status"] != "excluded"}
 
 
 # Agents outside the bank network (wallet KYA on the per-seller routes) may only buy single facts at the
@@ -228,7 +230,7 @@ def handle_message(session_id: str, agent_id: str, buyer_message: str,
         return _finish(session_id, "refuse", "Negotiation limit reached for this session. Start a new session.",
                        None, rounds, {"reason": "max_session_messages"})
 
-    catalog = _sellable_catalog(seller_id)
+    catalog = _sellable_catalog(seller_id, mode)
     heuristic_injection = looks_like_injection(buyer_message)
 
     feedback: Optional[list[str]] = None

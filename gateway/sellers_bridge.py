@@ -51,8 +51,11 @@ def get_seller(seller_id: str) -> Optional[dict[str, Any]]:
     return _legacy_velstrand() if seller_id == DEFAULT_SELLER else None
 
 
-def get_catalog(seller_id: str) -> list[dict[str, Any]]:
-    """Catalog metadata of one seller (never raw text)."""
+def get_catalog(seller_id: str, legacy: bool = False) -> list[dict[str, Any]]:
+    """Catalog metadata of one seller (never raw text). `legacy=True` is the view of the unprefixed routes:
+    velstrand's items with their original, unprefixed ids, read from the legacy tables."""
+    if legacy:
+        return p1_bridge.get_catalog() if seller_id == DEFAULT_SELLER else []
     if _registry is not None:
         return _registry.get_catalog(seller_id)
     return p1_bridge.get_catalog() if seller_id == DEFAULT_SELLER else []

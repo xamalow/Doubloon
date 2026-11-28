@@ -12,6 +12,9 @@ from shared.schemas import SalesAgentOutput
 
 from .test_gateway import OFFER_S2, headers, script_llm
 
+# Per-seller routes see the registry's ids: velstrand's items are prefixed with the seller id.
+OFFER_S2_V2 = OFFER_S2.model_copy(update={"content_ids": ["velstrand_rpt_battery_2025#s2"]})
+
 
 @pytest.fixture(autouse=True)
 def bank_env(tmp_path, monkeypatch):
@@ -67,7 +70,7 @@ def test_valid_badge_opens_a_session_bound_to_agent_owner_and_wallet(client, li)
 
 def test_badge_session_negotiates_without_identity_headers_and_buys_any_granularity(client, li, monkeypatch):
     token = open_badge_session(client, badge_for(client, li)).json()["token"]
-    script_llm(monkeypatch, SalesAgentOutput(action="propose_offer", message_to_buyer="Deal.", offer=OFFER_S2))
+    script_llm(monkeypatch, SalesAgentOutput(action="propose_offer", message_to_buyer="Deal.", offer=OFFER_S2_V2))
     res = client.post("/s/velstrand/session/message", headers={"Authorization": f"Bearer {token}"},
                       json={"message": "the 2025 market share table", "offer_id": None})
     assert res.status_code == 200

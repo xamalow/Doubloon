@@ -178,4 +178,4 @@ def seller_offer_accept(seller_id: str, body: OfferAcceptIn, request: Request,
                         seller: dict = Depends(known_seller),
                         session: SellerSession = Depends(require_seller_session)) -> OfferAcceptOut:
     log_request(request, AgentIdentity(session.agent_id, session.wallet), session.session_id)
-    return session_router.accept_offer(body, session.session_id, session.agent_id, seller_id)
+    return session_router.accept_offer(body, session.session_id, session.agent_id, seller_id, session.mode)
