@@ -224,6 +224,11 @@ def create_agent(body: AgentIn) -> dict:
         tx = None
         log_event(None, "bank", "agent_registered_onchain", f"On-chain registration failed: {e}",
                   {"agent_id": agent_id, "ok": False})
+    try:
+        from bank import caps
+        caps.sync(agent_id, address, mandate.daily_budget_usdc)
+    except chain.ChainError:
+        pass
     if tx:
         bdb.run("UPDATE bank_agents SET registry_tx = ? WHERE agent_id = ?", (tx, agent_id))
         log_event(None, "bank", "agent_registered_onchain", f"Agent {agent_id} registered in the AgentRegistry",
@@ -338,11 +343,18 @@ def set_mandate(agent_id: str, body: MandateIn) -> dict:
         tx = registry.update_mandate(agent_id, mandate_hash)
     except chain.ChainError:
         tx = None
+    try:
+        from bank import caps
+        cap_txs = caps.sync(agent_id, get_agent(agent_id)["wallet_address"], mandate.daily_budget_usdc)
+    except chain.ChainError:
+        cap_txs = []
     log_event(None, "bank", "mandate_set",
               f"Mandate of {agent_id}: {mandate.daily_budget_usdc:.2f}/day, cap {mandate.cap_per_purchase_usdc:.2f}, "
               f"approval above {mandate.approval_threshold_usdc:.2f}",
-              {"agent_id": agent_id, "mandate": mandate.as_dict(), "mandate_hash": mandate_hash, "tx_hash": tx})
-    return {"agent_id": agent_id, "mandate": mandate.as_dict(), "mandate_hash": mandate_hash, "registry_tx": tx}
+              {"agent_id": agent_id, "mandate": mandate.as_dict(), "mandate_hash": mandate_hash, "tx_hash": tx,
+               "onchain_cap_txs": cap_txs})
+    return {"agent_id": agent_id, "mandate": mandate.as_dict(), "mandate_hash": mandate_hash, "registry_tx": tx,
+            "onchain_cap_txs": cap_txs}
 
 
 class TopupIn(BaseModel):

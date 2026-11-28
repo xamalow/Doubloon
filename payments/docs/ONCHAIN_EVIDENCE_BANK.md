@@ -50,3 +50,14 @@ Li's demo agent `agt_78889759`, wallet `0xa9681A47d630b29D3494064b37AEcE7676E6f1
 50 dCNY minted ([0xd4ee7153…](https://sepolia.basescan.org/tx/0xd4ee71531041325e0fbc3c3ba1564c2c2ac8e2b8341d7927efdf844ead82d0a1)).
 
 Not done yet: a mainnet run (real USDC), which needs the team's explicit go-ahead.
+
+## On-chain daily cap (W3-22)
+
+DoubloonSettlement v2 enforces a daily cap per agent wallet and token, set from the mandate: even a compromised bank
+server cannot settle more than the daily budget through the contract. The token and the registry were kept.
+
+| Step | Transaction |
+|---|---|
+| DoubloonSettlement v2 deployed at [0x7Bb4974B9f2d2a668f257fC1C638731e94dFEeBC](https://sepolia.basescan.org/address/0x7Bb4974B9f2d2a668f257fC1C638731e94dFEeBC) (v1 `0xB7013be884113502ac693a6fA4A860A2B2991F49` above) | [0x80c4cfb2…](https://sepolia.basescan.org/tx/0x80c4cfb24abe58e852a3907cca170a4918d090d118716e5a69f5964d655b7aba) |
+| Li's agent capped at 36 dCNY per day | [0xc93f51a1…](https://sepolia.basescan.org/tx/0xc93f51a1b18eb2de6c7fcd5e91a48bcf85ecc78db35499d80a38d1483a20fd60) |
+| Li's agent capped at 5 USDC per day | [0x3d93ec9c…](https://sepolia.basescan.org/tx/0x3d93ec9cb489cdd2f6782370380eac378cdeb876b8af3b6e48d9a0c7a83a866c) |

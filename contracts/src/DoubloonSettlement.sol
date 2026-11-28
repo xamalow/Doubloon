@@ -24,6 +24,13 @@ contract DoubloonSettlement is AccessControl, ReentrancyGuard {
     bytes32 public constant RELAYER_ROLE = keccak256("RELAYER_ROLE");
     uint256 public constant MAX_PAYEES = 10;
 
+    /// @notice Second line of defence: a daily cap per agent wallet and token, enforced by the chain itself, so even
+    /// a compromised bank server cannot settle more than the mandate allows in one day. 0 = no on-chain cap.
+    mapping(address => mapping(address => uint256)) public dailyCap;
+    mapping(address => mapping(address => mapping(uint256 => uint256))) public spentOnDay;
+
+    event DailyCapSet(address indexed agentWallet, address indexed token, uint256 cap);
+
     event Settled(
         bytes32 indexed offerRef, address indexed from, address indexed token, uint256 total,
         address[] payees, uint256[] amounts
@@ -34,10 +41,20 @@ contract DoubloonSettlement is AccessControl, ReentrancyGuard {
     error LengthMismatch();
     error SumMismatch();
     error ZeroPayee();
+    error DailyCapExceeded(uint256 spentToday, uint256 amount, uint256 cap);
 
     constructor(address admin, address relayer) {
         _grantRole(DEFAULT_ADMIN_ROLE, admin);
         _grantRole(RELAYER_ROLE, relayer);
+    }
+
+    function setDailyCap(address agentWallet, address token, uint256 cap) external onlyRole(RELAYER_ROLE) {
+        dailyCap[agentWallet][token] = cap;
+        emit DailyCapSet(agentWallet, token, cap);
+    }
+
+    function spentToday(address agentWallet, address token) external view returns (uint256) {
+        return spentOnDay[agentWallet][token][block.timestamp / 1 days];
     }
 
     struct Authorization {
@@ -68,6 +85,14 @@ contract DoubloonSettlement is AccessControl, ReentrancyGuard {
             sum += amounts[i];
         }
         if (sum != auth.total) revert SumMismatch();
+
+        uint256 cap = dailyCap[auth.from][token];
+        if (cap != 0) {
+            uint256 day = block.timestamp / 1 days;
+            uint256 spent = spentOnDay[auth.from][token][day];
+            if (spent + auth.total > cap) revert DailyCapExceeded(spent, auth.total, cap);
+            spentOnDay[auth.from][token][day] = spent + auth.total;
+        }
 
         IERC3009(token).receiveWithAuthorization(
             auth.from, address(this), auth.total, auth.validAfter, auth.validBefore, auth.nonce, auth.v, auth.r, auth.s

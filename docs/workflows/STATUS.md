@@ -77,7 +77,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W3-19** (P1) Remove `.env` buyer keys from the default flow (custody replaces them); keep them only for legacy scripts; update `scripts/preflight.py` (bank keys, relayer gas, contract addresses, SDN cache age)
 - [x] **W3-20** (P0 at M3) Execution evidence: real transactions of the new flows on Base Sepolia (registry, mint, x402 payment, contract settlement with split, anchor) and at least one mainnet USDC purchase through the bank flow; `scripts/onchain_evidence.py` extended; `payments/docs/ONCHAIN_EVIDENCE.md` updated
 - [ ] **W3-21** (P0 at M3) Security docs: update `docs/SECURITY_AND_COMPLIANCE.md` and `payments/docs/SECURITY_P3.md`: permission tiers (customer, agent, connector token, bank owner, relayer, seller owner, auditor, contract roles), new risks (badge theft, connector token theft, custodial key compromise, relayer key compromise, middleware bypass, LLM price manipulation, approval fatigue, contract bugs) with status
-- [ ] **W3-22** (P2) On-chain spending limits as a second line of defence: daily cap enforced by `DoubloonSettlement` per agent (reads the registry mandate)
+- [x] **W3-22** (P2) On-chain spending limits as a second line of defence: daily cap enforced by `DoubloonSettlement` per agent (reads the registry mandate)
 - [ ] **W3-23** (P2) Sandbox KYC provider adapter (`KycProvider`) for a real document flow, if the team opens a sandbox account
 
 ## W4: Frontend, MCP connector, demo and docs (Aristote, P3)

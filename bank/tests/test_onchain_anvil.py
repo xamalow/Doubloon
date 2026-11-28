@@ -64,6 +64,8 @@ def test_bank_flow_on_a_real_evm(anvil, client, li):
     agent = client.post("/bank/agents", json={"customer_id": customer_id}).json()
     assert agent["registry_tx"] and agent["registry_active"] is True
     assert chain.call("AgentRegistry", "isActive", bytes.fromhex(credentials.agent_key(agent["agent_id"])[2:]))
+    cap = chain.call("DoubloonSettlement", "dailyCap", agent["wallet_address"], chain.addresses()["DCNYToken"])
+    assert cap == int(5.0 * 7.20 * 1_000_000)  # the mandate's daily budget, enforced by the contract too
     token = client.post(f"/bank/agents/{agent['agent_id']}/connector-token").json()["token"]
     auth = {"Authorization": f"Bearer {token}"}
 
