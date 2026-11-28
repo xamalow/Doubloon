@@ -27,7 +27,6 @@ is new), and the KYC/KYB records (re-run for real on the fresh customer).
 from __future__ import annotations
 
 import argparse
-import re
 import sqlite3
 import sys
 from datetime import datetime, timezone
@@ -38,9 +37,8 @@ import httpx
 
 import demo_common
 import demo_seed
-from demo_common import FAIL, OK, ROOT, WARN, keystore_address, wallets_dir
+from demo_common import FAIL, OK, ROOT, WARN, wallets_dir
 
-KEYSTORE_NAME = re.compile(r"^(agent|seller)_([A-Za-z0-9_-]+)\.json$")
 
 
 def db_files(path: Path) -> list[Path]:
@@ -117,26 +115,12 @@ def fresh_database(path: Path) -> None:
 
 
 def reattach_wallets() -> list[dict[str, str]]:
-    """Rebuild the custody records (bank_wallets) from the keystores in BANK_WALLETS_DIR.
-
-    Only the public `address` field of each keystore is read: no password, no decryption.
-    """
-    from bank import db as bdb
-    from shared import db
-    folder = wallets_dir()
-    found = []
-    if not folder.is_dir():
-        return found
-    for path in sorted(folder.iterdir()):
-        match = KEYSTORE_NAME.match(path.name)
-        address = keystore_address(path) if match else None
-        if not address:
-            continue
-        rel = path.relative_to(ROOT) if path.is_relative_to(ROOT) else path
-        bdb.run("INSERT OR IGNORE INTO bank_wallets (address, owner_kind, owner_id, keystore_path, created_at) "
-                "VALUES (?,?,?,?,?)", (address, match.group(1), match.group(2), str(rel), db.now_iso()))
-        found.append({"owner_kind": match.group(1), "owner_id": match.group(2), "address": address})
-    return found
+    """Rebuild the custody records (bank_wallets) from the keystores in BANK_WALLETS_DIR, through the bank's own
+    reattach_keystores (public addresses only: no password, no decryption)."""
+    from bank import wallets as bank_wallets
+    if not wallets_dir().is_dir():
+        return []
+    return bank_wallets.reattach_keystores()
 
 
 def restore_agent(snap: dict[str, Any], wallets: list[dict[str, str]]) -> str:
@@ -146,14 +130,17 @@ def restore_agent(snap: dict[str, Any], wallets: list[dict[str, str]]) -> str:
     held = {w["address"].lower() for w in wallets if w["owner_kind"] == "agent"}
     if snap["wallet_address"].lower() not in held:
         return f"{WARN} keystore of {snap['agent_id']} not found in {wallets_dir()}: a new agent and wallet are created"
-    customer = bank_seed._customer(bank_seed.DEMO_BUYER)  # the bank seed's own idempotent onboarding
+    customer = bank_seed.ensure_customer(bank_seed.DEMO_BUYER)
     status = (bdb.one("SELECT kyc_status FROM bank_customers WHERE customer_id = ?", (customer["customer_id"],))
               or {}).get("kyc_status")
     if status != "verified":
         return f"{WARN} demo customer KYC is {status}: agent {snap['agent_id']} not restored"
-    bdb.run("INSERT INTO bank_agents (agent_id, customer_id, label, wallet_address, status, registry_tx, created_at) "
-            "VALUES (?,?,?,?,?,?,?)", (snap["agent_id"], customer["customer_id"], snap["label"],
-                                       snap["wallet_address"], "active", snap["registry_tx"], snap["created_at"]))
+    bank_seed.restore_agent(customer["customer_id"], snap["agent_id"], snap["label"])
+    # The bank's restore_agent keeps the agent id and wallet; the registry tx and the connector tokens are ours to
+    # carry over, so the explorer link and the AI assistant's existing configuration keep working.
+    if snap["registry_tx"]:
+        bdb.run("UPDATE bank_agents SET registry_tx = ? WHERE agent_id = ? AND registry_tx IS NULL",
+                (snap["registry_tx"], snap["agent_id"]))
     for t in snap["tokens"]:
         bdb.run("INSERT OR IGNORE INTO bank_connector_tokens (token_hash, agent_id, created_at) VALUES (?,?,?)",
                 (t["token_hash"], snap["agent_id"], t["created_at"]))
