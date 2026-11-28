@@ -193,3 +193,19 @@ def test_internal_items_cannot_be_sold(owner_client, northmere, site_url):
     res = owner_client.patch("/s/northmere/publisher/catalog/northmere_page_internal_notes%23s1",
                              json={"status": "sellable"})
     assert res.status_code == 409
+
+
+def test_an_as_of_column_dates_each_slice(owner_client, northmere):
+    csv = (ROOT / "site-demo" / "sellers" / "northmere" / "files" / "northmere_ds_growth.csv").read_bytes()
+    res = _upload(owner_client, "northmere", "northmere_ds_growth.csv", csv)
+    assert res.status_code == 200, res.text
+    assert res.json()["period_column"] == "year" and res.json()["as_of_column"] == "as_of"
+    assert res.json()["dimension"] == "supplier"
+    slices = [i for i in registry.get_catalog("northmere") if i["granularity"] == "dataset_slice"]
+    assert {(i["period"], i["as_of"]) for i in slices} == {("2024", "2025-03-31"), ("2025", "2026-03-31")}
+    assert next(i for i in registry.get_catalog("northmere") if i["content_id"].endswith("#overview"))["as_of"] == "2026-03-31"
+
+
+def test_without_an_as_of_column_the_period_dates_the_slice(owner_client, qiaolin):
+    _upload(owner_client, "qiaolin", "y.csv", b"year,supplier,price\n2025,Lumacell,94.8\n")
+    assert registry.get_item("qiaolin", "qiaolin_y#lumacell.2025")["as_of"] == "2025-12-31"

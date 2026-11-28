@@ -222,6 +222,12 @@ def set_item_status(seller_id: str, content_id: str, status: str) -> Optional[di
     return _catalog_row(row) if row else None
 
 
+def set_report_as_of(seller_id: str, report_id: str, as_of: str) -> int:
+    """Date every item of one report of this seller (the seller stated when its data is valid)."""
+    return db.execute("UPDATE catalog_v2 SET as_of = ?, updated_at = ? WHERE seller_id = ? AND report_id = ?",
+                      (as_of, db.now_iso(), seller_id, report_id))
+
+
 def content_rows(seller_id: str, content_ids: list[str]) -> dict[str, dict[str, Any]]:
     """{content_id: {status, raw_text}} for this seller's ids (raw_text None when not stored)."""
     if not content_ids:
