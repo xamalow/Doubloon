@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import secrets
 import time
+from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -99,6 +100,61 @@ def seller_kya_verify(seller_id: str, body: KyaVerifyIn, request: Request, selle
                       identity: AgentIdentity = Depends(agent_identity)) -> KyaVerifyOut:
     log_request(request, identity)
     return kya.verify_agent(body, identity, seller_id=seller_id)
+
+
+# ---------------------------------------------------------------------------
+# Bank badge session (agents of the bank network)
+# ---------------------------------------------------------------------------
+
+
+def _badge_rejected(seller_id: str, reason: str) -> HTTPException:
+    log_event(None, "gateway", "badge_rejected", f"Bank badge refused by {seller_id}: {reason}",
+              {"seller_id": seller_id, "reason": reason})
+    return HTTPException(status_code=401, detail=f"Badge refused: {reason}")
+
+
+def _registry_active(agent_id: str) -> Optional[bool]:
+    """True or False from the on-chain AgentRegistry, None while the contracts are not deployed."""
+    try:
+        from bank import registry
+        return registry.is_active(agent_id)
+    except Exception:
+        return None
+
+
+@router.post("/session/badge")
+def seller_badge_session(seller_id: str, request: Request, seller: dict = Depends(known_seller),
+                         authorization: Optional[str] = Header(default=None)) -> dict[str, Any]:
+    """Open a session with a KYA badge issued by the bank. The session is bound to the badge's agent, owner and
+    wallet, and never outlives the badge."""
+    if not authorization or not authorization.lower().startswith("bearer "):
+        raise _badge_rejected(seller_id, "no badge (send Authorization: Bearer <badge>)")
+    try:
+        from bank.credentials import BadgeInvalid, verify_badge
+    except ModuleNotFoundError:
+        raise HTTPException(status_code=503, detail="The bank is not available on this gateway")
+    try:
+        claims = verify_badge(authorization.split(" ", 1)[1].strip())
+    except BadgeInvalid as e:
+        raise _badge_rejected(seller_id, e.reason)
+    if "negotiate" not in (claims.get("scope") or []):
+        raise _badge_rejected(seller_id, "badge does not allow negotiation")
+
+    agent_id, owner, wallet = claims["sub"], claims.get("owner"), claims.get("wallet") or ""
+    expires_at = min(int(time.time()) + config.SESSION_TTL_SECONDS, int(claims["exp"]))
+    session_id = "ses_" + secrets.token_hex(6)
+    db.insert_session(session_id, agent_id, db.iso(datetime.fromtimestamp(expires_at, tz=timezone.utc)),
+                      seller_id=seller_id, mode="badge", owner=owner, wallet_address=wallet)
+    token = issue_token(agent_id, wallet, session_id, seller_id=seller_id, mode="badge", expires_at=expires_at)
+    registry_active = _registry_active(agent_id)
+    log_event(session_id, "gateway", "badge_verified",
+              f"Agent {agent_id} of a bank-verified customer opened a session with {seller['name']}",
+              {"seller_id": seller_id, "agent_id": agent_id, "owner": owner, "kyc": claims.get("kyc"),
+               "wallet": wallet, "registry_active": registry_active, "scope": claims.get("scope"),
+               "expires_at": expires_at})
+    expires_in = max(0, expires_at - int(time.time()))
+    return {"session_id": session_id, "token": token, "session_token": token, "agent_id": agent_id, "owner": owner,
+            "mode": "badge", "seller_id": seller_id, "expires_in_s": expires_in}
 
 
 # ---------------------------------------------------------------------------

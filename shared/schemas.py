@@ -208,6 +208,8 @@ class Offer(BaseModel):
 
 class SessionMessageIn(BaseModel):
     message: str = Field(min_length=1, max_length=4000)
+    # The offer a counter-proposal refers to (MCP connector `counter_offer`), optional.
+    offer_id: Optional[str] = Field(default=None, max_length=64)
 
 
 class SessionMessageOut(BaseModel):
