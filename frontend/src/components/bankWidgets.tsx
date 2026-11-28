@@ -240,8 +240,9 @@ export function ProofLink({ hash }: { hash: string }) {
   );
 }
 
-// Three steps from an empty wallet to an agent that can buy; hidden once all are done.
-export function SetupChecklist({ created, connected, funded, onConnect, onRecharge }: { created: boolean; connected: boolean; funded: boolean; onConnect: () => void; onRecharge: () => void }) {
+// Three steps from an empty wallet to an agent that can buy. When the last one is done it says so, holds for a
+// moment, then folds away (onFinished).
+export function SetupChecklist({ created, connected, funded, onConnect, onRecharge, onFinished }: { created: boolean; connected: boolean; funded: boolean; onConnect: () => void; onRecharge: () => void; onFinished?: () => void }) {
   const steps = [
     { label: "Create the wallet", done: created, action: null },
     { label: "Connect your AI assistant", done: connected, action: created ? onConnect : null },
@@ -249,42 +250,63 @@ export function SetupChecklist({ created, connected, funded, onConnect, onRechar
   ];
   const count = steps.filter((x) => x.done).length;
   const next = steps.findIndex((x) => !x.done);
+  const complete = count === steps.length;
+  const [closing, setClosing] = useState(false);
+  useEffect(() => {
+    if (!complete) return;
+    const fold = setTimeout(() => setClosing(true), 3200);
+    const end = setTimeout(() => onFinished?.(), 3900);
+    return () => (clearTimeout(fold), clearTimeout(end));
+  }, [complete, onFinished]);
   return (
-    <section className="animate-fade-in rounded-2xl border border-border bg-surface p-6 shadow-soft">
-      <div className="flex items-center justify-between">
-        <span className="text-lg font-medium">Get your agent ready</span>
-        <span className="text-sm text-muted">
-          {count} of {steps.length}
-        </span>
+    <div className={`grid transition-[grid-template-rows,opacity,margin] duration-700 ease-out ${closing ? "mb-0! grid-rows-[0fr] opacity-0" : "grid-rows-[1fr]"}`}>
+      <div className={`min-h-0 ${closing ? "overflow-hidden" : ""}`}>
+        <section className={`animate-fade-in rounded-2xl border p-6 shadow-soft transition-colors duration-500 ${complete ? "border-accent/40 bg-accent/5" : "border-border bg-surface"}`}>
+          <div className="flex items-center justify-between">
+            {complete ? (
+              <span key="ready" className="animate-pop flex items-center gap-3 text-lg font-medium">
+                <span className="btn-brand grid size-8 place-items-center rounded-full text-white">✓</span>
+                Your agent is ready
+              </span>
+            ) : (
+              <span className="text-lg font-medium">Get your agent ready</span>
+            )}
+            <span className="text-sm text-muted">
+              {count} of {steps.length}
+            </span>
+          </div>
+          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-surface-2">
+            <div className="btn-brand h-full rounded-full transition-all duration-700" style={{ width: `${(count / steps.length) * 100}%` }} />
+          </div>
+          <ol className="mt-5 grid gap-3 sm:grid-cols-3">
+            {steps.map((x, i) => {
+              const current = i === next;
+              const body = (
+                <>
+                  <span key={x.done ? "done" : "todo"} className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold ${x.done ? "btn-brand animate-pop text-white" : current ? "border-2 border-accent text-accent" : "bg-surface-2 text-muted"}`}>
+                    {x.done ? "✓" : i + 1}
+                  </span>
+                  <span className={x.done ? "text-muted" : "font-medium"}>{x.label}</span>
+                  {current && x.action && <span className="ml-auto text-accent">›</span>}
+                </>
+              );
+              const cls = `flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-colors ${current ? "border-accent/40 bg-accent/5" : "border-border bg-surface"}`;
+              return (
+                <li key={x.label}>
+                  {current && x.action ? (
+                    <button type="button" onClick={x.action} className={`${cls} press hover:border-accent`}>
+                      {body}
+                    </button>
+                  ) : (
+                    <div className={cls}>{body}</div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </section>
       </div>
-      <div className="mt-3 h-1.5 rounded-full bg-surface-2">
-        <div className="h-full rounded-full bg-accent transition-all duration-700" style={{ width: `${(count / steps.length) * 100}%` }} />
-      </div>
-      <ol className="mt-5 grid gap-3 sm:grid-cols-3">
-        {steps.map((x, i) => {
-          const current = i === next;
-          const body = (
-            <>
-              <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold transition ${x.done ? "bg-ok text-white" : current ? "btn-brand text-white" : "bg-surface-2 text-muted"}`}>{x.done ? "✓" : i + 1}</span>
-              <span className={x.done ? "text-muted line-through decoration-muted/40" : "font-medium"}>{x.label}</span>
-              {current && x.action && <span className="ml-auto text-accent">›</span>}
-            </>
-          );
-          const cls = `flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left ${current ? "border-accent/40 bg-accent/5" : "border-border"}`;
-          return (
-            <li key={x.label}>
-              {current && x.action ? (
-                <button type="button" onClick={x.action} className={`${cls} press transition hover:border-accent`}>
-                  {body}
-                </button>
-              ) : (
-                <div className={cls}>{body}</div>
-              )}
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+    </div>
   );
 }
 
