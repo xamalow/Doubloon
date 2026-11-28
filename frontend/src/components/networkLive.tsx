@@ -830,30 +830,28 @@ function activePart(e: AppEvent | undefined): { part: Part | null; seller: strin
   return { part: null, seller: null };
 }
 
-function Box({ on, icon, title, lines, children, className = "" }: { on: boolean; icon: string; title: string; lines: string[]; children?: React.ReactNode; className?: string }) {
+function Box({ on, icon, title, line, children }: { on: boolean; icon: string; title: string; line: string; children?: React.ReactNode }) {
   return (
-    <div className={`relative rounded-2xl border p-4 transition-all duration-500 ${on ? "animate-pulse-ring border-accent bg-accent/15" : "border-border bg-surface"} ${className}`}>
-      <div className="flex items-center gap-2.5">
-        <span className={`grid size-9 shrink-0 place-items-center rounded-xl text-lg ${on ? "bg-accent text-background" : "bg-surface-2"}`}>{icon}</span>
-        <span className="font-semibold">{title}</span>
+    <div className={`min-w-0 flex-1 rounded-xl border px-3.5 py-3 transition-all duration-500 ${on ? "border-accent bg-accent/12 shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_18%,transparent)]" : "border-border/70 bg-surface/50"}`}>
+      <div className="flex items-center gap-2">
+        <span className="text-base">{icon}</span>
+        <span className={`truncate font-medium ${on ? "text-foreground" : "text-foreground/90"}`}>{title}</span>
       </div>
-      <ul className="mt-2.5 space-y-0.5 text-xs text-muted">
-        {lines.map((l) => (
-          <li key={l}>· {l}</li>
-        ))}
-      </ul>
+      <div className="mt-1 truncate text-xs text-muted">{line}</div>
       {children}
     </div>
   );
 }
 
-function Arrow({ label, on, vertical = false }: { label: string; on: boolean; vertical?: boolean }) {
-  const line = on ? "repeating-linear-gradient(90deg, var(--accent) 0 10px, transparent 10px 18px)" : "var(--border)";
+// A straight arrow centred between two boxes, its label above; dashes run while that link is in use.
+function Arrow({ label, on }: { label: string; on: boolean }) {
   return (
-    <div className={`flex items-center justify-center ${vertical ? "flex-col py-1" : "flex-col px-1"} text-center`}>
-      <span className={`font-mono text-[10px] tracking-wide uppercase ${on ? "text-accent" : "text-muted"}`}>{label}</span>
-      <span className={`mt-1 h-0.5 w-full min-w-10 rounded-full ${on ? "animate-flow" : ""}`} style={{ background: line, backgroundSize: "18px 2px" }} />
-      <span className={`-mt-[7px] self-end text-xs ${on ? "text-accent" : "text-muted"}`}>▶</span>
+    <div className={`flex w-16 shrink-0 flex-col items-center justify-center gap-1 ${on ? "text-accent" : "text-muted/60"}`}>
+      <span className="font-mono text-[10px] tracking-wide uppercase">{label}</span>
+      <svg width="56" height="10" viewBox="0 0 56 10" aria-hidden="true">
+        <line x1="1" y1="5" x2="48" y2="5" stroke="currentColor" strokeWidth="1.5" strokeDasharray={on ? "5 4" : undefined} className={on ? "animate-dash" : ""} />
+        <path d="M47 1.5 54 5 47 8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
     </div>
   );
 }
@@ -862,38 +860,28 @@ export function NetworkMap({ events, sellerNames }: { events: AppEvent[]; seller
   const last = events.at(-1);
   const { part, seller } = activePart(last);
   const sellers = Object.keys(sellerNames).length ? Object.entries(sellerNames) : [["velstrand", "Velstrand Research"], ["qiaolin", "Qiaolin Trade Data"], ["northmere", "Northmere Industrial Insights"]];
+  const link = (a: Part, b: Part) => part === a || part === b;
   return (
-    <div className="rounded-2xl border border-border bg-surface/60 p-5">
-      <div className="grid items-center gap-2 lg:grid-cols-[1fr_auto_1fr_auto_1.15fr_auto_1.15fr_auto_1.2fr]">
-        <Box on={part === "assistant"} icon="💬" title="AI assistant" lines={["the user asks a question", "any MCP client"]} />
-        <Arrow label="asks" on={part === "assistant" || part === "connector"} />
-        <Box on={part === "connector"} icon="🔌" title="MCP connector" lines={["no key, no budget", "acts through the bank"]} />
-        <Arrow label="pay?" on={part === "connector" || part === "bank"} />
-        <Box on={part === "bank"} icon="🏦" title="WeBank" lines={["agent wallet + mandate", "KYC, KYA, compliance", "signs every payment"]} />
-        <Arrow label="badge" on={part === "bank" || part === "network"} />
-        <Box on={part === "network"} icon="🕸️" title="Doubloon network" lines={["directory of verified sellers", "seller agents negotiate", "prices inside published ranges"]} />
-        <Arrow label="buys" on={part === "network" || part === "sellers"} />
-        <Box on={part === "sellers"} icon="🏷️" title="Sellers" lines={["websites and datasets"]}>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {sellers.map(([id, name]) => (
-              <span key={id} className={`rounded-full px-2 py-0.5 text-[11px] transition ${seller === id && part === "sellers" ? "bg-accent text-background" : "bg-surface-2 text-muted"}`}>
-                {String(name).split(" ")[0]}
-              </span>
-            ))}
-          </div>
+    <div className="rounded-2xl border border-border/70 bg-surface/40 px-5 py-4">
+      <div className="flex items-stretch">
+        <Box on={part === "assistant"} icon="💬" title="AI assistant" line="asks the question" />
+        <Arrow label="asks" on={link("assistant", "connector")} />
+        <Box on={part === "connector"} icon="🔌" title="MCP connector" line="no key, no budget" />
+        <Arrow label="pay" on={link("connector", "bank")} />
+        <Box on={part === "bank"} icon="🏦" title="WeBank" line="wallet · mandate · signs" />
+        <Arrow label="badge" on={link("bank", "network")} />
+        <Box on={part === "network"} icon="🕸️" title="Doubloon network" line="verified sellers · negotiation" />
+        <Arrow label="buy" on={link("network", "sellers")} />
+        <Box on={part === "sellers"} icon="🏷️" title="Sellers" line={sellers.map(([, n]) => String(n).split(" ")[0]).join(" · ")}>
+          {part === "sellers" && seller && <div className="mt-1 truncate text-xs text-accent">{sellerNames[seller] ?? seller}</div>}
         </Box>
       </div>
-      <div className="mt-3 grid items-center gap-2 lg:grid-cols-[1fr_auto_1fr_auto_1.15fr_auto_1.15fr_auto_1.2fr]">
-        <div className="hidden lg:col-span-4 lg:block" />
-        <Box
-          on={part === "chain"}
-          icon="⛓️"
-          title="Base blockchain"
-          lines={["every payment settles here before any data is delivered", "one transaction can pay several parties"]}
-          className="lg:col-span-5"
-        />
+      <div className={`mt-3 flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm transition-all duration-500 ${part === "chain" ? "border-accent bg-accent/12 text-foreground" : "border-border/70 bg-surface/50 text-muted"}`}>
+        <span>⛓️</span>
+        <span className="font-medium text-foreground/90">Base blockchain</span>
+        <span className="truncate text-xs">every payment settles here before any data is delivered</span>
       </div>
-      <div className="mt-4 h-5 truncate font-mono text-xs text-muted">
+      <div className="mt-3 h-5 truncate font-mono text-xs text-muted">
         {last ? (
           <span key={String(last.event_id)} className="animate-fade-in">
             <span className="text-accent">›</span> {labelFor(last.type, last.actor).title} · {clip(last.summary, 120)}
