@@ -9,6 +9,7 @@ import type { CustomerAccount, SellerTreasury } from "@/lib/types";
 import { CoinMark } from "@/components/Logo";
 import { APP, BANK_LABEL, DEMO_SELLER } from "@/lib/config";
 import { DEMO_MISSION } from "@/lib/networkMocks";
+import { useRegistered } from "@/lib/registration";
 
 const roles = [
   { icon: "🏦", title: "The bank", text: "Verifies people, companies and agents, holds the agent wallets, enforces the mandate and compliance, settles every purchase on-chain." },
@@ -90,7 +91,7 @@ function NetworkHome() {
 function SellerHome() {
   const [account, setAccount] = useState<CustomerAccount | null>(null);
   const [t, setT] = useState<SellerTreasury | null>(null);
-  const [registered, setRegistered] = useState(false);
+  const registered = useRegistered();
   const [transfer, setTransfer] = useState(false);
 
   const load = useCallback(() => {
@@ -99,17 +100,12 @@ function SellerHome() {
   }, []);
 
   useEffect(() => {
-    try {
-      setRegistered(localStorage.getItem("doubloon.registered") === "1");
-    } catch {
-      // storage blocked: registration shows once the first sale arrives
-    }
     load();
     const timer = setInterval(load, 4000);
     return () => clearInterval(timer);
   }, [load]);
 
-  const isMember = registered || !!t?.sales?.length;
+  const isMember = registered === true;
   const activity = [
     ...(account?.movements ?? []).map((m, i) => ({ key: `m${i}`, ts: m.ts, title: m.note || m.kind, amount: m.amount, unit: "USD", tx: (m.tx_hash ?? null) as string | null, doubloon: m.note === "From Doubloon earnings" })),
     ...(t?.sales ?? []).map((x) => ({ key: x.payment_id, ts: x.ts, title: "Doubloon · data sale to an AI agent", amount: x.amount_usdc, unit: "USDC", tx: x.tx_hash, doubloon: true })),
@@ -131,7 +127,9 @@ function SellerHome() {
           <div className="text-white/80">{account ? "USD" : "USDC"}</div>
         </section>
 
-        {isMember ? (
+        {registered === null ? (
+          <section className="rounded-2xl border border-border bg-surface shadow-soft" />
+        ) : isMember ? (
           <section className="lift rounded-2xl border border-border bg-surface p-7 shadow-soft">
             <div className="flex items-center justify-between">
               <span className="flex items-center gap-2 text-lg">
