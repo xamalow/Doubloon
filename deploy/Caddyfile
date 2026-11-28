@@ -1,0 +1,37 @@
+# Reverse proxy of the hosted gateway (W2-22, gateway/HOSTING.md).
+# DOUBLOON_DOMAIN=api.example.org: automatic HTTPS (Let's Encrypt / ZeroSSL), ports 80 and 443 must be reachable.
+# DOUBLOON_DOMAIN unset: "localhost" with Caddy's internal CA, for a local try of the stack.
+{
+	# Leave admin off the network; Caddy's admin API stays inside the container.
+	admin localhost:2019
+}
+
+{$DOUBLOON_DOMAIN:localhost} {
+	# No `encode`: responses are small JSON, and compression must not get between the server-sent events and the client.
+
+	# MCP connector over streamable HTTP (docker compose --profile mcp). The connector only accepts a localhost
+	# Host header (MCP DNS rebinding protection), so the proxy presents one; the public host is in X-Forwarded-Host.
+	handle /mcp* {
+		reverse_proxy mcp:8020 {
+			header_up Host 127.0.0.1:8020
+			flush_interval -1
+		}
+	}
+
+	# Everything else is the gateway. Owner routes stay reachable for the frontend's server-side calls but need
+	# their X-Owner-Token (DOUBLOON_HOSTED=1 refuses to start without the tokens).
+	handle {
+		reverse_proxy gateway:8000 {
+			# Server-sent events (/events/stream) must not be buffered.
+			flush_interval -1
+		}
+	}
+
+	header {
+		-Server
+	}
+	log {
+		output stdout
+		format console
+	}
+}

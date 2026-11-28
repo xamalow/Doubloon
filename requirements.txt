@@ -15,3 +15,6 @@ pymupdf>=1.24
 webauthn>=2.0
 # W1 seller uploads (multipart form in gateway/routers/publisher_scan.py)
 python-multipart>=0.0.9
+# W2: Postgres option behind DATABASE_URL (hosted gateway, W2-22); SQLite stays the default
+psycopg[binary]>=3.2,<4
+psycopg-pool>=3.2,<4

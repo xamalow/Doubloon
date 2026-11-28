@@ -1,0 +1,121 @@
+# Hosted gateway stack (W2-22): gateway + Postgres + Caddy (automatic HTTPS), optional MCP connector.
+# Not used by the local demo (CLAUDE.md 12.1). See gateway/HOSTING.md.
+#
+#   cp deploy/env.hosted.example .env.hosted       # fill it from the secret store, never commit it
+#   docker compose --env-file .env.hosted up -d --build
+#   docker compose --env-file .env.hosted --profile mcp up -d     # with the MCP connector on /mcp
+#
+# --env-file feeds the ${...} values below (domain, Postgres password, paths); env_file passes the same file to
+# the gateway process.
+
+name: doubloon
+
+x-proxy-ip: &proxy_ip ${DOUBLOON_PROXY_IP:-172.31.250.10}
+
+services:
+  gateway:
+    build:
+      context: .
+      target: gateway
+    image: doubloon-gateway:local
+    restart: unless-stopped
+    env_file: .env.hosted
+    environment:
+      DOUBLOON_HOSTED: "1"
+      DATABASE_URL: postgresql://doubloon:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.hosted}@postgres:5432/doubloon
+      GATEWAY_PUBLIC_URL: https://${DOUBLOON_DOMAIN:-localhost}/
+      # Only Caddy may set X-Forwarded-For / X-Forwarded-Proto.
+      FORWARDED_ALLOW_IPS: *proxy_ip
+    volumes:
+      # Writable: SQLite fallback, custodial agent and seller keystores (BANK_WALLETS_DIR), badge signing key file,
+      # SDN cache. Back it up: losing /data/keys/bank loses the custodial wallets.
+      - doubloon-data:/data
+      # Read-only: the bank's operating keystores (admin, relayer, treasury) and the publisher signing keystore,
+      # referenced as /run/doubloon-keys/<name>.json by the *_KEYSTORE variables. Passwords come from the
+      # environment (KEYSTORE_PASSWORD, BANK_WALLET_PASSWORD), never from these files.
+      - ${DOUBLOON_KEYS_DIR:-./deploy/keys}:/run/doubloon-keys:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - edge
+      - backend
+    # No published port: only Caddy reaches the gateway.
+
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: doubloon
+      POSTGRES_USER: doubloon
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.hosted}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U doubloon -d doubloon"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - backend
+    # No published port, and the backend network has no route out.
+
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOUBLOON_DOMAIN: ${DOUBLOON_DOMAIN:-localhost}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      edge:
+        ipv4_address: *proxy_ip
+
+  # MCP connector in HTTP mode (CLAUDE.md 4.9), served on https://<domain>/mcp. Optional: --profile mcp.
+  # It holds no key and no owner token: callers bring their bank connector token (Authorization: Bearer).
+  mcp:
+    profiles: ["mcp"]
+    build:
+      context: .
+      target: mcp
+    image: doubloon-mcp:local
+    restart: unless-stopped
+    environment:
+      GATEWAY_URL: http://gateway:8000
+      MCP_MANIFEST_URL: http://gateway:8000/.well-known/ai-data.json
+      DOUBLOON_FRONTEND_URL: ${DOUBLOON_FRONTEND_URL:-http://localhost:3000}
+      MCP_LEGACY_KEY_MODE: "0"
+      DATABASE_URL: postgresql://doubloon:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.hosted}@postgres:5432/doubloon
+      SANCTIONS_ORACLE: ${SANCTIONS_ORACLE:-0x40C57923924B5c5c5455c48D93317139ADDaC8fb}
+      SANCTIONS_RPC_URL: ${SANCTIONS_RPC_URL:-https://ethereum-rpc.publicnode.com}
+    volumes:
+      - doubloon-data:/data
+    depends_on:
+      gateway:
+        condition: service_healthy
+    networks:
+      - edge
+      - backend
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${DOUBLOON_SUBNET:-172.31.250.0/24}
+  backend:
+    internal: true
+
+volumes:
+  doubloon-data:
+  postgres-data:
+  caddy-data:
+  caddy-config:

@@ -107,3 +107,7 @@ The run gets a connector token for that one agent from the bank, in process; it 
 - Every output passes deterministic checks before reaching the buyer: the tier exists, the price equals the tier price, there is exactly one sellable `content_id`, the daily limit of `DAILY_SECTION_LIMIT` sections per report per agent holds, the leak filter passes on the message and scope, and at most one clarifying question is asked. A rejected output gets one retry with the errors as feedback, then a safe refusal.
 - Prompt injection is flagged by both a regex and the LLM, and is logged as `injection_ignored`.
 - If the LLM is down, the Sales agent returns a safe refusal and the rules endpoint falls back to a deterministic parser.
+
+## Hosting and database
+
+The demo runs locally on SQLite. For a public deployment (container, Postgres behind `DATABASE_URL`, HTTPS with Caddy, secrets, hosted-mode guard `DOUBLOON_HOSTED=1`), see [HOSTING.md](HOSTING.md).
