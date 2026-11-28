@@ -6,7 +6,7 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { clock, when } from "@/components/payments";
-import { TxLink, shortHex } from "@/components/ui";
+import { TxLink } from "@/components/ui";
 import { labelFor } from "@/lib/eventLabels";
 import type { AppEvent, NetworkOffer, Rail } from "@/lib/types";
 import { PriceBand, RailAmount, RailBadge, SplitTable, checkName } from "./network";
