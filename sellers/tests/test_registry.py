@@ -164,10 +164,15 @@ def test_seller_policy_then_w2_confirmed_policy_win(northmere):
     own = dict(registry.DEFAULT_PRICING_POLICY, floor_pct=0.8, version=2)
     sdb.upsert_seller(NM, pricing_policy=own)
     assert registry.get_pricing_policy(NM)["floor_pct"] == 0.8
-    db.execute("CREATE TABLE pricing_policies (seller_id TEXT, version INTEGER, json TEXT, confirmed_at TEXT)")
-    db.execute("INSERT INTO pricing_policies VALUES (?, 3, ?, NULL)", (NM, json.dumps(dict(own, floor_pct=0.5))))
+    # Same table as W2's gateway/pricing.py, so the test works whether or not W2-05 is on main.
+    db.execute("""CREATE TABLE IF NOT EXISTS pricing_policies (
+        seller_id TEXT NOT NULL, version INTEGER NOT NULL, json TEXT NOT NULL, raw_text TEXT,
+        created_at TEXT NOT NULL, confirmed_at TEXT, PRIMARY KEY (seller_id, version))""")
+    insert = ("INSERT INTO pricing_policies (seller_id, version, json, created_at, confirmed_at) "
+              "VALUES (?, ?, ?, ?, ?)")
+    db.execute(insert, (NM, 3, json.dumps(dict(own, floor_pct=0.5)), db.now_iso(), None))
     assert registry.get_pricing_policy(NM)["floor_pct"] == 0.8  # not confirmed yet
-    db.execute("INSERT INTO pricing_policies VALUES (?, 4, ?, ?)", (NM, json.dumps(dict(own, floor_pct=0.6)), db.now_iso()))
+    db.execute(insert, (NM, 4, json.dumps(dict(own, floor_pct=0.6)), db.now_iso(), db.now_iso()))
     assert registry.get_pricing_policy(NM)["floor_pct"] == 0.6
 
 
