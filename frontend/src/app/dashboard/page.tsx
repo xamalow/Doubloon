@@ -2,23 +2,11 @@
 
 import { useEffect, useState } from "react";
 import { useTween, when } from "@/components/payments";
-import { DataUpload, PricingEditor, Treasury } from "@/components/sellerConsole";
 import { AddressLink, Card, TxLink, atomicToUsdc, toDate, usdc } from "@/components/ui";
 import * as api from "@/lib/client";
 import type { Audit, PublisherStats, Transaction } from "@/lib/types";
 
-// The seller registered in onboarding (the demo publisher). The network tabs act for it.
-const SELLER_ID = "velstrand";
-type Tab = "sales" | "pricing" | "treasury" | "data";
-const TABS: [Tab, string][] = [
-  ["sales", "Sales"],
-  ["pricing", "Pricing policy"],
-  ["treasury", "Treasury"],
-  ["data", "Data"],
-];
-
 export default function Dashboard() {
-  const [tab, setTab] = useState<Tab>("sales");
   const [stats, setStats] = useState<PublisherStats | null>(null);
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [audit, setAudit] = useState<Audit | null>(null);
@@ -54,8 +42,8 @@ export default function Dashboard() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight">Dashboard</h1>
-          <p className="text-sm text-muted">Every sale your sales agent made, how it prices, and what you earned.</p>
+          <h1 className="text-2xl font-semibold tracking-tight">Sales</h1>
+          <p className="text-muted">Every sale your sales agent made, with its full audit trail.</p>
         </div>
         <span className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted">
           <span className={`size-1.5 rounded-full ${error ? "bg-bad" : "animate-pulse bg-ok"}`} />
@@ -64,24 +52,6 @@ export default function Dashboard() {
       </div>
       {error && <p className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
 
-      <div className="flex gap-1 overflow-x-auto border-b border-border text-sm">
-        {TABS.map(([k, label]) => (
-          <button
-            key={k}
-            onClick={() => setTab(k)}
-            className={`-mb-px shrink-0 border-b-2 px-3 py-2 ${tab === k ? "border-accent font-medium text-foreground" : "border-transparent text-muted hover:text-foreground"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === "pricing" && <PricingEditor sellerId={SELLER_ID} onError={setError} />}
-      {tab === "treasury" && <Treasury sellerId={SELLER_ID} onError={setError} />}
-      {tab === "data" && <DataUpload sellerId={SELLER_ID} onError={setError} />}
-
-      {tab === "sales" && (
-        <>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Kpi icon="💰" label="Revenue" value={stats?.revenue_usdc ?? null} unit="USDC" hint="Paid to your wallet, on-chain" accent />
             <Kpi
@@ -157,8 +127,6 @@ export default function Dashboard() {
               )}
             </Card>
           </div>
-        </>
-      )}
     </div>
   );
 }
