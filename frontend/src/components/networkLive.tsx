@@ -792,7 +792,7 @@ export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelec
 
 // ---------------------------------------------------------------- infrastructure diagram
 
-type Part = "assistant" | "connector" | "bank" | "network" | "sellers" | "chain";
+type Part = "assistant" | "bank" | "network" | "sellers" | "chain";
 
 // Which part of the infrastructure acts now, from the latest event.
 function activePart(e: AppEvent | undefined): { part: Part | null; seller: string | null } {
@@ -800,7 +800,7 @@ function activePart(e: AppEvent | undefined): { part: Part | null; seller: strin
   const seller = typeof e.payload.seller_id === "string" ? e.payload.seller_id : null;
   if (e.actor === "bank") return { part: e.type.startsWith("settlement") ? "chain" : "bank", seller };
   if (e.actor === "chain" || e.actor === "facilitator") return { part: "chain", seller };
-  if (e.actor === "buyer") return { part: e.payload.source === "mcp" ? "connector" : "assistant", seller };
+  if (e.actor === "buyer") return { part: "assistant", seller };
   if (e.actor === "sales_agent") return { part: "sellers", seller };
   if (e.actor === "middleware") return { part: "sellers", seller };
   if (e.actor === "gateway") return { part: e.type === "payment_settled" ? "chain" : e.type === "content_delivered" ? "sellers" : "network", seller };
@@ -816,17 +816,76 @@ function Box({ on, title, children }: { on: boolean; title: string; children?: R
   );
 }
 
-// A straight arrow centred between two boxes, its label above; dashes run while that link is in use.
-function Arrow({ label, on }: { label: string; on: boolean }) {
+// A straight arrow between two boxes; dashes run while that link is in use.
+function Arrow({ on }: { on: boolean }) {
   return (
-    <div className={`flex w-16 shrink-0 flex-col items-center justify-center gap-1 ${on ? "text-accent" : "text-muted/60"}`}>
-      <span className="font-mono text-[10px] tracking-wide uppercase">{label}</span>
-      <svg width="56" height="10" viewBox="0 0 56 10" aria-hidden="true">
-        <line x1="1" y1="5" x2="48" y2="5" stroke="currentColor" strokeWidth="1.5" strokeDasharray={on ? "5 4" : undefined} className={on ? "animate-dash" : ""} />
-        <path d="M47 1.5 54 5 47 8.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+    <div className={`flex w-12 shrink-0 items-center justify-center ${on ? "text-accent" : "text-muted/50"}`}>
+      <svg width="40" height="10" viewBox="0 0 40 10" aria-hidden="true">
+        <line x1="1" y1="5" x2="32" y2="5" stroke="currentColor" strokeWidth="1.8" strokeDasharray={on ? "5 4" : undefined} className={on ? "animate-dash" : ""} />
+        <path d="M31 1.5 38 5 31 8.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </div>
   );
+}
+
+// What is happening now, in words anyone understands.
+export function plainNow(e: AppEvent | undefined, sellerNames: Record<string, string>): string {
+  if (!e) return "Waiting for a question";
+  const seller = sellerNames[str(e.payload.seller_id)] ?? (str(e.payload.seller_id) || "A seller");
+  const amount = num(e.payload.amount ?? e.payload.price_usdc);
+  switch (e.type) {
+    case "mission_started":
+      return "A question arrives from the AI assistant";
+    case "plan_made":
+    case "agent_thought":
+      return e.actor === "buyer" ? "The AI assistant works out what it needs" : `${seller} prepares its answer`;
+    case "directory_searched":
+      return "Looking for verified sellers";
+    case "sellers_compared":
+      return "Comparing sellers and prices";
+    case "buyer_message":
+    case "buyer_message_received":
+    case "sales_message":
+      return `Talking with ${seller}`;
+    case "offer_proposed":
+    case "bundle_proposed":
+    case "offer_countered":
+      return `${seller} makes an offer`;
+    case "counter_sent":
+      return "The AI assistant asks for a better price";
+    case "price_checked":
+      return "The price is checked against the seller's published range";
+    case "offer_declined":
+    case "injection_ignored":
+      return `${seller} says no`;
+    case "badge_verified":
+      return "The AI assistant shows its bank ID";
+    case "payment_authorization_requested":
+    case "mandate_checked":
+    case "compliance_checked":
+      return "WeBank checks the spending limits";
+    case "approval_requested":
+      return amount ? `Waiting for the owner to approve ${amount.toFixed(2)} USDC` : "Waiting for the owner's approval";
+    case "approval_decided":
+    case "approval_granted":
+      return "The owner approved";
+    case "payment_signed":
+      return "WeBank pays";
+    case "payment_blocked":
+      return "WeBank blocks a payment";
+    case "tx_submitted":
+    case "tx_confirmed":
+    case "payment_settled":
+    case "settlement_confirmed":
+      return "Payment recorded on the blockchain";
+    case "content_delivered":
+      return `${seller} delivers the data`;
+    case "answer_ready":
+    case "mission_done":
+      return "The answer is ready";
+    default:
+      return e.actor === "middleware" ? "A seller's website sends the AI to the network" : labelFor(e.type, e.actor).title;
+  }
 }
 
 export function NetworkMap({ events, sellerNames }: { events: AppEvent[]; sellerNames: Record<string, string> }) {
@@ -837,29 +896,125 @@ export function NetworkMap({ events, sellerNames }: { events: AppEvent[]; seller
     <div className="rounded-2xl border border-border bg-surface-2/60 px-6 py-5">
       <div className="flex items-stretch">
         <Box on={part === "assistant"} title="AI assistant" />
-        <Arrow label="asks" on={link("assistant", "connector")} />
-        <Box on={part === "connector"} title="MCP connector" />
-        <Arrow label="pay" on={link("connector", "bank")} />
+        <Arrow on={link("assistant", "bank")} />
         <Box on={part === "bank"} title="WeBank" />
-        <Arrow label="badge" on={link("bank", "network")} />
+        <Arrow on={link("bank", "network")} />
         <Box on={part === "network"} title="Doubloon network" />
-        <Arrow label="buy" on={link("network", "sellers")} />
+        <Arrow on={link("network", "sellers")} />
         <Box on={part === "sellers"} title="Sellers">
           {part === "sellers" && seller && <div className="mt-1 truncate text-center text-xs text-white/85">{sellerNames[seller] ?? seller}</div>}
         </Box>
       </div>
-      <div className={`mt-3 flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm transition-all duration-500 ${part === "chain" ? "btn-brand border-transparent text-white shadow-glow" : "border-border bg-surface shadow-soft"}`}>
-        <span className="font-semibold">Base blockchain</span>
+      <div className={`mt-3 flex items-center justify-center rounded-xl border px-3.5 py-2.5 text-sm transition-all duration-500 ${part === "chain" ? "btn-brand border-transparent text-white shadow-glow" : "border-border bg-surface shadow-soft"}`}>
+        <span className="font-semibold">Blockchain</span>
       </div>
-      <div className="mt-3 h-5 truncate font-mono text-xs text-muted">
-        {last ? (
-          <span key={String(last.event_id)} className="animate-fade-in">
-            <span className="text-accent">›</span> {labelFor(last.type, last.actor).title} · {clip(last.summary, 120)}
-          </span>
-        ) : (
-          <span>› waiting for an agent</span>
-        )}
+      <div className="mt-5 text-center text-xl font-semibold tracking-tight">
+        <span key={String(last?.event_id ?? "idle")} className="animate-rise inline-block">
+          {plainNow(last, sellerNames)}
+        </span>
       </div>
+    </div>
+  );
+}
+
+// One mission at a glance: the question, where it stands, what was bought. The full story stays behind "Details".
+export function MissionSummary({
+  mission: m,
+  sellerNames,
+  live,
+  onSelect,
+  onMockApprove,
+}: {
+  mission: Mission;
+  sellerNames: Record<string, string>;
+  live: boolean;
+  onSelect: (e: AppEvent) => void;
+  onMockApprove?: (approvalId: string) => void;
+}) {
+  const [details, setDetails] = useState(false);
+  const name = (sid: string) => sellerNames[sid] ?? sid;
+  const has = (k: LaneItem["kind"]) => m.lanes.some((l) => l.items.some((x) => x.kind === k));
+  const waiting = m.approval?.status === "pending";
+  const steps = [
+    { label: "Find sellers", done: !!m.directory || m.compared.length > 0 || m.lanes.length > 0 },
+    { label: "Negotiate", done: has("offer") || m.lanes.some((l) => l.status === "paid") },
+    { label: "Bank check", done: has("bank") },
+    ...(m.approval ? [{ label: "Owner's OK", done: m.approval.status === "approved" }] : []),
+    { label: "Pay", done: m.lanes.some((l) => l.spent.length > 0) },
+    { label: "Answer", done: !!m.answer },
+  ];
+  const current = steps.findIndex((x) => !x.done);
+  const laneText = (l: Lane) =>
+    l.status === "paid" ? `Paid ${l.spent.reduce((a, x) => a + x.amount, 0).toFixed(2)} USDC` : l.status === "declined" ? "Said no" : l.status === "blocked" ? "Blocked by the bank" : l.status === "waiting" ? "Waiting for the owner" : "Negotiating…";
+  const laneTone = (l: Lane) => (l.status === "paid" ? "text-ok" : l.status === "declined" || l.status === "blocked" ? "text-bad" : l.status === "waiting" ? "text-warn" : "text-muted");
+
+  return (
+    <div className="animate-fade-in rounded-2xl border border-border bg-surface p-6 shadow-soft">
+      <div className="flex items-start justify-between gap-4">
+        <div className="text-lg font-semibold tracking-tight">“{clip(m.text, 140)}”</div>
+        {m.answer ? <span className="shrink-0 rounded-full bg-ok/10 px-3 py-1 text-sm font-medium text-ok">Answered</span> : live ? <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1 text-sm font-medium text-accent"><span className="size-1.5 animate-pulse rounded-full bg-accent" />Working</span> : null}
+      </div>
+
+      <ol className="mt-5 flex flex-wrap items-center gap-2">
+        {steps.map((x, i) => (
+          <li key={x.label} className="flex items-center gap-2">
+            {i > 0 && <span className={`h-px w-5 ${x.done || i === current ? "bg-accent" : "bg-border"}`} />}
+            <span
+              className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-sm font-medium transition-colors duration-500 ${
+                x.done ? "btn-brand text-white" : i === current && (live || waiting) ? (x.label === "Owner's OK" ? "bg-warn/10 text-warn ring-1 ring-warn/40" : "bg-accent/10 text-accent ring-1 ring-accent/40") : "bg-surface-2 text-muted"
+              }`}
+            >
+              {x.done ? "✓" : i === current && (live || waiting) ? <span className="size-1.5 animate-pulse rounded-full bg-current" /> : null}
+              {x.label}
+            </span>
+          </li>
+        ))}
+      </ol>
+
+      {waiting && m.approval && (
+        <div className="mt-5">
+          <ApprovalBanner approval={m.approval} sellerName={name(m.lanes.find((l) => l.status === "waiting")?.sellerId ?? "")} onMockApprove={onMockApprove} />
+        </div>
+      )}
+
+      {m.lanes.length > 0 && (
+        <ul className="mt-5 divide-y divide-border/70 rounded-xl border border-border">
+          {m.lanes.map((l) => {
+            const tx = l.items.findLast((x): x is Extract<LaneItem, { kind: "settled" }> => x.kind === "settled")?.hash;
+            return (
+              <li key={l.sellerId} className="flex items-center justify-between gap-3 px-4 py-3">
+                <span className="font-medium">{name(l.sellerId)}</span>
+                <span className={`flex items-center gap-2 text-sm font-medium ${laneTone(l)}`}>
+                  {laneText(l)}
+                  {tx && <TxLink hash={tx} />}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      {m.answer && (
+        <div className="animate-pop mt-5 rounded-xl bg-ok/5 p-4 ring-1 ring-ok/30">
+          <div className="text-sm font-semibold text-ok">Answer · {m.answer.spent.toFixed(2)} USDC spent</div>
+          <ul className="mt-2 space-y-1">
+            {m.answer.facts.map((f) => (
+              <li key={f.offer_id + f.label} className="text-sm">
+                {f.label} <span className="text-muted">· {name(f.seller_id)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <button onClick={() => setDetails(!details)} className="mt-4 text-sm text-muted hover:text-accent">
+        {details ? "Hide details" : "Details"} <span className={`inline-block transition-transform ${details ? "rotate-90" : ""}`}>›</span>
+      </button>
+      {details && (
+        <div className="mt-3">
+          <MissionCard mission={m} sellerNames={sellerNames} live={live} defaultOpen onSelect={onSelect} onMockApprove={onMockApprove} />
+        </div>
+      )}
     </div>
   );
 }
