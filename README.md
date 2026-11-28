@@ -20,6 +20,8 @@ Doubloon is a network where both sides meet through a bank:
 
 Payments run on **x402** and **EIP-3009** on Base: test USDC today, and a dCNY test token standing in for e-CNY on a second rail. Every transaction is public and verifiable.
 
+**It runs online.** The whole demo runs on a cloud server, published on [doubloonhq.com](https://doubloonhq.com): the MCP connector at `https://mcp.doubloonhq.com/mcp` (add it to Claude or any MCP client, sign in with the key your bank gives you), a seller site with its middleware at [velstrand.doubloonhq.com](https://velstrand.doubloonhq.com), and the three demo apps (bank, seller, live view) behind a team login. Every push to `main` is deployed automatically.
+
 | Submission documents | |
 | --- | --- |
 | Technical Documentation (PDF, submitted with this repository) | Architecture, payment flow, core algorithms, data model, API, deployment, evidence, limits |
@@ -54,7 +56,8 @@ Real payments, not mock-ups, verifiable by anyone on a public block explorer:
 - **A full product sale on Base mainnet**: agent identity check, sales agent negotiation, LLM decision, code guards, x402 payment, delivery after settlement, for 0.10 USDC: [transaction on basescan.org](https://basescan.org/tx/0xc70ea043716023f1e76ef26dac5e27c814d51ae0ca541d797ee249c949d36f8f).
 - **A 2.00 USDC sale paid only after human approval**: [transaction on Base Sepolia](https://sepolia.basescan.org/tx/0xb59df8f6496f54d360c487d052cc10fa888a9cb6b97664d1fe2a8552050d80ea).
 - **The bank flow on Base Sepolia**: agent registered on-chain, dCNY minted on deposit, a purchase split between seller, co-author and network fee in one transaction, settlement after the owner's approval, audit chain anchored: [payments/docs/ONCHAIN_EVIDENCE_BANK.md](payments/docs/ONCHAIN_EVIDENCE_BANK.md).
-- **598 automated Python tests** across the gateway, the bank, the sellers registry, ingestion, payments, the buyer agent, the MCP connector and the demo scripts, plus **14 Foundry tests** for the smart contracts, run by continuous integration on every push.
+- **A question asked in Claude, answered with paid data**: through the public connector, the `research` tool handed the question to our buyer agent, which compared sellers, negotiated and bought a section from Northmere for 0.70 USDC, signed by the bank with the agent's custodial key and settled by x402: [transaction on Base Sepolia](https://sepolia.basescan.org/tx/0x48805eab95a2e9a895808b53e42ca892444b591d0756cfad806cc2ad2cbde2e0).
+- **672 automated Python tests** across the gateway, the bank, the sellers registry, ingestion, payments, the buyer agent, the MCP connector and the demo scripts, plus **14 Foundry tests** for the smart contracts, run by continuous integration on every push.
 
 The full list is read from the chain itself, not from our database: [payments/docs/ONCHAIN_EVIDENCE.md](payments/docs/ONCHAIN_EVIDENCE.md). The x402 payments above come from the single-publisher version of Doubloon; the bank flow's transactions are listed in [payments/docs/ONCHAIN_EVIDENCE_BANK.md](payments/docs/ONCHAIN_EVIDENCE_BANK.md).
 
@@ -67,7 +70,7 @@ The full list is read from the chain itself, not from our database: [payments/do
 | DoubloonSettlement (one payment, several payees; daily cap per agent enforced on-chain) | [0x7Bb4974B9f2d2a668f257fC1C638731e94dFEeBC](https://sepolia.basescan.org/address/0x7Bb4974B9f2d2a668f257fC1C638731e94dFEeBC) |
 | AuditAnchor | [0x5c9d4E1083b370Db51eE695F482c4A816D5BaEee](https://sepolia.basescan.org/address/0x5c9d4E1083b370Db51eE695F482c4A816D5BaEee) |
 
-The demo sellers are fictional, and so are their company names and figures. **Velstrand Research** has a public demo site: [velstrand-research.vercel.app](https://velstrand-research.vercel.app).
+The demo sellers are fictional, and so are their company names and figures. **Velstrand Research** has a public demo site with the Doubloon middleware in front of it: [velstrand.doubloonhq.com](https://velstrand.doubloonhq.com) (a browser gets the page, a known AI crawler such as `GPTBot` gets `402` and "join the network through your bank"). The original static site stays on [velstrand-research.vercel.app](https://velstrand-research.vercel.app).
 
 ---
 
@@ -89,7 +92,7 @@ We build the real version of every component. Where something is simulated, the 
 | The bank | Its code, keys, ledger and on-chain actions | The institution: shown as WeBank, the competition's organiser, on the demo screens ("Built for hackathon purposes"); no banking licence, no real customer money |
 | Current accounts | A ledger in the bank database | The fiat money in it. Top-ups move real test tokens on-chain |
 | Sellers and data | Ingestion, catalog, middleware | The companies and figures are fictional |
-| Hosting | Local deployment | Public hosting is planned |
+| Hosting | A cloud server (Ubuntu, systemd services) published on `doubloonhq.com` through a Cloudflare tunnel; public connector with OAuth 2.1; demo apps behind Cloudflare Access; automatic deployment from `main` with health check and rollback | Nothing. Keys sit in encrypted keystores on the server, not yet in a hardware or managed key service |
 
 The demo screens show the partner bank as WeBank, the competition's organiser and the intended operator of such a network, with "Built for hackathon purposes" on every app; the bank itself is simulated.
 
@@ -164,11 +167,13 @@ Every step emits an event. The live view and the audit trail are built only from
 | --- | --- |
 | Bank: customers with real OFAC and GLEIF checks, custodial wallets, KYA badges, mandates, compliance, approvals in the assistant or by passkey, custodial x402 signing, seller payout wallets and treasury | Runs, tested |
 | Sellers registry, fact-level catalog, directory, per-seller routes, bank badge sessions, paid route per offer | Runs, tested |
-| MCP connector through the bank, with the approval asked to the human in the assistant | Runs, tested against the real bank router |
+| MCP connector through the bank, with the approval asked to the human in the assistant | Runs, tested against the real bank router; public at `mcp.doubloonhq.com` with OAuth 2.1, used from Claude |
+| `research` tool: the AI assistant delegates a whole question to our buyer agent, which buys within the bank mandate | Runs; real purchase on Base Sepolia from Claude |
+| Public deployment on `doubloonhq.com`, automatic from `main` | Runs |
 | Three demo apps (bank, seller, live view), on the real backend and in a shared mock mode; demo seed, reset and check scripts | Runs |
 | Smart contracts (dCNY, AgentRegistry, DoubloonSettlement, AuditAnchor) | Deployed on Base Sepolia, 14 Foundry tests; dCNY rail, split settlement and audit anchoring run on-chain |
 | Autonomous seller agent pricing inside published bounds, autonomous buyer agent through the bank, website middleware with Web Bot Auth, CI | Runs, tested |
-| The three demo sellers' data (Greater Bay Area report, Qiaolin dataset, Northmere site) | In progress |
+| The three demo sellers' data (Greater Bay Area report, Qiaolin dataset, Northmere site) | Runs |
 
 ---
 
@@ -211,7 +216,8 @@ Main controls:
 | Data taken without paying, or paid but not delivered | Settlement before delivery; recovery from the chain after a crash; 24-hour re-download | `payments/router.py`, `payments/recovery.py` |
 | History rewritten, proof of sale, resale | SHA-256 audit chain, seller-signed licence receipt, per-buyer watermark | `shared/audit_chain.py`, `payments/watermark.py` |
 | Personal data kept forever | Conversations erased after 30 days and on request; payment records kept (AML) | `shared/retention.py` |
-| Owner routes exposed | Bank and seller setup routes answer a caller on the gateway's machine, or an owner token | `shared/owner.py`, `bank/router.py` |
+| Owner routes exposed | Bank and seller setup routes answer a caller on the gateway's machine, or an owner token. Online, the gateway is never published: only the demo apps reach it, and they sit behind Cloudflare Access (team emails, one-time code); the public connector needs a bank connector token on every call | `shared/owner.py`, `bank/router.py`, `deploy/` |
+| Connector token stolen | Scoped to one agent and its mandate, stored hashed, revocable at the bank; owner routes refuse it | `bank/router.py`, `buyer-mcp/public.py` |
 
 Threat model, permission tiers, all controls, the known risks and the evidence for each: Security Self-Assessment Report. Regulatory references (OFAC, GDPR, AML record keeping, China PIPL): [docs/SECURITY_AND_COMPLIANCE.md](docs/SECURITY_AND_COMPLIANCE.md).
 
@@ -260,8 +266,12 @@ Run sheet with exact prompts and fallbacks: [frontend/DEMO.md](frontend/DEMO.md)
 | `buy(seller_id, offer_id, rail, justification)` | Asks the bank to pay. Above the approval threshold, the human confirms in the assistant's own form; otherwise, or above the passkey threshold, the assistant shows the bank's approval link. Returns the data, the receipt and the transaction |
 | `check_approval(approval_id)` | Pending, rejected, or approved (then the purchase completes). It cannot approve anything |
 | `wallet_status()` | Balances per rail, mandate, spent today, recent receipts, pending approvals |
+| `research(question, budget_usdc, rail)` | Hands the whole question to Doubloon's buyer agent, which plans the facts, compares sellers, negotiates and buys within the bank mandate, then returns a cited answer (each figure with its seller and transaction). One tool call: works with any model. Approvals are asked in the assistant's form, or returned as bank links |
+| `research_status(run_id)` | Follows a research mission: progress, approvals waiting for the user, the cited answer |
 
 The connector holds no key and no budget: it authenticates to the bank with a connector token created on the bank screen, and the bank tells it which agent the token belongs to. It runs over stdio for a local assistant, or over streamable HTTP (`python buyer-mcp/server.py --http --port 8020`). The previous key-in-`.env` mode stays available behind `MCP_LEGACY_KEY_MODE=1`. Setup: [buyer-mcp/README.md](buyer-mcp/README.md).
+
+**Online, with only a URL.** `buyer-mcp/public.py` puts OAuth 2.1 in front of the HTTP connector (discovery per RFC 9728 and RFC 8414, dynamic client registration per RFC 7591, authorization code with PKCE). In Claude: **Settings → Connectors → Add custom connector**, URL `https://mcp.doubloonhq.com/mcp`, then paste the key the bank showed when the agent wallet was created. That key is the access token: scoped to one agent and its mandate, revocable at the bank. The connector shows the Doubloon logo in the client.
 
 ---
 
@@ -311,24 +321,28 @@ Same code, configuration only. Create `.env.mainnet` with the mainnet values bel
 
 Sanctions screening fails closed on mainnet: keep `SANCTIONS_RPC_URL` pointing to a working Ethereum mainnet RPC.
 
-### 3. Hosted deployment
+### 3. Public deployment (doubloonhq.com, what runs online)
 
-The demo runs locally. Public hosting is planned:
+The demo runs on a cloud server (Ubuntu 24.04), published by a Cloudflare tunnel. The tunnel is outbound: nothing listens on the internet except SSH.
 
-| Component | Target | Changes needed |
+| Public address | Service | Access |
 | --- | --- | --- |
-| Gateway, bank and MCP connector over HTTP | A container host with HTTPS | Postgres option, secrets from the host's secret store, only agent routes public, owner routes behind tokens, OAuth 2.1 for remote MCP clients |
-| Web app | Vercel | `NEXT_PUBLIC_GATEWAY_URL` to the public gateway; owner tokens only server-side, never in `NEXT_PUBLIC_*` variables |
-| Seller sites and middleware | Vercel (existing project) with edge middleware | Badge verification through the public JWKS, events through an authenticated ingest route |
-| Keys | Host secret store or a managed key service | Custodial keys never in the image |
+| `https://mcp.doubloonhq.com/mcp` | MCP connector with OAuth 2.1 (`buyer-mcp/public.py`) | Public; every call needs a bank connector token |
+| [velstrand.doubloonhq.com](https://velstrand.doubloonhq.com) | Seller site with the middleware (`site-demo/serve.py`) | Public |
+| `bank.`, `app.`, `live.doubloonhq.com` | The three demo apps (Next.js production builds) | Cloudflare Access: team emails, one-time code |
+| (never published) | Gateway and bank (`127.0.0.1:8000`) | Reached by the apps through their `/gw` proxy |
 
-When the gateway is reachable from the internet, **only the agent routes should be public**: put a reverse proxy in front that forwards them and nothing else, set `GATEWAY_PUBLIC_URL`, `CORS_ORIGINS`, a strong `JWT_SECRET`, and the owner tokens (`BANK_OWNER_TOKEN`, `PUBLISHER_OWNER_TOKEN`, `BUYER_OWNER_TOKEN`).
+- **Every push to `main` is deployed automatically**: every 2 minutes the server checks `main`, updates code and dependencies, rebuilds the apps when `frontend/` changed (the running build stays online until the new one succeeds), restarts the services, checks their health and rolls back on failure. The deployed commit is shown at https://mcp.doubloonhq.com/version.
+- Secrets never go through git: keystores, `.env` and tunnel credentials exist only on the server.
+- Services, build script, tunnel example and auto-deploy: [deploy/README.md](deploy/README.md).
+
+**Still to do for a production deployment:** custodial keys in a managed key service or HSM, Postgres instead of SQLite (`DATABASE_URL` option already in `shared/db.py`), and the seller middleware as edge middleware on the seller's own hosting.
 
 ---
 
 ## Test cases
 
-598 automated Python tests and 14 Foundry tests, all passing on a clean checkout, with no API key, no funded wallet and no network:
+672 automated Python tests and 14 Foundry tests, all passing on a clean checkout, with no API key, no funded wallet and no network:
 
 ```bash
 .venv/bin/python -m pytest gateway/tests ingestion/tests payments/tests buyer-agent buyer-mcp/tests bank/tests sellers/tests scripts/tests -q
@@ -338,13 +352,13 @@ cd frontend && npx tsc --noEmit && npm run lint
 
 | Suite | Tests | What it checks |
 | --- | --- | --- |
-| `gateway/tests` | 249 | Human visitor redirected; KYA with wrong signer, replayed nonce, blocklisted and sanctioned wallets refused; per-seller routes and their legacy aliases; bank badge sessions (valid, expired, revoked, inactive, wrong issuer) and wallet-only restrictions; offer validation (exact price, excluded content, leaked figure, daily limit); prompt injection logged and ignored; LLM outage gives a safe refusal; owner-only routes; audit chain tamper detection; signed receipts; data retention |
+| `gateway/tests` | 278 (+2 skipped) | Human visitor redirected; KYA with wrong signer, replayed nonce, blocklisted and sanctioned wallets refused; per-seller routes and their legacy aliases; bank badge sessions (valid, expired, revoked, inactive, wrong issuer) and wallet-only restrictions; offer validation (exact price, excluded content, leaked figure, daily limit); prompt injection logged and ignored; LLM outage gives a safe refusal; owner-only routes; audit chain tamper detection; signed receipts; data retention |
 | `ingestion/tests` | 53 | Crawl, `robots.txt`, SSRF targets refused; PDF and HTML sections; internal pages flagged and never sellable; leak filter on number formats and Unicode variants |
 | `payments/tests` | 25 | Paid route per offer with its own price and payee; buyer controls owner-only; recovery of a paid but undelivered sale from the chain; rate limit; watermark; encrypted keystores |
 | `buyer-agent` | 26 | Budget, per-purchase cap, approval threshold, daily and hourly caps, structuring; tampered invoice (amount, `payTo`, network, asset, scheme) refused before signing; manifest signer pinned; licence receipt checked |
-| `buyer-mcp/tests` | 43 | Connector token required, and enough on its own (the bank names the agent); approval in the assistant accepted, declined, cancelled, unsupported, passkey required, refused by the bank; no approve tool exposed; blocked purchase; dCNY and contract settlement answers; never paying twice; HTTP mode; a full purchase against the real bank router |
-| `bank/tests` | 25 (+1 on a local EVM, needs Foundry) | Customers with sanctions and registry checks, custodial wallets that never expose a key, badges, mandates and their negative cases, compliance, payment authorisation, approvals and passkeys, seller wallets, split and treasury |
-| `sellers/tests` | 163 | Sellers registry and catalog API, fact-level catalog, legacy Velstrand view, directory search with no figure, leak filter over every seller |
+| `buyer-mcp/tests` | 47 | Connector token required, and enough on its own (the bank names the agent); approval in the assistant accepted, declined, cancelled, unsupported, passkey required, refused by the bank; no approve tool exposed; blocked purchase; dCNY and contract settlement answers; never paying twice; HTTP mode; a full purchase against the real bank router; OAuth 2.1 discovery, client registration, PKCE, a wrong connector token refused |
+| `bank/tests` | 33 (+1 on a local EVM, needs Foundry) | Customers with sanctions and registry checks, custodial wallets that never expose a key, badges, mandates and their negative cases, compliance, payment authorisation, approvals and passkeys, seller wallets, split and treasury; research missions only for the token's own agent, pending approvals listed, the tool never approves by itself |
+| `sellers/tests` | 196 | Sellers registry and catalog API, fact-level catalog, legacy Velstrand view, directory search with no figure, leak filter over every seller |
 | `scripts/tests` | 14 | Demo seed idempotent, connector token shown once and stored hashed, top-up to a target, reset refuses without `--yes` and never touches keys, demo check blocks on a missing gateway, agent or funds |
 | `contracts` (Foundry) | 14 | dCNY roles and EIP-3009 flows, registry access control and revocation, split sums enforced, audit anchor |
 
@@ -378,7 +392,8 @@ Their real transactions are listed in [payments/docs/ONCHAIN_EVIDENCE.md](paymen
 | `buyer-mcp/` | MCP connector: any AI assistant becomes a buyer agent through its bank ([README](buyer-mcp/README.md)) |
 | `site-demo/` | Fictional seller websites (Velstrand Research), deployed on Vercel |
 | `frontend/` | One Next.js codebase, three demo apps: Partner Bank (accounts, AI agent, approval page), Doubloon for sellers (onboarding, dashboard) and the network live view ([README](frontend/README.md), [DEMO](frontend/DEMO.md)) |
-| `scripts/` | Demo seed, reset and check; wallet creation, key encryption, funds check, preflight, on-chain evidence, mainnet launcher |
+| `scripts/` | Demo seed, reset and check; wallet creation, key encryption, funds check, preflight, on-chain evidence, mainnet launcher; contract deployment, ABI export, OFAC SDN download |
+| `deploy/` | Public deployment: systemd services, app builds, Cloudflare tunnel example, automatic deployment from `main` with rollback ([README](deploy/README.md)) |
 | `docs/` | Compliance reference ([SECURITY_AND_COMPLIANCE.md](docs/SECURITY_AND_COMPLIANCE.md)), team coordination ([docs/workflows/](docs/workflows/)), images |
 
 | Layer | Tools |
@@ -391,18 +406,17 @@ Their real transactions are listed in [payments/docs/ONCHAIN_EVIDENCE.md](paymen
 | Blockchain | Base Sepolia and Base mainnet, USDC, Solidity with Foundry and OpenZeppelin, `web3.py`, Chainalysis sanctions oracle |
 | Agent connector | Model Context Protocol (MCP) Python SDK, stdio and streamable HTTP, elicitation |
 | Web app | Next.js, React, Tailwind, WebAuthn (`@simplewebauthn/browser`), Server-Sent Events |
-| Hosting | Local; Vercel for the demo seller site |
+| Hosting | Cloud server (Ubuntu, systemd), Cloudflare tunnel and Access, automatic deployment from GitHub; Vercel for the original seller site |
 
 ---
 
 ## Limits and roadmap
 
-**Being built for the demo** (see the status table under [Architecture](#architecture)): the three demo sellers' data.
+**Done since the first version:** public hosting with automatic deployment, the MCP connector online with OAuth 2.1, the `research` delegation tool, the three demo sellers, the on-chain daily cap and audit anchoring.
 
-**Then:**
+**Next:**
 
-- **Public hosting** of the gateway, the bank and the MCP connector, with OAuth 2.1 for remote AI assistants.
-- **Hosted middleware** on seller websites (edge middleware or Worker), and Web Bot Auth signatures recognised next to bank badges.
+- **Hosted middleware** on the seller's own hosting (edge middleware or Worker); today it runs in front of the seller site on our server.
 - **KYC provider** sandbox for real identity documents; EU, UN and UK sanctions lists.
 - **Keys** in a managed key service instead of encrypted keystores.
 - **Business model:** collect the network fee in the settlement split.
