@@ -131,19 +131,18 @@
 .card-brand {
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
 }
+/* A soft light that follows the cursor (position set by CursorGlow), visible only while the pointer is on the card. */
 .card-brand::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.22) 48%, rgb(255 255 255 / 0.06) 55%, transparent 65%);
-  transform: translateX(-110%);
+  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.06) 40%, transparent 70%);
   opacity: 0;
+  transition: opacity 0.3s ease;
   pointer-events: none;
 }
 .card-brand:hover::after {
-  transform: translateX(110%);
   opacity: 1;
-  transition: transform 1s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease;
 }
 .theme-bank main section.card-brand:hover,
 .card-brand:hover {
