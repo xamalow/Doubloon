@@ -24,9 +24,10 @@ export function RailBadge({ rail }: { rail: Rail }) {
 // Amounts are in the rail's unit; dCNY also shows its USDC equivalent at the demo rate.
 export function RailAmount({ amount, rail, className = "" }: { amount: number; rail: Rail; className?: string }) {
   if (rail === "usdc_base") return <span className={`tabular-nums ${className}`}>{amount.toFixed(2)} USDC</span>;
+  const sign = amount < 0 ? "−" : "";
   return (
     <span className={`tabular-nums ${className}`} title={`Demo rate: ${DEMO_FX_CNY_PER_USDC.toFixed(2)} CNY per USDC`}>
-      ¥ {amount.toFixed(2)} dCNY <span className="text-xs font-normal text-muted">(≈ {(amount / DEMO_FX_CNY_PER_USDC).toFixed(2)} USDC, demo rate)</span>
+      {sign}¥ {Math.abs(amount).toFixed(2)} dCNY <span className="text-xs font-normal text-muted">(≈ {(Math.abs(amount) / DEMO_FX_CNY_PER_USDC).toFixed(2)} USDC, demo rate)</span>
     </span>
   );
 }

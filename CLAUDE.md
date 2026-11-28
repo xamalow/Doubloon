@@ -780,6 +780,8 @@ Reuse the existing frontend (section 8). Do not rewrite the live view; extend it
 
 ## 8. Frontend guide (W4, and anyone touching `frontend/`)
 
+**Three demo apps, one codebase** (since 2026-11-28): `NEXT_PUBLIC_APP=bank` (Partner Bank customer site: accounts, AI agent, approval page, account setup; port 3001), `seller` (Doubloon for sellers: home, onboarding, dashboard with pricing, treasury and data; port 3000), `live` (the network live view; port 3002). Each has its own header, build folder and routes (`src/middleware.ts`); `all` serves every screen for development. Screens import `src/lib/client.ts`, which runs mock calls on the live app's relay (`src/app/api/mock`) when `NEXT_PUBLIC_MOCK_RELAY` is set, so the three apps share one mock state. The gateway needs `CORS_ORIGINS` for the three ports and `WEBAUTHN_ORIGIN=http://localhost:3001`; the MCP connector's `DOUBLOON_FRONTEND_URL` is the bank app.
+
 Reuse, do not duplicate:
 
 - **Design tokens** in `src/app/globals.css` (`--background`, `--surface`, `--surface-2`, `--border`, `--foreground`, `--muted`, `--accent`, `--ok`, `--warn`, `--bad`) and the animations already there (`animate-fade-in`, `animate-bubble-left/right`, `animate-typing`, `animate-wallet-glow`, `animate-wallet-sheen`, `animate-float-up`, `animate-pop`, `animate-slide-in`). New colours become tokens first.
@@ -848,7 +850,7 @@ Everything runs on one machine (the demo laptop). Real external services: Base S
 | Velstrand site + middleware | `.venv/bin/python site-demo/serve.py --port 8001 --gateway http://localhost:8000` | 8001 | W1 |
 | Northmere site + middleware | `.venv/bin/python site-demo/serve.py --port 8002 --seller northmere --gateway http://localhost:8000` | 8002 | W1 |
 | MCP connector (HTTP mode) | `.venv/bin/python buyer-mcp/server.py --http --port 8020` | 8020 | W4 |
-| Frontend | `cd frontend && NEXT_PUBLIC_GATEWAY_URL=http://localhost:8000 npm run dev` | 3000 | W4 |
+| Frontend, three demo apps (`npm run demo`; `npm run demo:mock` without backend) | `cd frontend && npm run demo` | 3000 Doubloon for sellers, 3001 Partner Bank, 3002 live view | W4 |
 | MCP connector (stdio, for a local AI assistant) | configured in the assistant with `DOUBLOON_CONNECTOR_TOKEN` | — | W4 |
 
 Setup from scratch:

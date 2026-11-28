@@ -279,7 +279,10 @@ export const mockApproval = (id: string, over: Partial<ApprovalRequest> = {}): A
   ...over,
 });
 
+// Two purchases made earlier today (relative to now, so new purchases always list first).
+const earlier = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+
 export const MOCK_SPENDING: SpendingEntry[] = [
-  { payment_id: "pay_0a1b2c3d", ts: "2026-11-28T09:12:04Z", seller_id: "northmere", offer_id: "off_4e5f6a7b", content_ids: ["northmere_ds_growth#2025.gd_battery.top3"], amount: 0.45, rail: "usdc_base", tx_hash: fakeHash("pay1"), category: "company_data", receipt_url: null },
-  { payment_id: "pay_1b2c3d4e", ts: "2026-11-28T09:13:40Z", seller_id: "qiaolin", offer_id: "off_5f6a7b8c", content_ids: ["qiaolin_ds_exports#2025.top3.unit_price"], amount: 1.8, rail: "dcny_base", tx_hash: fakeHash("pay2"), category: "trade_data", receipt_url: null },
+  { payment_id: "pay_0a1b2c3d", ts: earlier(95), seller_id: "northmere", offer_id: "off_4e5f6a7b", content_ids: ["northmere_ds_growth#2025.gd_battery.top3"], amount: 0.45, rail: "usdc_base", tx_hash: fakeHash("pay1"), category: "company_data", receipt_url: null },
+  { payment_id: "pay_1b2c3d4e", ts: earlier(93), seller_id: "qiaolin", offer_id: "off_5f6a7b8c", content_ids: ["qiaolin_ds_exports#2025.top3.unit_price"], amount: 1.8, rail: "dcny_base", tx_hash: fakeHash("pay2"), category: "trade_data", receipt_url: null },
 ];

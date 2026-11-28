@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { clock, when } from "@/components/payments";
 import { TxLink } from "@/components/ui";
-import { USE_MOCKS } from "@/lib/config";
+import { BANK_APP_URL, MOCK_RELAY, USE_MOCKS } from "@/lib/config";
 import { labelFor } from "@/lib/eventLabels";
 import type { AppEvent, NetworkOffer, Rail } from "@/lib/types";
 import { PriceBand, RailAmount, RailBadge, SplitTable, checkName } from "./network";
@@ -489,8 +489,8 @@ function ApprovalBanner({ approval, sellerName, onMockApprove }: { approval: Non
         </button>
       )}
       {approval.id && (
-        // Mock state lives in this tab, so in mock mode the page opens here (client navigation keeps it).
-        <Link href={`/bank/approve/${approval.id}`} target={USE_MOCKS ? undefined : "_blank"} className="rounded-lg border border-warn/50 px-3 py-1.5 text-xs font-medium text-warn hover:bg-warn/10">
+        // The approval page belongs to the bank app. Mock state without a relay lives in this tab, so it opens here.
+        <Link href={`${BANK_APP_URL}/bank/approve/${approval.id}`} target={USE_MOCKS && !MOCK_RELAY ? undefined : "_blank"} className="rounded-lg border border-warn/50 px-3 py-1.5 text-xs font-medium text-warn hover:bg-warn/10">
           {inAssistant ? "Open the approval page ↗" : "Approve with passkey on the bank page ↗"}
         </Link>
       )}

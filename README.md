@@ -140,8 +140,8 @@ Onboard from a website (crawled, `robots.txt` respected) or from uploaded files 
                                 │
                  Seller data: crawled site, uploaded files, datasets
 
- Web app: Partner Bank screens, approval page (link from the AI assistant), agent wallet, seller console,
-          directory, network live view, auditor view, mock mode for every scene.
+ Three apps: Partner Bank (accounts, AI agent, approval page linked from the AI assistant),
+             Doubloon for sellers (onboarding, dashboard), network live view; shared mock mode for every scene.
 ```
 
 Every step emits an event. The live view and the audit trail are built only from these events, so what the screen shows is what happened.
@@ -153,7 +153,7 @@ Every step emits an event. The live view and the audit trail are built only from
 | Bank: customers with real OFAC and GLEIF checks, custodial wallets, KYA badges, mandates, compliance, approvals in the assistant or by passkey, custodial x402 signing, seller payout wallets and treasury | Runs, tested |
 | Sellers registry, fact-level catalog, directory, per-seller routes, bank badge sessions, paid route per offer | Runs, tested |
 | MCP connector through the bank, with the approval asked to the human in the assistant | Runs, tested against the real bank router |
-| Web app: every screen, on the real backend and in mock mode; demo seed, reset and check scripts | Runs |
+| Three demo apps (bank, seller, live view), on the real backend and in a shared mock mode; demo seed, reset and check scripts | Runs |
 | Smart contracts (dCNY, AgentRegistry, DoubloonSettlement, AuditAnchor) | Written and tested (13 Foundry tests), not deployed yet |
 | Pricing bounds and autonomous seller agent, autonomous buyer agent, middleware, three demo sellers' data, dCNY rail and split settlement, audit anchoring, CI | In progress |
 
@@ -223,7 +223,15 @@ Li runs an SME and is a customer of the Partner Bank. She asks her AI assistant:
 | 11 | The cited answer: each figure with seller, receipt and transaction, and the spend of the day |
 | 12 | Seller treasury with its revenue split, and the bank's audit view |
 
-Run sheet with exact prompts and fallbacks: [frontend/DEMO.md](frontend/DEMO.md). With mock data (`NEXT_PUBLIC_USE_MOCKS=true`), the live view replays all 12 scenes with no backend (**▶ Full demo (auto)**), with a "mock data" badge on every screen.
+The demo runs as three apps, each on its own server:
+
+| App | What the audience sees |
+| --- | --- |
+| **Partner Bank** (simulated, `:3001`) | Li's online banking: her accounts and her AI agent's wallet. At the end, the agent's purchases in her recent activity and a lower wallet balance |
+| **Doubloon** (`:3000`) | The seller's side: Velstrand Research puts its website on the network (scan, catalog, prices, wallet) and publishes its pricing policy |
+| **Doubloon network, live** (`:3002`) | What happens between the agents while Li's AI assistant works: reasoning, negotiation, the bank's checks, settlement, the cited answer |
+
+Run sheet with exact prompts and fallbacks: [frontend/DEMO.md](frontend/DEMO.md). With no backend, `cd frontend && npm run demo:mock` runs the three apps on scripted data they share (a mission played in the live view shows up in the bank), with a "mock data" badge on every screen.
 
 ---
 
@@ -267,12 +275,13 @@ cd contracts && forge build && forge test && cd ..
 # Processes
 .venv/bin/uvicorn gateway.main:app --port 8000                      # gateway, bank, directory, paid routes, events
 .venv/bin/python site-demo/serve.py --port 8001 --gateway http://localhost:8000
-cd frontend && npm install && NEXT_PUBLIC_GATEWAY_URL=http://localhost:8000 npm run dev    # http://localhost:3000
+cd frontend && npm install && npm run demo    # Doubloon :3000, Partner Bank :3001, live view :3002
 ```
 
-- Without `NEXT_PUBLIC_GATEWAY_URL`, the web app runs on built-in mock data, with a "mock data" badge in the navigation.
+- The gateway must allow the three apps (`CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:3002`) and passkeys use the bank app's origin (`WEBAUTHN_ORIGIN=http://localhost:3001`).
+- `npm run demo:mock` runs the three apps on built-in mock data instead, with a "mock data" badge on every screen ([frontend/README.md](frontend/README.md)).
 - Interactive API docs of the running gateway: http://localhost:8000/docs.
-- To let your own AI assistant buy: on `/bank`, **Connect your AI assistant**, then paste the configuration it shows ([buyer-mcp/README.md](buyer-mcp/README.md)).
+- To let your own AI assistant buy: in the bank app, **Account setup** → **Connect your AI assistant**, then paste the configuration it shows ([buyer-mcp/README.md](buyer-mcp/README.md)).
 - The bank's owner routes answer only from the gateway's machine (or with `BANK_OWNER_TOKEN`): run the web app on the same machine.
 - Contract addresses are read from `contracts/deployments/base-sepolia.json`, written by the deployment script. The contracts are not deployed yet; until then the dCNY rail and split settlement answer "not deployed yet".
 
@@ -355,7 +364,7 @@ Their real transactions are listed in [payments/docs/ONCHAIN_EVIDENCE.md](paymen
 | `buyer-agent/` | Buyer agent with budget, cap, approval, invoice and manifest checks |
 | `buyer-mcp/` | MCP connector: any AI assistant becomes a buyer agent through its bank ([README](buyer-mcp/README.md)) |
 | `site-demo/` | Fictional seller websites (Velstrand Research), deployed on Vercel |
-| `frontend/` | Next.js web app: bank, approval page, agent wallet, live view, directory, seller console, audit ([README](frontend/README.md), [DEMO](frontend/DEMO.md)) |
+| `frontend/` | One Next.js codebase, three demo apps: Partner Bank (accounts, AI agent, approval page), Doubloon for sellers (onboarding, dashboard) and the network live view ([README](frontend/README.md), [DEMO](frontend/DEMO.md)) |
 | `scripts/` | Demo seed, reset and check; wallet creation, key encryption, funds check, preflight, on-chain evidence, mainnet launcher |
 | `docs/` | Compliance reference ([SECURITY_AND_COMPLIANCE.md](docs/SECURITY_AND_COMPLIANCE.md)), team coordination ([docs/workflows/](docs/workflows/)), images |
 

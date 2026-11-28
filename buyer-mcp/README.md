@@ -63,7 +63,7 @@ On the bank page (`/bank`, "Connect your AI assistant") the owner creates a conn
 | `DOUBLOON_CONNECTOR_TOKEN` | (required in stdio mode) | The connector token |
 | `DOUBLOON_AGENT_ID` | | Optional: the agent (`agt_...`) the token belongs to, given with the token (or the `X-Doubloon-Agent-Id` header in HTTP mode). Without it, the connector asks the bank (`GET /bank/connector/me`) |
 | `GATEWAY_URL` | `http://127.0.0.1:8000` | Gateway, which also serves the bank API and the directory |
-| `DOUBLOON_FRONTEND_URL` | `http://localhost:3000` | Base of the `approve_url` links |
+| `DOUBLOON_FRONTEND_URL` | `http://localhost:3001` | Base of the `approve_url` links: the Partner Bank app, where the approval page lives |
 | `MCP_HTTP_PORT` | `8020` | Port of the HTTP mode |
 | `MCP_LEGACY_KEY_MODE` | `0` | `1` = old key-in-`.env` mode |
 
