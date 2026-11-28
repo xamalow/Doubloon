@@ -834,64 +834,99 @@ export function NetworkMap() {
   );
 }
 
-// One seller, as a light chat: the AI on the left, the seller on the right, the bank and the payment in between.
+// One seller, as a chat between the two agents: the buyer's AI on the left, the seller's sales agent on the right,
+// each with its reasoning in small type; the offers with their scope and price check; the bank and the payment in between.
 function ChatLane({ lane: l, name, status, tone }: { lane: Lane; name: string; status: string; tone: string }) {
   const shown = useRef(l.items.length);
-  const bubble = "max-w-[70%] rounded-2xl px-3.5 py-2 text-sm";
-  const center = (key: number, fresh: boolean, content: React.ReactNode, cls: string) => (
-    <div key={key} className={`flex justify-center ${fresh ? "animate-fade-in" : ""}`}>
-      <span className={`rounded-full px-3 py-1 text-xs font-medium ${cls}`}>{content}</span>
-    </div>
-  );
+  const bubble = "max-w-[72%] rounded-2xl px-3.5 py-2 text-sm";
+  const side = (s: "buyer" | "seller") => (s === "buyer" ? "justify-start" : "justify-end");
   return (
     <section className="rounded-xl border border-border px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <span className="font-semibold">{name}</span>
         <span className={`text-sm font-medium ${tone}`}>{status}</span>
       </div>
-      <div className="mt-3 space-y-1.5">
+      <div className="mt-1 flex justify-between text-[11px] font-medium tracking-wide text-muted/80 uppercase">
+        <span>Buyer&apos;s AI</span>
+        <span>{name.split(" ")[0]}&apos;s sales agent</span>
+      </div>
+      <div className="mt-2 space-y-1.5">
         {l.items.map((it, i) => {
-          const fresh = i >= shown.current;
-          const anim = fresh ? "animate-fade-in" : "";
+          const anim = i >= shown.current ? "animate-fade-in" : "";
           switch (it.kind) {
             case "say":
               return (
-                <div key={i} className={`flex ${it.side === "buyer" ? "justify-start" : "justify-end"} ${anim}`}>
-                  <span className={`${bubble} ${it.side === "buyer" ? "rounded-bl-md bg-surface-2" : "rounded-br-md bg-accent/10"}`}>{clip(it.text, 140)}</span>
+                <div key={i} className={`flex ${side(it.side)} ${anim}`}>
+                  <span className={`${bubble} ${it.side === "buyer" ? "rounded-bl-md bg-surface-2" : "rounded-br-md bg-accent/10"}`}>{clip(it.text, 220)}</span>
                 </div>
               );
-            case "offer":
+            case "thought":
+              return (
+                <div key={i} className={`flex ${side(it.side)} ${anim}`}>
+                  <span className="max-w-[72%] px-1 text-xs italic text-muted">{clip(it.text, 180)}</span>
+                </div>
+              );
+            case "offer": {
+              const o = it.offer;
+              const ok = it.checked ? it.checked.payload.ok !== false : null;
+              const range = o.floor_usdc !== undefined && o.ceiling_usdc !== undefined ? `${num(o.floor_usdc).toFixed(2)} – ${num(o.ceiling_usdc).toFixed(2)}` : null;
               return (
                 <div key={i} className={`flex justify-end ${anim}`}>
-                  <span className={`${bubble} rounded-br-md bg-accent text-white`}>
-                    Offer · <b>{num(it.offer.price_usdc).toFixed(2)} USDC</b>
-                  </span>
+                  <div className={`${bubble} rounded-br-md bg-accent text-white`}>
+                    <div className="flex items-baseline justify-between gap-4">
+                      <span className="font-medium">{it.title}</span>
+                      <b className="whitespace-nowrap">{num(o.price_usdc).toFixed(2)} USDC</b>
+                    </div>
+                    {o.scope && <div className="mt-0.5 text-xs text-white/80">{clip(o.scope, 130)}</div>}
+                    {(o.adjustments ?? []).length > 0 && (
+                      <div className="mt-1 text-xs text-white/80">{(o.adjustments ?? []).map((x) => `${x.pct > 0 ? "+" : ""}${x.pct}% ${x.reason}`).join(" · ")}</div>
+                    )}
+                    {ok !== null && (
+                      <div className={`mt-1 text-xs font-medium ${ok ? "text-white" : "text-[#ffd0d0]"}`}>
+                        {ok ? "✓" : "⛔"} {ok ? "Within" : "Outside"} the published range{range ? ` (${range})` : ""}
+                      </div>
+                    )}
+                  </div>
                 </div>
               );
+            }
             case "declined":
               return (
                 <div key={i} className={`flex justify-end ${anim}`}>
-                  <span className={`${bubble} rounded-br-md bg-bad/10 text-bad`}>No: {clip(it.reason, 100)}</span>
+                  <span className={`${bubble} rounded-br-md bg-bad/10 text-bad`}>
+                    <b>{it.code === "injection" ? "Manipulation attempt refused" : "Declined"}</b> · {clip(it.reason, 180)}
+                  </span>
                 </div>
               );
-            case "bank": {
-              const bad = it.steps.some((x) => x.tone === "bad");
-              const wait = it.steps.some((x) => x.tone === "warn");
-              return center(i, fresh, bad ? "WeBank blocked the payment" : wait ? "WeBank asks the owner" : "WeBank checked ✓", bad ? "bg-bad/10 text-bad" : wait ? "bg-warn/10 text-warn" : "bg-surface-2 text-muted");
-            }
+            case "web":
+              return (
+                <div key={i} className={`flex justify-center ${anim}`}>
+                  <span className="rounded-full bg-surface-2 px-3 py-1 text-xs text-muted">{clip(it.text, 120)}</span>
+                </div>
+              );
+            case "bank":
+              return (
+                <div key={i} className={`flex flex-wrap items-center justify-center gap-1.5 py-0.5 text-xs ${anim}`}>
+                  <span className="font-medium text-muted">WeBank</span>
+                  {it.steps.map((x) => (
+                    <span key={x.key} className={`rounded-full px-2 py-0.5 font-medium ${x.tone === "ok" ? "bg-ok/10 text-ok" : x.tone === "bad" ? "bg-bad/10 text-bad" : x.tone === "warn" ? "bg-warn/10 text-warn" : "bg-surface-2 text-muted"}`}>
+                      {x.tone === "ok" ? "✓" : x.tone === "bad" ? "⛔" : x.tone === "warn" ? "⏳" : "…"} {x.label}
+                    </span>
+                  ))}
+                </div>
+              );
             case "settled":
-              return center(
-                i,
-                fresh,
-                <span className="flex items-center gap-2">
-                  Paid {it.amount.toFixed(2)} USDC {it.hash && <TxLink hash={it.hash} />}
-                </span>,
-                "bg-ok/10 text-ok",
+              return (
+                <div key={i} className={`flex justify-center ${anim}`}>
+                  <span className="flex items-center gap-2 rounded-full bg-ok/10 px-3 py-1 text-xs font-medium text-ok">
+                    Paid {it.amount.toFixed(2)} USDC on the blockchain {it.hash && <TxLink hash={it.hash} />}
+                  </span>
+                </div>
               );
             case "delivered":
               return (
                 <div key={i} className={`flex justify-end ${anim}`}>
-                  <span className={`${bubble} rounded-br-md bg-accent/10`}>Data delivered ✓</span>
+                  <span className={`${bubble} rounded-br-md bg-accent/10`}>Data delivered ✓{it.note ? <span className="text-muted"> · {clip(it.note, 80)}</span> : null}</span>
                 </div>
               );
             default:
