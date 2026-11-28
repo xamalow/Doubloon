@@ -39,5 +39,10 @@
     {"token": "undici", "note": "Node.js script"},
     {"token": "okhttp/", "note": "Java or Kotlin program"},
     {"token": "HeadlessChrome", "note": "browser driven by a program (Puppeteer, Playwright, browser agents)"}
+  ],
+  "_about_web_bot_auth_operators": "Operators whose Web Bot Auth signatures (RFC 9421, site-demo/web_bot_auth.py) the middleware names when a signature verifies against their key directory. A signature from a directory not listed here is reported as 'signed, unknown operator'. A verified signature only identifies the operator: the bank badge alone opens negotiation.",
+  "web_bot_auth_operators": [
+    {"name": "OpenAI (ChatGPT agent)", "directory": "https://chatgpt.com/.well-known/http-message-signatures-directory", "note": "Signature-Agent sent by the ChatGPT agent"},
+    {"name": "Cloudflare Research (Web Bot Auth example signer)", "directory": "https://http-message-signatures-example.research.cloudflare.com/.well-known/http-message-signatures-directory", "note": "public test signer; its key is the Ed25519 test key of RFC 9421 appendix B.1.4, so treat it as a demo operator only"}
   ]
 }

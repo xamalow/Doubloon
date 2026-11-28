@@ -5,10 +5,13 @@ CLAUDE.md section 4.8. For a request to a paid page (`/reports/*`, `/data/*`, or
 
 1. no agent signal (a human) -> the normal page, unchanged; counted, never one event per request;
 2. agent signal = `Authorization: Bearer <badge>`, `X-Agent-Credential`, `X-Agent-Id`, Web Bot Auth headers
-   (`Signature-Agent` / `Signature-Input`, detected only), or a user agent listed in `agents.json`;
+   (`Signature-Agent` / `Signature-Input`), or a user agent listed in `agents.json`;
 3. registered agent (bank badge valid, on-chain registry included) -> 402 with the negotiation links, the
    matching catalog items (metadata and published price range, never a figure) and a `Link: rel="payment"`;
-4. any other agent -> 402 `agent_not_registered` with the `/join` page.
+4. any other agent -> 402 `agent_not_registered` with the `/join` page;
+5. Web Bot Auth signatures (RFC 9421) are verified against the operator's key directory (`web_bot_auth.py`,
+   W1-18): the result `{verified, operator, keyid, reason}` labels the decision and the events, and the join
+   body names a verified operator. A valid signature never makes an agent registered: only the badge does.
 
 `SellerMiddleware.classify` decides from a path and headers only, so it is tested without a server.
 `SellerMiddleware.handle` adds the counters and the `middleware` events of the live view. A badge or any
@@ -32,6 +35,7 @@ from urllib.parse import unquote, urlparse
 
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parent
+WEB_BOT_AUTH_FILE = HERE / "web_bot_auth.py"
 AGENTS_FILE = HERE / "agents.json"
 JOIN_PAGE = HERE / "static" / "join.html"
 
@@ -47,6 +51,7 @@ GRANULARITY_ORDER = {"section": 0, "table": 1, "dataset_slice": 2, "fact": 3}
 SELLER_ID = re.compile(r"^[a-z0-9_]{2,32}$")
 _CLAIMED_AGENT_ID = re.compile(r"^agt_[A-Za-z0-9]{1,32}$")
 _PRINTABLE = re.compile(r"[^\x20-\x7e]")
+_URL_HINT = re.compile(r"https?://[^\s\"',;]+")
 
 log = logging.getLogger("middleware")
 
@@ -83,6 +88,18 @@ def _lower(headers: Any) -> dict[str, str]:
 def _clean(value: str, limit: int = 120) -> str:
     """A header value safe to show in an event: printable, short, unquoted."""
     return _PRINTABLE.sub("", value).strip().strip('"')[:limit]
+
+
+def load_web_bot_auth():
+    """site-demo is not a package (hyphen), so the verifier module is loaded by path, once."""
+    import importlib.util
+    name = "site_demo_web_bot_auth"
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, WEB_BOT_AUTH_FILE)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
+    return sys.modules[name]
 
 
 def load_agents(path: Path = AGENTS_FILE) -> dict[str, list[dict[str, str]]]:
@@ -137,6 +154,11 @@ class Decision:
     def serve_page(self) -> bool:
         return self.body is None
 
+    @property
+    def web_bot_auth(self) -> Optional[dict[str, Any]]:
+        """Result of the Web Bot Auth check, when the request carried signature headers."""
+        return self.signals.web_bot_auth if self.signals else None
+
 
 def detect_signals(headers: Mapping[str, str], agents: dict[str, list[dict[str, str]]]) -> Signals:
     h = _lower(headers)
@@ -157,8 +179,9 @@ def detect_signals(headers: Mapping[str, str], agents: dict[str, list[dict[str, 
         s.claimed_agent_id = claimed if _CLAIMED_AGENT_ID.match(claimed) else None
     if "signature-agent" in h or "signature-input" in h:
         s.names.append("web_bot_auth")
-        s.web_bot_auth = {"signature_agent": _clean(h.get("signature-agent", "")) or None, "verified": False,
-                          "note": "Web Bot Auth signature detected, not verified yet"}
+        hint = _URL_HINT.search(h.get("signature-agent", ""))
+        s.web_bot_auth = {"verified": False, "operator": None, "keyid": None, "reason": "not checked",
+                          "signature_agent": _clean(hint.group(0), 200) if hint else None}
     ua = h.get("user-agent", "").lower()
     if ua:
         for kind, signal in (("ai_agents", "ai_user_agent"), ("automated_clients", "automated_client")):
@@ -215,7 +238,10 @@ class SellerMiddleware:
                  emit: Optional[Callable[..., None]] = None,
                  agents: Optional[dict[str, list[dict[str, str]]]] = None,
                  human_summary_every_s: Optional[float] = None,
-                 clock: Callable[[], float] = time.time):
+                 clock: Callable[[], float] = time.time,
+                 web_bot_auth: Any = None,
+                 scheme: str = "http",
+                 authorities: Optional[set[str]] = None):
         if not SELLER_ID.match(seller_id):
             raise ValueError(f"invalid seller_id {seller_id!r}")
         self.seller_id = seller_id
@@ -228,6 +254,12 @@ class SellerMiddleware:
         self.human_summary_every_s = (float(os.getenv("MIDDLEWARE_HUMAN_SUMMARY_SECONDS", "300"))
                                       if human_summary_every_s is None else human_summary_every_s)
         self.clock = clock
+        self.scheme = scheme
+        # web_bot_auth: a verifier with .verify(method, authority, path, headers, scheme) -> dict, built lazily
+        # from agents.json. `authorities`: the Host values this site answers to, so a signature made for
+        # another site is refused (None accepts any Host).
+        self._web_bot_auth = web_bot_auth
+        self._authorities = authorities
         self._lock = threading.Lock()
         self._catalog_cache: Optional[tuple[float, list, Optional[dict], set[str]]] = None
         self.counts = {"human": 0, "registered_agent": 0, "unregistered_agent": 0, "not_paid": 0}
@@ -301,18 +333,52 @@ class SellerMiddleware:
             return None, "badge does not allow negotiation"
         return claims, None
 
-    def classify(self, path: str, headers: Mapping[str, str]) -> Decision:
+    def verifier(self) -> Any:
+        if self._web_bot_auth is None:
+            module = load_web_bot_auth()
+            self._web_bot_auth = module.WebBotAuthVerifier(clock=self.clock,
+                                                           expected_authorities=self._authorities)
+        return self._web_bot_auth
+
+    def _check_signature(self, method: str, path: str, headers: Mapping[str, str], signals: Signals) -> None:
+        """Replace the placeholder with the verifier's result. Fails closed: any error is `verified: False`."""
+        hint = (signals.web_bot_auth or {}).get("signature_agent")
+        try:
+            raw = self.verifier().verify(method, _lower(headers).get("host"), path, headers, self.scheme)
+            result = {k: raw.get(k) for k in ("verified", "operator", "keyid", "reason", "signature_agent")}
+            result["verified"] = result["verified"] is True
+        except Exception as e:
+            log.warning("Web Bot Auth check failed: %s", type(e).__name__)
+            result = {"verified": False, "operator": None, "keyid": None, "reason": "signature check unavailable",
+                      "signature_agent": hint}
+        for key in ("operator", "keyid", "reason", "signature_agent"):  # shown in events: printable and short
+            if result.get(key) is not None:
+                result[key] = _PRINTABLE.sub("", str(result[key]))[:200]
+        signals.web_bot_auth = result
+
+    def classify(self, path: str, headers: Mapping[str, str], method: str = "GET") -> Decision:
         p = canonical_path(path)
         if not self.is_paid(p):
             return Decision("not_paid", p)
         signals = detect_signals(headers, self.agents)
         if not signals.is_agent:
             return Decision("human", p, signals=signals)
+        if "web_bot_auth" in signals.names:
+            self._check_signature(method, path, headers, signals)
         urls = self.urls()
         claims, reason = (None, "no bank badge") if signals.badge is None else self._check_badge(signals.badge)
         if claims is None:
             body = {"error": "agent_not_registered", "message": JOIN_MESSAGE, "join_url": JOIN_PATHS[0],
                     "directory": urls["directory"], "reason": reason}
+            wba = signals.web_bot_auth
+            if wba:
+                if wba["verified"]:
+                    note = (f"Web Bot Auth signature of {wba['operator']} verified. It identifies the operator; "
+                            f"only a bank badge opens negotiation: ask your bank ({BANK_LABEL}) for one.")
+                else:
+                    note = f"Web Bot Auth signature not verified: {wba['reason']}."
+                body["web_bot_auth"] = {"verified": wba["verified"], "operator": wba["operator"],
+                                        "keyid": wba["keyid"], "note": note}
             return Decision("unregistered_agent", p, 402, body, signals=signals, reason=reason)
         body = {"error": "payment_required", "seller_id": self.seller_id, "network": "doubloon",
                 "negotiate": urls["negotiate"], "matching_items": self.matching_items(p),
@@ -323,9 +389,9 @@ class SellerMiddleware:
 
     # ----- side effects -----
 
-    def handle(self, path: str, headers: Mapping[str, str], client: str = "") -> Decision:
+    def handle(self, path: str, headers: Mapping[str, str], client: str = "", method: str = "GET") -> Decision:
         """classify, then count and log the live-view events. Event failures never block the page."""
-        decision = self.classify(path, headers)
+        decision = self.classify(path, headers, method)
         with self._lock:
             self.counts[decision.classification] += 1
         try:
@@ -360,6 +426,10 @@ class SellerMiddleware:
             ua = _lower(headers).get("user-agent", "")
             session_id = "web_" + hashlib.sha256(f"{self.seller_id}|{client}|{ua}".encode()).hexdigest()[:12]
         how = ", ".join(signals.names)
+        wba = signals.web_bot_auth
+        if wba:
+            how += (f" (signature of {wba['operator']} verified)" if wba["verified"]
+                    else " (signature not verified)")
         self.emit(session_id, "middleware", "agent_detected",
                   f"AI agent on the {self.seller_id} website ({d.path}), spotted by: {how}", base)
         if d.classification == "registered_agent":
