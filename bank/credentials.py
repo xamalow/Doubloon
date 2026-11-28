@@ -47,7 +47,13 @@ def _key_file() -> Path:
     return path if path.is_absolute() else ROOT / path
 
 
-def signing_key() -> ec.EllipticCurvePrivateKey:
+class NoSigningKey(RuntimeError):
+    pass
+
+
+def signing_key(create: bool = True) -> ec.EllipticCurvePrivateKey:
+    """The bank's badge key. Only issuing (create=True) may create it; verification never does, so a process that
+    only verifies badges (the seller site middleware) can never mint a key of its own."""
     global _key
     with _lock:
         if _key is not None:
@@ -55,6 +61,8 @@ def signing_key() -> ec.EllipticCurvePrivateKey:
         pem = os.getenv("BANK_SIGNING_KEY", "").strip()
         if not pem:
             file = _key_file()
+            if not file.exists() and not create:
+                raise NoSigningKey("no bank signing key on this machine")
             if not file.exists():
                 new = ec.generate_private_key(ec.SECP256R1())
                 data = new.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
@@ -74,15 +82,19 @@ def reset_key_cache() -> None:
         _key = None
 
 
-def public_jwk() -> dict[str, Any]:
-    jwk = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(signing_key().public_key()))
+def public_jwk(create: bool = False) -> dict[str, Any]:
+    jwk = json.loads(jwt.algorithms.ECAlgorithm.to_jwk(signing_key(create=create).public_key()))
     thumb = json.dumps({k: jwk[k] for k in ("crv", "kty", "x", "y")}, sort_keys=True, separators=(",", ":"))
     jwk.update({"kid": hashlib.sha256(thumb.encode()).hexdigest()[:16], "alg": ALG, "use": "sig"})
     return jwk
 
 
 def jwks() -> dict[str, Any]:
-    return {"keys": [public_jwk()]}
+    """Public keys only; empty until the bank issued its first badge (never creates a key)."""
+    try:
+        return {"keys": [public_jwk()]}
+    except NoSigningKey:
+        return {"keys": []}
 
 
 def agent_key(agent_id: str) -> str:
@@ -101,7 +113,7 @@ def issue_badge(agent: dict[str, Any], customer: dict[str, Any], mandate_hash: s
         "scope": ["negotiate", "buy"], "registry": registry or {"agent_key": agent_key(agent["agent_id"])},
         "iat": now, "exp": now + ttl_seconds(), "jti": jti,
     }
-    token = jwt.encode(claims, signing_key(), algorithm=ALG, headers={"kid": public_jwk()["kid"]})
+    token = jwt.encode(claims, signing_key(create=True), algorithm=ALG, headers={"kid": public_jwk(create=True)["kid"]})
     bdb.run("INSERT INTO bank_credentials (jti, agent_id, issued_at, expires_at) VALUES (?,?,?,?)",
             (jti, agent["agent_id"], db.now_iso(), db.iso_in(ttl_seconds())))
     return {"badge": token, "expires_at": claims["exp"], "jti": jti}
@@ -130,7 +142,10 @@ def decode_with_jwks(token: str, keys: dict[str, Any]) -> dict[str, Any]:
 def verify_badge(token: str, check_registry: bool = True) -> dict[str, Any]:
     """Full check by the bank: signature, issuer, expiry, revocation, agent active (locally and, when the
     contracts are deployed, in the on-chain AgentRegistry). Returns the claims or raises BadgeInvalid."""
-    claims = decode_with_jwks(token, jwks())
+    keys = jwks()
+    if not keys["keys"]:
+        raise BadgeInvalid("no bank signing key on this machine: cannot verify badges")  # fail closed
+    claims = decode_with_jwks(token, keys)
     cred = bdb.one("SELECT revoked FROM bank_credentials WHERE jti = ?", (claims["jti"],))
     if cred is None:
         raise BadgeInvalid("badge not issued by this bank")

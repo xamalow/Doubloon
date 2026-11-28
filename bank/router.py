@@ -52,6 +52,12 @@ def connector_agent(authorization: Optional[str]) -> Optional[str]:
     return row["agent_id"] if row else None
 
 
+def revoke_connector_token(token: str) -> bool:
+    """Revokes one connector token (the gateway revokes a run's token when the run ends). True if it was live."""
+    return bdb.run("UPDATE bank_connector_tokens SET revoked = 1 WHERE token_hash = ? AND revoked = 0",
+                   (_token_hash(token.removeprefix("Bearer ").strip()),)) > 0
+
+
 class Caller(BaseModel):
     kind: Literal["owner", "connector"]
     agent_id: Optional[str] = None

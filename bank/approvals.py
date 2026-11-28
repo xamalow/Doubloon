@@ -51,7 +51,7 @@ def rp_id() -> str:
 
 
 def origin() -> str:
-    return os.getenv("WEBAUTHN_ORIGIN", "http://localhost:3000")
+    return os.getenv("WEBAUTHN_ORIGIN", "http://localhost:3001")
 
 
 def create(payment: dict[str, Any], offer: dict[str, Any], justification: str, requires_passkey: bool) -> dict:

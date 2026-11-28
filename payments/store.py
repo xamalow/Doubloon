@@ -5,6 +5,7 @@ attempt with the same EIP-3009 nonce or for the same offer fails at insert time,
 before anything is sent to the facilitator.
 """
 import json
+import os
 import sqlite3
 import time
 import uuid
@@ -43,8 +44,14 @@ class ReplayError(Exception):
 
 
 def _conn():
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
+    """The shared database (Postgres when DATABASE_URL is set, so several gateway instances share the replay
+    ledger), else the SQLite file at DB_PATH as before."""
+    if os.getenv("DATABASE_URL", "").strip():
+        from shared import db
+        conn = db.get_connection()
+    else:
+        conn = sqlite3.connect(DB_PATH)
+        conn.row_factory = sqlite3.Row
     conn.executescript(SCHEMA)
     return conn
 
