@@ -6,9 +6,8 @@ Desktop custom connectors, Claude Code) can connect with only the URL.
 What it adds to `server.py --http` (which it wraps unchanged):
 - discovery: /.well-known/oauth-protected-resource (RFC 9728) and /.well-known/oauth-authorization-server (RFC 8414);
 - dynamic client registration: POST /register (RFC 7591), clients kept in the shared database;
-- authorization code with PKCE S256: GET/POST /authorize shows a page with "Continue with WeBank" (the bank app asks the
-  owner to allow the assistant, creates the connector token and posts it back here, nothing to copy) or a field to
-  paste the connector token by hand; the bank checks it; POST /token returns it as the access token;
+- authorization code with PKCE S256: GET/POST /authorize shows a page where the owner pastes the connector token their
+  bank gave them; the bank checks it; POST /token returns it as the access token;
 - 401 on /mcp carry `WWW-Authenticate: Bearer resource_metadata=...` so clients start the OAuth flow.
 
 The access token IS the bank's connector token: scoped to one agent and its mandate, revocable at the bank. Nothing
@@ -63,11 +62,6 @@ CREATE TABLE IF NOT EXISTS oauth_clients (
 
 def base_url() -> str:
     return os.getenv("DOUBLOON_PUBLIC_URL", "http://localhost:8020").rstrip("/")
-
-
-def bank_app_url() -> str:
-    """The bank app, where the owner allows the assistant (same variable as the approval links of server.py)."""
-    return (os.getenv("DOUBLOON_FRONTEND_URL") or "http://localhost:3001").rstrip("/")
 
 
 def gateway_url() -> str:
@@ -172,23 +166,19 @@ async def register(request: Request) -> JSONResponse:
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Connect your AI assistant to Doubloon</title><link rel="icon" href="/icon.svg">
-<style>body{{font-family:system-ui,sans-serif;background:#e5e9f0;color:#0b1324;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}}
-.card{{background:#f9fafc;border:1px solid #cdd4e0;border-radius:16px;padding:32px;max-width:440px;width:calc(100% - 32px);box-shadow:0 18px 40px -16px rgba(10,20,51,.25)}}
-h1{{font-size:21px;margin:14px 0 6px}}p{{color:#4c5669;font-size:15px;line-height:1.5;margin:0 0 4px}}
-.bank{{display:block;margin-top:22px;padding:13px;border-radius:12px;text-align:center;color:#fff;font-size:16px;font-weight:600;text-decoration:none;
-background:linear-gradient(180deg,#6a7ca3 0%,#2b4170 48%,#101a33 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 18px -8px rgba(16,26,51,.6)}}
-.bank:hover{{filter:brightness(1.08)}}details{{margin-top:18px}}summary{{cursor:pointer;color:#4c5669;font-size:14px}}
-input{{width:100%;box-sizing:border-box;margin-top:10px;padding:10px;border:1px solid #cdd4e0;border-radius:8px;font-family:monospace}}
-button{{margin-top:10px;width:100%;padding:10px;border:1px solid #cdd4e0;border-radius:8px;background:#fff;color:#0b1324;font-size:14px;cursor:pointer}}
-.err{{color:#c0262d;font-size:14px;margin-top:12px}}.small{{font-size:12px;color:#6b7280;margin-top:18px}}</style></head><body><div class="card">
-<img src="/icon.svg" alt="Doubloon" width="44" height="44"><h1>Connect {client} to Doubloon</h1>
-<p>Your AI assistant will buy information for your agent wallet only, within the limits your bank set.</p>
-<a class="bank" href="{bank_url}">Continue with WeBank</a>
+<style>body{{font-family:system-ui,sans-serif;background:#f6f7f9;color:#111827;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}}
+.card{{background:#fff;border:1px solid #e2e5ea;border-radius:12px;padding:28px;max-width:460px;width:calc(100% - 32px)}}
+h1{{font-size:20px;margin:0 0 8px}}p{{color:#4b5563;font-size:14px;line-height:1.5}}input{{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:monospace}}
+button{{margin-top:14px;width:100%;padding:11px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:15px;cursor:pointer}}
+.err{{color:#dc2626;font-size:14px}}.small{{font-size:12px;color:#6b7280}}</style></head><body><div class="card">
+<img src="/icon.svg" alt="Doubloon" width="48" height="48"><h1>Connect {client} to Doubloon</h1>
+<p>Your AI assistant will buy information <b>for your agent only, within the limits your bank set</b> (budget, cap per
+purchase, approvals). Paste the <b>connector token</b> from your bank: Partner Bank (simulated), Account setup,
+Create a connector token. It starts with <code>dbn_ct_</code>.</p>
 {error}
-<details{open}><summary>Paste a connector token instead</summary>
 <form method="post" action="/authorize">{hidden}
 <input name="connector_token" placeholder="dbn_ct_…" autocomplete="off" required>
-<button type="submit">Connect</button></form></details>
+<button type="submit">Connect</button></form>
 <p class="small">You can revoke this access at any time from your bank.</p></div></body></html>"""
 
 
@@ -238,16 +228,9 @@ async def authorize(request: Request):
     return RedirectResponse(f"{p['redirect_uri']}{sep}{urlencode(query)}", status_code=302)
 
 
-def bank_connect_url(client: dict[str, Any], p: dict[str, str]) -> str:
-    """The bank app's consent page, carrying the OAuth request (no secret in it): after "Allow" the bank app creates
-    the connector token and posts it with these fields to POST /authorize, as if the owner had pasted it."""
-    return f"{bank_app_url()}/bank/connect?{urlencode({**p, 'client': client.get('client_name') or ''})}"
-
-
 def _page(client: dict[str, Any], p: dict[str, str], error: str = "") -> str:
     hidden = "".join(f'<input type="hidden" name="{k}" value="{html.escape(v)}">' for k, v in p.items())
     return PAGE.format(client=html.escape(client.get("client_name") or "your AI assistant"), hidden=hidden,
-                       bank_url=html.escape(bank_connect_url(client, p)), open=" open" if error else "",
                        error=f'<p class="err">{html.escape(error)}</p>' if error else "")
 
 
