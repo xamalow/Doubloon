@@ -26,6 +26,7 @@ from ingestion.compat import log_event
 from ingestion.crawl import UnsafeURL, check_public_url
 from sellers import db as sdb
 from sellers import onboarding, registry
+from sellers.legacy import DEFAULT_SELLER_ID, unprefixed
 from shared.owner import publisher_only
 
 legacy_router = APIRouter(prefix="/publisher", tags=["publisher"])
@@ -175,6 +176,8 @@ def update_seller_item(seller_id: str, content_id: str, update: StatusUpdate):
         raise HTTPException(409, "content flagged as internal cannot be sold or published")
     previous = item["status"]
     item = sdb.set_item_status(seller_id, content_id, update.status)
+    if seller_id == DEFAULT_SELLER_ID:  # the unprefixed routes must see the same status
+        store.set_status(unprefixed(content_id), update.status)
     log_event(None, "publisher", "catalog_updated",
               f"{seller_id}: {item['title']}, {item['section']}: {previous} -> {item['status']}",
               {"seller_id": seller_id, "content_id": content_id, "previous_status": previous,

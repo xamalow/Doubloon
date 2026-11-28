@@ -59,11 +59,12 @@ def scan_seller_site(seller_id: str, url: str) -> dict[str, Any]:
     _require_seller(seller_id)
 
     def save(items, contents, sources):
-        if seller_id == DEFAULT_SELLER_ID:  # unprefixed routes read the legacy tables
+        if seller_id == DEFAULT_SELLER_ID:  # unprefixed routes read the legacy tables, mirrored into catalog_v2
             store.replace_catalog(items, contents, sources)
-        v2 = [to_v2(i, sources.get(i["content_id"]), seller_id) for i in items]
-        sdb.replace_seller_catalog(seller_id, v2, {prefixed(c, seller_id): t for c, t in contents.items()},
-                                   origin="crawl")
+        else:
+            v2 = [to_v2(i, sources.get(i["content_id"]), seller_id) for i in items]
+            sdb.replace_seller_catalog(seller_id, v2, {prefixed(c, seller_id): t for c, t in contents.items()},
+                                       origin="crawl")
         sdb.upsert_site(seller_id, url, scanned=True)
         return sdb.catalog_rows(seller_id, origin="crawl")
 

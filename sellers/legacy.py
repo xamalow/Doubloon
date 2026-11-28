@@ -15,7 +15,7 @@ from typing import Any, Optional
 DEFAULT_SELLER_ID = "velstrand"
 
 _TIER_TO_GRANULARITY = {"single_fact": "section", "small_table": "table", "full_section": "section"}
-_SENSITIVITY_TO_LABEL = {"public": "public", "proprietary": "proprietary", "internal": "restricted"}
+_SENSITIVITY_TO_LABEL = {"public": "public", "proprietary": "proprietary", "internal": "restricted", "sensitive": "restricted"}
 
 
 def prefixed(content_id: str, seller_id: str = DEFAULT_SELLER_ID) -> str:
@@ -59,8 +59,38 @@ def legacy_catalog(status: Optional[str] = None) -> list[dict[str, Any]]:
     return [to_v2(i, sources.get(i["content_id"])) for i in store.get_catalog(status)]
 
 
+def mirror_to_network() -> int:
+    """Copy the legacy catalog into seller velstrand's catalog_v2 (its "crawl" batch), statuses included.
+    Called by ingestion.store after every write, and once by `migrate_velstrand()` for older databases.
+    Uploaded files and fact items of velstrand are other batches and stay untouched."""
+    from ingestion import store
+    from sellers import db as sdb
+    items = legacy_catalog()
+    contents = {prefixed(cid): text for cid, text in store.get_all_content().items()}
+    sdb.replace_seller_catalog(DEFAULT_SELLER_ID, items, contents, origin="crawl")
+    for item in items:  # the legacy status wins: it already kept the publisher's choices
+        sdb.set_item_status(DEFAULT_SELLER_ID, item["content_id"], item["status"])
+    return len(items)
+
+
+def mirror_status(content_id: str, status: str) -> None:
+    """A status set through the unprefixed routes, applied to velstrand's catalog_v2 row."""
+    from sellers import db as sdb
+    sdb.set_item_status(DEFAULT_SELLER_ID, prefixed(content_id), status)
+
+
+def migrate_velstrand() -> int:
+    """W1-03: move the single-publisher catalog into the network as seller velstrand. Idempotent;
+    the legacy tables stay as they are for the unprefixed routes."""
+    return mirror_to_network()
+
+
 def legacy_content(content_ids: list[str]) -> dict[str, str]:
     """Raw text by prefixed id, read from the legacy tables (raises ContentNotAvailable like the store)."""
     from ingestion import store
     texts = store.get_content([unprefixed(c) for c in content_ids])
     return {prefixed(cid): text for cid, text in texts.items()}
+
+
+if __name__ == "__main__":  # python -m sellers.legacy: migrate an existing database once
+    print(f"velstrand: {migrate_velstrand()} items in the network catalog")
