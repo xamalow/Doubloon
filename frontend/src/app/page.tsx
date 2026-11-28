@@ -9,6 +9,7 @@ import type { CustomerAccount, SellerTreasury } from "@/lib/types";
 import { CoinMark } from "@/components/Logo";
 import { APP, BANK_LABEL, DEMO_SELLER } from "@/lib/config";
 import { DEMO_MISSION } from "@/lib/networkMocks";
+import { movementTitle } from "@/lib/movements";
 import { useRegistered } from "@/lib/registration";
 
 const roles = [
@@ -107,7 +108,7 @@ function SellerHome() {
 
   const isMember = registered === true;
   const activity = [
-    ...(account?.movements ?? []).map((m, i) => ({ key: `m${i}`, ts: m.ts, title: m.note || m.kind, amount: m.amount, unit: "USD", tx: (m.tx_hash ?? null) as string | null, doubloon: m.note === "From Doubloon earnings" })),
+    ...(account?.movements ?? []).map((m, i) => ({ key: `m${i}`, ts: m.ts, title: movementTitle(m), amount: m.amount, unit: "USD", tx: (m.tx_hash ?? null) as string | null, doubloon: m.note === "From Doubloon earnings" })),
     ...(t?.sales ?? []).map((x) => ({ key: x.payment_id, ts: x.ts, title: "Doubloon · data sale to an AI agent", amount: x.amount_usdc, unit: "USDC", tx: x.tx_hash, doubloon: true })),
   ].sort((a, b) => (a.ts < b.ts ? 1 : -1));
   const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });

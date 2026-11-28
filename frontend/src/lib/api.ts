@@ -808,12 +808,14 @@ function recordMockSpend(agentId: string, entries: SpendingEntry[]) {
 
 export const mockNetState = net;
 
-// The seller company's business current account (USD). The bank exposes no route for a seller's fiat ledger,
-// so the real mode answers null and the business home shows the payout wallet only.
+// The seller company's business current account (USD). Real mode: the current-account ledger the bank keeps for the
+// seller's customer (found by the seller's name among the bank's customers); null when the bank has none.
 export async function getBusinessAccount(sellerId: string): Promise<CustomerAccount | null> {
-  if (!USE_MOCKS) return null;
-  void sellerId;
-  return structuredClone(net.business);
+  if (USE_MOCKS) return structuredClone(net.business);
+  const name = (await getSellerCard(sellerId).catch(() => null))?.name?.toLowerCase();
+  if (!name) return null;
+  const c = (await listCustomers().catch(() => [])).find((x) => x.name.toLowerCase().startsWith(name));
+  return c ? getAccount(c.customer_id) : null;
 }
 
 // Moves Doubloon earnings (USDC in the seller's payout wallet) into the company's USD business account, at the
