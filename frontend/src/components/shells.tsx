@@ -6,18 +6,18 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CoinMark } from "@/components/Logo";
+import { SlidingNav } from "@/components/SlidingNav";
 import { DEMO_PERSON, DEMO_SELLER } from "@/lib/config";
 
 function NavLinks({ links }: { links: { href: string; label: string; match: (p: string) => boolean }[] }) {
   const path = usePathname();
   return (
-    <nav className="-mx-1 flex max-w-full gap-1 overflow-x-auto">
-      {links.map((l) => (
-        <Link key={l.href} href={l.href} className={`shrink-0 rounded-lg px-3.5 py-2 transition ${l.match(path) ? "bg-surface-2 font-medium text-accent" : "text-muted hover:text-foreground"}`}>
-          {l.label}
-        </Link>
-      ))}
-    </nav>
+    <SlidingNav
+      className="-mx-1 max-w-full gap-1 p-1"
+      pillClassName="bg-surface-2"
+      activeText="font-medium text-accent"
+      items={links.map((l) => ({ href: l.href, label: l.label, on: l.match(path) }))}
+    />
   );
 }
 
@@ -117,26 +117,25 @@ export function SellerHeader() {
   );
 }
 
-// Doubloon's own tabs, inside the business space.
+// Doubloon's own tabs, inside the business space. They stay put (dashboard layout); only the content changes.
 export function DoubloonTabs() {
   const path = usePathname();
-  const tabs = [
-    { href: "/dashboard", label: "Sales", on: path === "/dashboard" },
-    { href: "/dashboard/pricing", label: "Pricing policy", on: path.startsWith("/dashboard/pricing") },
-    { href: "/dashboard/account", label: "Earnings", on: path.startsWith("/dashboard/account") },
-  ];
   return (
     <div className="flex flex-wrap items-center gap-4">
       <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
         <CoinMark size={22} /> Doubloon
       </span>
-      <nav className="flex gap-1 rounded-xl border border-border bg-surface p-1 shadow-soft">
-        {tabs.map((t) => (
-          <Link key={t.href} href={t.href} className={`rounded-lg px-3.5 py-1.5 text-sm transition ${t.on ? "btn-brand text-white" : "text-muted hover:text-foreground"}`}>
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+      <SlidingNav
+        className="gap-1 rounded-xl border border-border bg-surface p-1 shadow-soft"
+        pillClassName="btn-brand"
+        activeText="text-white"
+        itemClassName="px-3.5 py-1.5 text-sm"
+        items={[
+          { href: "/dashboard", label: "Sales", on: path === "/dashboard" },
+          { href: "/dashboard/pricing", label: "Pricing policy", on: path.startsWith("/dashboard/pricing") },
+          { href: "/dashboard/account", label: "Earnings", on: path.startsWith("/dashboard/account") },
+        ]}
+      />
     </div>
   );
 }

@@ -124,10 +124,16 @@
   to { transform: translate(-30%, 25%) rotate(12deg); }
 }
 @keyframes page-in {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-.animate-page-in { animation: page-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-page-in { animation: page-in 0.3s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Content swapped under fixed tabs: a short fade, barely moving. */
+@keyframes content-in {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-content-in { animation: content-in 0.22s ease-out both; }
 @keyframes rise {
   from { opacity: 0; transform: translateY(8px) scale(0.99); }
   to { opacity: 1; transform: none; }
@@ -139,7 +145,7 @@
 }
 .animate-float { animation: float 5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .animate-page-in, .animate-rise, .animate-float, .lift, .press { animation: none !important; transition: none !important; }
+  .animate-page-in, .animate-content-in, .animate-rise, .animate-float, .lift, .press { animation: none !important; transition: none !important; }
 }
 
 @theme inline {
