@@ -14,7 +14,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [ ] **W1-07** (P0) Demo seller `northmere`: truth file + files + a small paywalled site (2 or 3 pages) served by `serve.py --seller northmere`; overlap with velstrand on 2 growth metrics, fresher `as_of`, different reference prices
 - [ ] **W1-08** (P0) Pricing policies of the 3 demo sellers (4.3 JSON) with different references, levers and splits, stored through W2's pricing API (or seeded directly until W2-05 is merged)
 - [ ] **W1-09** (P0) `sellers/seed.py`: `seed_demo_sellers()` idempotent: seller customers created through the bank API (W3), seller wallets from the bank, catalogs, policies, status active
-- [ ] **W1-10** (P0) Directory router `gateway/routers/directory.py` (4.2), registered in `OPTIONAL_ROUTERS`; keyword search with scoring over title, section, topic, region, period, data types; `directory_searched` event
+- [x] **W1-10** (P0) Directory router `gateway/routers/directory.py` (4.2), registered in `OPTIONAL_ROUTERS`; keyword search with scoring over title, section, topic, region, period, data types; `directory_searched` event
 - [ ] **W1-11** (P0) Middleware `site-demo/middleware.py` + integration in `serve.py` (4.8), `agents.json` list of AI user agents
 - [ ] **W1-12** (P1) `/join` page on the seller sites (human explanation, fictional)
 - [ ] **W1-13** (P1) Middleware events (actor `middleware`) visible in the live view
