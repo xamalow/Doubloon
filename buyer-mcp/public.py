@@ -32,7 +32,7 @@ from urllib.parse import urlencode, urlparse
 import httpx
 from starlette.applications import Starlette
 from starlette.requests import Request
-from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
+from starlette.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
 from starlette.routing import Route
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -41,7 +41,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 CODE_TTL = 300
 SCOPE = "doubloon"
-OAUTH_PATHS = ("/.well-known/", "/register", "/authorize", "/token")
+OAUTH_PATHS = ("/.well-known/", "/register", "/authorize", "/token", "/favicon", "/icon", "/apple-touch-icon")
+BRAND = ROOT / "frontend" / "public" / "brand"
+ICON_PNG = BRAND / "doubloon-icon-1024.png"
+ICON_SVG = BRAND / "doubloon-icon.svg"
+WEBSITE = "https://doubloonhq.com"
 _codes: dict[str, dict[str, Any]] = {}
 _lock = threading.Lock()
 
@@ -73,7 +77,7 @@ def _db():
 def protected_resource_metadata() -> dict[str, Any]:
     return {"resource": f"{base_url()}/mcp", "authorization_servers": [base_url()],
             "bearer_methods_supported": ["header"], "scopes_supported": [SCOPE],
-            "resource_name": "Doubloon data buyer (through your bank)"}
+            "resource_name": "Doubloon", "logo_uri": f"{base_url()}/icon.png"}
 
 
 def authorization_server_metadata() -> dict[str, Any]:
@@ -81,7 +85,8 @@ def authorization_server_metadata() -> dict[str, Any]:
     return {"issuer": b, "authorization_endpoint": f"{b}/authorize", "token_endpoint": f"{b}/token",
             "registration_endpoint": f"{b}/register", "response_types_supported": ["code"],
             "grant_types_supported": ["authorization_code"], "code_challenge_methods_supported": ["S256"],
-            "token_endpoint_auth_methods_supported": ["none"], "scopes_supported": [SCOPE]}
+            "token_endpoint_auth_methods_supported": ["none"], "scopes_supported": [SCOPE],
+            "service_documentation": WEBSITE}
 
 
 def _redirect_ok(uri: str) -> bool:
@@ -159,13 +164,13 @@ async def register(request: Request) -> JSONResponse:
 
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Connect your AI assistant to Doubloon</title>
+<title>Connect your AI assistant to Doubloon</title><link rel="icon" href="/icon.svg">
 <style>body{{font-family:system-ui,sans-serif;background:#f6f7f9;color:#111827;margin:0;display:flex;min-height:100vh;align-items:center;justify-content:center}}
 .card{{background:#fff;border:1px solid #e2e5ea;border-radius:12px;padding:28px;max-width:460px;width:calc(100% - 32px)}}
 h1{{font-size:20px;margin:0 0 8px}}p{{color:#4b5563;font-size:14px;line-height:1.5}}input{{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d1d5db;border-radius:8px;font-family:monospace}}
 button{{margin-top:14px;width:100%;padding:11px;border:0;border-radius:8px;background:#2563eb;color:#fff;font-size:15px;cursor:pointer}}
 .err{{color:#dc2626;font-size:14px}}.small{{font-size:12px;color:#6b7280}}</style></head><body><div class="card">
-<h1>Connect {client} to Doubloon</h1>
+<img src="/icon.svg" alt="Doubloon" width="48" height="48"><h1>Connect {client} to Doubloon</h1>
 <p>Your AI assistant will buy information <b>for your agent only, within the limits your bank set</b> (budget, cap per
 purchase, approvals). Paste the <b>connector token</b> from your bank: Partner Bank (simulated), Account setup,
 Create a connector token. It starts with <code>dbn_ct_</code>.</p>
@@ -247,7 +252,40 @@ async def token(request: Request) -> JSONResponse:
                         headers={"Cache-Control": "no-store", "Pragma": "no-cache"})
 
 
+async def icon_png(_: Request) -> FileResponse:
+    return FileResponse(ICON_PNG, media_type="image/png", headers={"Cache-Control": "public, max-age=86400"})
+
+
+async def icon_svg(_: Request) -> FileResponse:
+    return FileResponse(ICON_SVG, media_type="image/svg+xml", headers={"Cache-Control": "public, max-age=86400"})
+
+
+async def home(_: Request) -> HTMLResponse:
+    """Landing page of the connector address: what it is, and the icon for apps that read the site's favicon."""
+    return HTMLResponse(f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
+<title>Doubloon connector</title><link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="icon" type="image/png" sizes="1024x1024" href="/icon.png"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="font-family:system-ui,sans-serif;background:#f6f7f9;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0">
+<div style="text-align:center;max-width:440px;padding:24px"><img src="/icon.svg" alt="Doubloon" width="72" height="72">
+<h1 style="font-size:22px">Doubloon connector</h1><p style="color:#4b5563">Add <code>{html.escape(base_url())}/mcp</code> as a custom
+connector in your AI assistant. Your bank gives you the connector token that links it to your agent wallet.</p></div></body></html>""")
+
+
+def server_icons() -> list:
+    from mcp.types import Icon
+    b = base_url()
+    return [Icon(src=f"{b}/icon.png", mime_type="image/png", sizes=["1024x1024"]),
+            Icon(src=f"{b}/icon.svg", mime_type="image/svg+xml", sizes=["any"])]
+
+
 oauth_app = Starlette(routes=[
+    Route("/", home),
+    Route("/favicon.ico", icon_png),
+    Route("/favicon.png", icon_png),
+    Route("/icon.png", icon_png),
+    Route("/apple-touch-icon.png", icon_png),
+    Route("/icon.svg", icon_svg),
     Route("/.well-known/oauth-protected-resource", resource_metadata),
     Route("/.well-known/oauth-protected-resource/mcp", resource_metadata),
     Route("/.well-known/oauth-authorization-server", server_metadata),
@@ -266,7 +304,7 @@ class PublicApp:
         self.connector_app = connector_app
 
     async def __call__(self, scope: dict, receive: Any, send: Any) -> None:
-        if scope["type"] == "http" and scope["path"].startswith(OAUTH_PATHS):
+        if scope["type"] == "http" and (scope["path"] == "/" or scope["path"].startswith(OAUTH_PATHS)):
             return await oauth_app(scope, receive, send)
         if scope["type"] != "http":
             return await self.connector_app(scope, receive, send)
@@ -285,6 +323,11 @@ class PublicApp:
 def build_app() -> PublicApp:
     import server  # buyer-mcp/server.py, unchanged
     server.HTTP_MODE = True
+    # The Doubloon logo and site in serverInfo, so MCP clients show the brand next to the connector.
+    lowlevel = server.mcp._lowlevel_server
+    lowlevel.icons = server_icons()
+    lowlevel.website_url = WEBSITE
+    lowlevel.title = "Doubloon"
     return PublicApp(server.http_app())
 
 
