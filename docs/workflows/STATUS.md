@@ -94,7 +94,9 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W4-13** (P0) Mock mode for the whole story: extend `src/lib/mocks.ts` and `mockBus.ts` with scripted sequences for all 12 scenes (multi-seller, counters, decline, approval waiting for the owner in the AI assistant, then approved, both rails, split settlement, middleware)
 - [x] **W4-14** (P0) `scripts/demo_seed.py` (calls `sellers.seed`, `bank.seed`: Li's company with KYC, agent with real wallet and registry entry, mandate, top-ups on both rails), `scripts/demo_reset.py` (fresh database + seed; on-chain state is reused, balances re-funded), `scripts/demo_check.py` (wraps `scripts/preflight.py` + bank, directory, middleware, contracts, balances, relayer gas)
 - [ ] **W4-15** (P0 at M3) `frontend/DEMO.md` rewritten for the 12 scenes: windows to open, exact prompts, what to say, fallbacks
+  - draft for the 12 scenes done on 2026-11-28; blocked by the first end-to-end rehearsal on the real backend (W2 agents, W1 middleware and sellers, W3 contracts)
 - [ ] **W4-16** (P0 at M3) `README.md`: new positioning, architecture diagram (section 2), real vs simulated table (0.5), local run (section 12), test commands and counts, contract addresses, evidence links, CI badge
+  - matches the code on 2026-11-28; final pass at M3 for contract addresses, bank-flow evidence and the CI badge (W3-03, W3-20, W2-17)
 - [ ] **W4-17** (P1) Landing page `/` and metadata: new positioning, links to each screen
 - [ ] **W4-18** (P1) "Real vs simulated" panel on every screen (from 0.5)
 - [ ] **W4-19** (P1) Visual polish: responsive at 1280 px and phone width, no layout shift during the live view, short animations; screenshots for the deck in `docs/img/`
