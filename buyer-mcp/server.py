@@ -83,6 +83,7 @@ MONEY = "real USDC" if MAINNET else "test USDC"
 GATEWAY_URL = (os.getenv("GATEWAY_URL") or "http://127.0.0.1:8000").rstrip("/")
 FRONTEND_URL = (os.getenv("DOUBLOON_FRONTEND_URL") or "http://localhost:3000").rstrip("/")
 CONNECTOR_TOKEN = os.getenv("DOUBLOON_CONNECTOR_TOKEN", "")
+CONNECTOR_TOKEN_PREFIX = "dbn_ct_"  # bank/router.py issues connector tokens as dbn_ct_<random>
 # Which bank agent the token belongs to, when the bank cannot say it (see resolve_connector).
 AGENT_ID = os.getenv("DOUBLOON_AGENT_ID", "")
 MCP_HTTP_PORT = int(os.getenv("MCP_HTTP_PORT") or "8020")
@@ -449,6 +450,13 @@ def offer_price(offer: dict, rail: str) -> float | None:
     return None
 
 
+def wallet_field(wallet: dict, name: str) -> Any:
+    """GET /bank/agents/{id}/wallet names the daily figures spent_today_usdc / remaining_today_usdc
+    (CLAUDE.md 4.6 said spent_today / remaining_today): accept both."""
+    value = wallet.get(f"{name}_usdc")
+    return wallet.get(name) if value is None else value
+
+
 def mandate_verdict(price_usdc: float | None, wallet: dict | None) -> str:
     """Advisory reading of the bank mandate for one offer, so the assistant can tell the user what will happen.
     The bank re-checks everything when it authorizes; this never lets anything through."""
@@ -456,7 +464,7 @@ def mandate_verdict(price_usdc: float | None, wallet: dict | None) -> str:
         return "unknown: the bank checks the mandate when you buy"
     atomic = buyer_agent.to_atomic
     mandate = wallet.get("mandate") or {}
-    cap, remaining = mandate.get("cap_per_purchase_usdc"), wallet.get("remaining_today")
+    cap, remaining = mandate.get("cap_per_purchase_usdc"), wallet_field(wallet, "remaining_today")
     if cap is not None and atomic(price_usdc) > atomic(cap):
         return f"above_cap: {price_usdc:.2f} USDC is above the {float(cap):.2f} USDC cap per purchase, the bank will refuse"
     if isinstance(remaining, (int, float)) and atomic(price_usdc) > atomic(remaining):
@@ -488,7 +496,8 @@ def check_accept(accepted: dict, offer_id: str, rail: str, price: float) -> str 
 
 def needs_passkey(answer: dict, price_usdc: float | None, wallet: dict | None) -> bool:
     """Above the passkey threshold the human approves on the bank page, never in the assistant (4.6.3)."""
-    if answer.get("passkey_required") is True or answer.get("channel") == "passkey":
+    if answer.get("requires_passkey") is True or answer.get("passkey_required") is True \
+            or answer.get("channel") == "passkey":
         return True
     threshold = ((wallet or {}).get("mandate") or {}).get("passkey_threshold_usdc")
     return (threshold is not None and price_usdc is not None
@@ -516,7 +525,8 @@ class Purchase:
     pay_url: str
     justification: str
     offer: dict
-    payment_required: dict | None = None
+    payment_required: str | None = None  # raw PAYMENT-REQUIRED header of the 402, as the bank wants it
+    authorize_body: dict = field(default_factory=dict)
     status: str = "accepted"  # signed | settled | approval_required | approved | done
     approval_id: str | None = None
     passkey_required: bool = False
@@ -555,10 +565,13 @@ class Connector:
         session_id = (self.sessions.get(seller_id) or {}).get("session_id") if seller_id else None
         emit_as(session_id, type, summary, {"agent_id": self.agent_id, **(payload or {})})
 
-    async def bank(self, http: httpx.AsyncClient, method: str, path: str, json: dict | None = None) -> dict:
-        r = await http.request(method, f"{GATEWAY_URL}{path}", headers={"Authorization": f"Bearer {self.token}"}, json=json)
+    async def bank(self, http: httpx.AsyncClient, method: str, path: str, json: dict | None = None,
+                   params: dict | None = None) -> dict:
+        r = await http.request(method, f"{GATEWAY_URL}{path}", headers={"Authorization": f"Bearer {self.token}"},
+                               json=json, params=params)
         if r.status_code in (401, 403):
-            raise BankError(f"{BANK_LABEL} refused the connector token on {path} ({r.status_code}): {detail(r)}", r.status_code)
+            raise BankError(f"{BANK_LABEL} refused {method} {path} for this connector token ({r.status_code}): "
+                            f"{detail(r)}", r.status_code)
         if r.status_code >= 400:
             raise BankError(f"{BANK_LABEL} answered {r.status_code} on {path}: {detail(r)}", r.status_code)
         return r.json()
@@ -674,9 +687,17 @@ class Connector:
                 problem = await self.fetch_invoice(http, p)
                 if problem:
                     return refused("invoice_mismatch", f"The invoice did not match the offer, nothing was signed: {problem}.")
-            answer = await self.bank(http, "POST", "/bank/payments/authorize", {
-                "agent_id": self.agent_id, "seller_id": seller_id, "offer": offer, "rail": rail,
-                "settlement": p.settlement, "payment_required": p.payment_required, "justification": justification})
+            p.authorize_body = {"agent_id": self.agent_id, "seller_id": seller_id, "offer": offer, "rail": rail,
+                                "settlement": p.settlement, "payment_required": p.payment_required,
+                                "justification": justification[:500], "category": offer.get("category") or "data"}
+            try:
+                answer = await self.authorize(http, p)
+            except BankError as e:
+                if e.status != 501:
+                    raise
+                return {"status": "unavailable", "reason_code": "settlement_unavailable", "paid": False,
+                        "detail": f"The bank cannot settle this way yet: {e}",
+                        "next_step": "Tell the user; try the usdc_base rail if the seller offers x402."}
             wallet = await self.try_wallet(http) if answer.get("status") == "approval_required" else None
         self.record_answer(p, answer, wallet)
         self.purchases[key] = p
@@ -699,8 +720,13 @@ class Connector:
         problems = buyer_agent.check_payment_required(required, p.price, pay_to, p.price, limits)
         if problems:
             return "; ".join(problems)
-        p.payment_required = required.model_dump(mode="json", by_alias=True, exclude_none=True)
+        p.payment_required = r.headers["payment-required"]  # the bank re-checks the raw header before signing
         return None
+
+    async def authorize(self, http: httpx.AsyncClient, p: Purchase) -> dict:
+        """POST /bank/payments/authorize. Idempotent at the bank: once an approval is approved, the same call
+        returns the signed or settled payment."""
+        return await self.bank(http, "POST", "/bank/payments/authorize", p.authorize_body)
 
     def record_answer(self, p: Purchase, answer: dict, wallet: dict | None = None) -> None:
         p.bank_answer = answer
@@ -752,6 +778,8 @@ class Connector:
         receipt = {"payment_id": answer.get("payment_id"), "seller_id": p.seller_id, "offer_id": p.offer_id,
                    "amount": p.price, "rail": p.rail, "settlement": p.settlement, "tx_hash": tx,
                    "explorer": f"{buyer_agent.EXPLORER_URL}/tx/{tx}" if tx else None, "approval_id": p.approval_id}
+        if p.settlement == "x402" and answer.get("payment_id") and tx:
+            receipt["reported_to_bank"] = await self.report_settlement(answer["payment_id"], tx)
         license_receipt = body.get("license_receipt")
         payer = self.agent.get("wallet_address") or ""
         problems = buyer_agent.check_license_receipt(license_receipt, tx, payer, p.price, None) if payer else (
@@ -774,31 +802,56 @@ class Connector:
         self.emit("data_received", f"Data from {p.seller_id} received, tx {str(tx)[:10]}...", receipt, p.seller_id)
         return p.result
 
+    async def report_settlement(self, payment_id: str, tx_hash: str) -> bool:
+        """POST /bank/payments/{id}/settled so the bank's spending ledger shows the transaction. Best effort:
+        the data is already delivered and the bank counted the payment when it signed."""
+        try:
+            async with http_client(30) as http:
+                await self.bank(http, "POST", f"/bank/payments/{payment_id}/settled", {"tx_hash": tx_hash})
+            return True
+        except (BankError, httpx.HTTPError, ValueError) as e:
+            print(f"settlement of {payment_id} not reported to the bank: {e}", file=sys.stderr)
+            return False
+
     async def decide(self, p: Purchase, decision: str) -> None:
         """Post the human's answer from the confirmation form. Only called with what the human chose."""
         async with http_client() as http:
             await self.bank(http, "POST", f"/bank/approvals/{p.approval_id}",
                             {"decision": decision, "channel": "assistant_elicitation"})
 
+    async def approval_state(self, http: httpx.AsyncClient, p: Purchase) -> dict:
+        """GET /bank/approvals/{id}. For x402 the raw 402 header goes along: once the approval is approved, the
+        bank signs right there and returns the payment under "payment". Contract settlement resumes through
+        authorize, which the bank answers with the settled payment once approved."""
+        params = {"payment_required": p.payment_required} if p.settlement == "x402" and p.payment_required else None
+        state = await self.bank(http, "GET", f"/bank/approvals/{p.approval_id}", params=params)
+        if state.get("status") == "approved" and not isinstance(state.get("payment"), dict) and p.settlement == "contract":
+            state["payment"] = await self.authorize(http, p)
+        return state
+
     async def poll_approval(self, p: Purchase, wait_s: float | None = None) -> dict:
-        """GET /bank/approvals/{id} until the bank signed or settled, refused, or wait_s passed."""
+        """Read the approval until the bank signed or settled, refused, or wait_s passed."""
         deadline = time.monotonic() + (APPROVAL_POLL_S if wait_s is None else wait_s)
         async with http_client() as http:
             while True:
-                state = await self.bank(http, "GET", f"/bank/approvals/{p.approval_id}")
-                ready = state.get("status") == "approved" and (state.get("payment_signature") or state.get("tx_hash"))
+                state = await self.approval_state(http, p)
+                ready = state.get("status") == "approved" and isinstance(state.get("payment"), dict)
                 if ready or state.get("status") not in ("pending", "approved") or time.monotonic() >= deadline:
                     return state
                 await asyncio.sleep(APPROVAL_POLL_EVERY_S)
 
     async def after_approval(self, p: Purchase, state: dict) -> dict:
-        status = state.get("status")
-        if status == "approved" and (state.get("payment_signature") or state.get("tx_hash")):
-            p.bank_answer = {**p.bank_answer, **state}
-            p.status = "signed" if p.settlement == "x402" else "settled"
-            self.emit("approval_granted", f"{p.amount_label} approved ({state.get('channel') or 'bank'})",
-                      {"approval_id": p.approval_id, "offer_id": p.offer_id, "channel": state.get("channel")}, p.seller_id)
-            return await self.deliver(p)
+        status, payment = state.get("status"), state.get("payment")
+        if status == "approved" and isinstance(payment, dict):
+            if payment.get("status") in ("signed", "settled"):
+                p.bank_answer = {**p.bank_answer, **payment}
+                p.status = payment["status"]
+                self.emit("approval_granted", f"{p.amount_label} approved ({state.get('channel') or 'bank'})",
+                          {"approval_id": p.approval_id, "offer_id": p.offer_id, "channel": state.get("channel")},
+                          p.seller_id)
+                return await self.deliver(p)
+            self.record_answer(p, payment)  # blocked at signing time (for example the 402 terms)
+            return p.result or {"status": "failed", "paid": False, "detail": "unexpected payment state"}
         if status in ("rejected", "expired", "blocked"):
             p.status = "done"
             p.result = {"status": status, "approval_id": p.approval_id, "seller_id": p.seller_id,
@@ -823,27 +876,23 @@ CONNECTORS: dict[str, Connector] = {}  # one per (token, agent): HTTP mode can s
 async def resolve_connector(token: str, agent_hint: str = "") -> Connector:
     """The bank says whether a connector token is valid and which agent it belongs to; cached IDENTITY_TTL_S.
 
-    4.6 gives no "who am I" route for a connector token. The agent comes from DOUBLOON_AGENT_ID or the
-    X-Doubloon-Agent-Id header (HTTP); without either, GET /bank/connector/me is tried (requested from W3)."""
+    The bank has no "who am I" route for a token: the agent comes from DOUBLOON_AGENT_ID or the
+    X-Doubloon-Agent-Id header (HTTP), both given by the bank with the token (connector-token response)."""
+    if not token.startswith(CONNECTOR_TOKEN_PREFIX):
+        # The bank only reads dbn_ct_ tokens as connector tokens; anything else from this machine would be
+        # treated as the loopback owner, so it is refused here before it reaches the bank.
+        raise BankError(f"Not a connector token: tokens from the bank start with {CONNECTOR_TOKEN_PREFIX}.", 401)
     agent_id = agent_hint or AGENT_ID
-    if agent_id and not AGENT_ID_RE.match(agent_id):
-        raise BankError("Malformed agent id: expected agt_...", 400)
+    if not AGENT_ID_RE.match(agent_id):
+        raise BankError("Which agent is this token for? Set DOUBLOON_AGENT_ID (stdio) or send the "
+                        "X-Doubloon-Agent-Id header (HTTP), as given by the bank with the token (agt_...).", 400)
     key = hashlib.sha256(f"{token}|{agent_id}".encode()).hexdigest()
     known = CONNECTORS.get(key)
     if known and time.time() - known.checked_at < IDENTITY_TTL_S:
         return known
-    auth = {"Authorization": f"Bearer {token}"}
     try:
         async with http_client(30) as http:
-            if not agent_id:
-                r = await http.get(f"{GATEWAY_URL}/bank/connector/me", headers=auth)
-                if r.status_code in (401, 403):
-                    raise BankError(f"{BANK_LABEL} refused the connector token.", 401)
-                agent_id = str((r.json() if r.status_code == 200 else {}).get("agent_id", ""))
-                if not AGENT_ID_RE.match(agent_id):
-                    raise BankError("The bank did not say which agent this connector token belongs to. Set "
-                                    "DOUBLOON_AGENT_ID (stdio) or send the X-Doubloon-Agent-Id header (HTTP).", 400)
-            r = await http.get(f"{GATEWAY_URL}/bank/agents/{agent_id}", headers=auth)
+            r = await http.get(f"{GATEWAY_URL}/bank/agents/{agent_id}", headers={"Authorization": f"Bearer {token}"})
     except httpx.HTTPError as e:
         raise BankError(f"{BANK_LABEL} is unreachable at {GATEWAY_URL} ({type(e).__name__}).", 502) from e
     if r.status_code in (401, 403, 404):
@@ -1045,11 +1094,12 @@ async def check_approval(approval_id: str, ctx: Context) -> dict:
         p = c.approvals.get(approval_id)
         if p is not None and p.result is not None:
             return p.result
-        async with http_client() as http:
-            state = await c.bank(http, "GET", f"/bank/approvals/{approval_id}")
         if p is None:
+            async with http_client() as http:
+                state = await c.bank(http, "GET", f"/bank/approvals/{approval_id}")
             return {"status": untrusted(str(state.get("status")), 40), "approval_id": approval_id,
                     "detail": "This approval was not started by this connector, so the purchase cannot complete here."}
+        state = await c.poll_approval(p, wait_s=0)
         if state.get("status") == "pending":
             return {"status": "pending", "approval_id": approval_id, "approve_url": p.approve_url,
                     "next_step": "The user has not decided yet. Remind them of approve_url, then check again."}
@@ -1071,10 +1121,14 @@ async def wallet_status_via_bank(ctx: Context) -> dict:
                 spending = None
     except (BankError, httpx.HTTPError) as e:
         return failure(e)
-    receipts = spending if isinstance(spending, list) else c.receipts
+    # GET /spending answers {agent_id, payments: [...]}, newest first
+    payments = spending.get("payments") if isinstance(spending, dict) else spending
+    receipts = payments[:10] if isinstance(payments, list) else c.receipts[-10:]
     return {"bank": BANK_LABEL, "agent_id": c.agent_id,
-            **{k: wallet.get(k) for k in ("wallet_address", "balances", "spent_today", "remaining_today", "mandate")},
-            "recent_receipts": receipts[-10:],
+            **{k: wallet.get(k) for k in ("wallet_address", "balances", "mandate", "status")},
+            "spent_today_usdc": wallet_field(wallet, "spent_today"),
+            "remaining_today_usdc": wallet_field(wallet, "remaining_today"),
+            "recent_receipts": receipts,
             "pending_approvals": [{"approval_id": p.approval_id, "approve_url": p.approve_url, "seller_id": p.seller_id,
                                    "offer_id": p.offer_id, "amount": p.price, "rail": p.rail}
                                   for p in c.approvals.values() if p.result is None]}

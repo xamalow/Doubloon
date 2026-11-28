@@ -38,6 +38,9 @@ export function useBankIdentity() {
     let alive = true;
     (async () => {
       let cur = read();
+      // A remembered id may point to a customer or agent that no longer exists (fresh database, mock reload).
+      if (cur.customerId) await api.getCustomer(cur.customerId).catch(() => (cur = { customerId: null, agentId: null }));
+      if (cur.agentId) await api.getAgent(cur.agentId).catch(() => (cur = { ...cur, agentId: null }));
       try {
         if (!cur.customerId) {
           const customers = await api.listCustomers();
@@ -51,6 +54,7 @@ export function useBankIdentity() {
         // gateway without the list routes yet: the bank screen lets the user onboard a customer
       }
       if (alive) {
+        write(cur);
         setId(cur);
         setReady(true);
       }
