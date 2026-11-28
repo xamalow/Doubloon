@@ -792,128 +792,114 @@ export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelec
 
 // ---------------------------------------------------------------- infrastructure diagram
 
-type Part = "assistant" | "bank" | "network" | "sellers" | "chain";
-
-// Which part of the infrastructure acts now, from the latest event.
-function activePart(e: AppEvent | undefined): { part: Part | null; seller: string | null } {
-  if (!e) return { part: null, seller: null };
-  const seller = typeof e.payload.seller_id === "string" ? e.payload.seller_id : null;
-  if (e.actor === "bank") return { part: e.type.startsWith("settlement") ? "chain" : "bank", seller };
-  if (e.actor === "chain" || e.actor === "facilitator") return { part: "chain", seller };
-  if (e.actor === "buyer") return { part: "assistant", seller };
-  if (e.actor === "sales_agent") return { part: "sellers", seller };
-  if (e.actor === "middleware") return { part: "sellers", seller };
-  if (e.actor === "gateway") return { part: e.type === "payment_settled" ? "chain" : e.type === "content_delivered" ? "sellers" : "network", seller };
-  return { part: null, seller: null };
-}
-
-function Box({ on, title, children }: { on: boolean; title: string; children?: React.ReactNode }) {
+function Box({ title, line }: { title: string; line: string }) {
   return (
-    <div className={`min-w-0 flex-1 rounded-xl border px-3.5 py-3.5 transition-all duration-500 ${on ? "btn-brand scale-[1.03] border-transparent text-white shadow-glow" : "border-border bg-surface shadow-soft"}`}>
-      <span className="block truncate text-center font-semibold">{title}</span>
-      {children}
+    <div className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3.5 py-3.5 text-center shadow-soft">
+      <div className="truncate font-semibold">{title}</div>
+      <div className="mt-1 text-sm leading-snug text-muted">{line}</div>
     </div>
   );
 }
 
-// A straight arrow between two boxes; dashes run while that link is in use.
-function Arrow({ on }: { on: boolean }) {
+// A static arrow between two boxes.
+function Arrow() {
   return (
-    <div className={`flex w-12 shrink-0 items-center justify-center ${on ? "text-accent" : "text-muted/50"}`}>
-      <svg width="40" height="10" viewBox="0 0 40 10" aria-hidden="true">
-        <line x1="1" y1="5" x2="32" y2="5" stroke="currentColor" strokeWidth="1.8" strokeDasharray={on ? "5 4" : undefined} className={on ? "animate-dash" : ""} />
-        <path d="M31 1.5 38 5 31 8.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <div className="flex w-10 shrink-0 items-center justify-center text-muted/60">
+      <svg width="32" height="10" viewBox="0 0 32 10" aria-hidden="true">
+        <line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M24 1.5 31 5 24 8.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     </div>
   );
 }
 
-// What is happening now, in words anyone understands.
-export function plainNow(e: AppEvent | undefined, sellerNames: Record<string, string>): string {
-  if (!e) return "Waiting for a question";
-  const seller = sellerNames[str(e.payload.seller_id)] ?? (str(e.payload.seller_id) || "A seller");
-  const amount = num(e.payload.amount ?? e.payload.price_usdc);
-  switch (e.type) {
-    case "mission_started":
-      return "A question arrives from the AI assistant";
-    case "plan_made":
-    case "agent_thought":
-      return e.actor === "buyer" ? "The AI assistant works out what it needs" : `${seller} prepares its answer`;
-    case "directory_searched":
-      return "Looking for verified sellers";
-    case "sellers_compared":
-      return "Comparing sellers and prices";
-    case "buyer_message":
-    case "buyer_message_received":
-    case "sales_message":
-      return `Talking with ${seller}`;
-    case "offer_proposed":
-    case "bundle_proposed":
-    case "offer_countered":
-      return `${seller} makes an offer`;
-    case "counter_sent":
-      return "The AI assistant asks for a better price";
-    case "price_checked":
-      return "The price is checked against the seller's published range";
-    case "offer_declined":
-    case "injection_ignored":
-      return `${seller} says no`;
-    case "badge_verified":
-      return "The AI assistant shows its bank ID";
-    case "payment_authorization_requested":
-    case "mandate_checked":
-    case "compliance_checked":
-      return "WeBank checks the spending limits";
-    case "approval_requested":
-      return amount ? `Waiting for the owner to approve ${amount.toFixed(2)} USDC` : "Waiting for the owner's approval";
-    case "approval_decided":
-    case "approval_granted":
-      return "The owner approved";
-    case "payment_signed":
-      return "WeBank pays";
-    case "payment_blocked":
-      return "WeBank blocks a payment";
-    case "tx_submitted":
-    case "tx_confirmed":
-    case "payment_settled":
-    case "settlement_confirmed":
-      return "Payment recorded on the blockchain";
-    case "content_delivered":
-      return `${seller} delivers the data`;
-    case "answer_ready":
-    case "mission_done":
-      return "The answer is ready";
-    default:
-      return e.actor === "middleware" ? "A seller's website sends the AI to the network" : labelFor(e.type, e.actor).title;
-  }
-}
-
-export function NetworkMap({ events, sellerNames }: { events: AppEvent[]; sellerNames: Record<string, string> }) {
-  const last = events.at(-1);
-  const { part, seller } = activePart(last);
-  const link = (a: Part, b: Part) => part === a || part === b;
+// The network in one picture, explained in plain words. It stays still: the missions below show what happens.
+export function NetworkMap() {
   return (
     <div className="rounded-2xl border border-border bg-surface-2/60 px-6 py-5">
       <div className="flex items-stretch">
-        <Box on={part === "assistant"} title="AI assistant" />
-        <Arrow on={link("assistant", "bank")} />
-        <Box on={part === "bank"} title="WeBank" />
-        <Arrow on={link("bank", "network")} />
-        <Box on={part === "network"} title="Doubloon network" />
-        <Arrow on={link("network", "sellers")} />
-        <Box on={part === "sellers"} title="Sellers">
-          {part === "sellers" && seller && <div className="mt-1 truncate text-center text-xs text-white/85">{sellerNames[seller] ?? seller}</div>}
-        </Box>
+        <Box title="AI assistant" line="asks a question and wants data" />
+        <Arrow />
+        <Box title="WeBank" line="checks the limits and pays" />
+        <Arrow />
+        <Box title="Doubloon network" line="finds verified sellers" />
+        <Arrow />
+        <Box title="Sellers" line="negotiate and sell the data" />
       </div>
-      <div className={`mt-3 flex items-center justify-center rounded-xl border px-3.5 py-2.5 text-sm transition-all duration-500 ${part === "chain" ? "btn-brand border-transparent text-white shadow-glow" : "border-border bg-surface shadow-soft"}`}>
+      <div className="mt-3 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-center text-sm shadow-soft">
         <span className="font-semibold">Blockchain</span>
-      </div>
-      <div className="mt-5 text-center text-xl font-semibold tracking-tight">
-        <span key={String(last?.event_id ?? "idle")} className="animate-rise inline-block">
-          {plainNow(last, sellerNames)}
-        </span>
+        <span className="text-muted"> · every payment is recorded here</span>
       </div>
     </div>
+  );
+}
+
+// One seller, as a light chat: the AI on the left, the seller on the right, the bank and the payment in between.
+function ChatLane({ lane: l, name, status, tone }: { lane: Lane; name: string; status: string; tone: string }) {
+  const shown = useRef(l.items.length);
+  const bubble = "max-w-[70%] rounded-2xl px-3.5 py-2 text-sm";
+  const center = (key: number, fresh: boolean, content: React.ReactNode, cls: string) => (
+    <div key={key} className={`flex justify-center ${fresh ? "animate-fade-in" : ""}`}>
+      <span className={`rounded-full px-3 py-1 text-xs font-medium ${cls}`}>{content}</span>
+    </div>
+  );
+  return (
+    <section className="rounded-xl border border-border px-4 py-3">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-semibold">{name}</span>
+        <span className={`text-sm font-medium ${tone}`}>{status}</span>
+      </div>
+      <div className="mt-3 space-y-1.5">
+        {l.items.map((it, i) => {
+          const fresh = i >= shown.current;
+          const anim = fresh ? "animate-fade-in" : "";
+          switch (it.kind) {
+            case "say":
+              return (
+                <div key={i} className={`flex ${it.side === "buyer" ? "justify-start" : "justify-end"} ${anim}`}>
+                  <span className={`${bubble} ${it.side === "buyer" ? "rounded-bl-md bg-surface-2" : "rounded-br-md bg-accent/10"}`}>{clip(it.text, 140)}</span>
+                </div>
+              );
+            case "offer":
+              return (
+                <div key={i} className={`flex justify-end ${anim}`}>
+                  <span className={`${bubble} rounded-br-md bg-accent text-white`}>
+                    Offer · <b>{num(it.offer.price_usdc).toFixed(2)} USDC</b>
+                  </span>
+                </div>
+              );
+            case "declined":
+              return (
+                <div key={i} className={`flex justify-end ${anim}`}>
+                  <span className={`${bubble} rounded-br-md bg-bad/10 text-bad`}>No: {clip(it.reason, 100)}</span>
+                </div>
+              );
+            case "bank": {
+              const bad = it.steps.some((x) => x.tone === "bad");
+              const wait = it.steps.some((x) => x.tone === "warn");
+              return center(i, fresh, bad ? "WeBank blocked the payment" : wait ? "WeBank asks the owner" : "WeBank checked ✓", bad ? "bg-bad/10 text-bad" : wait ? "bg-warn/10 text-warn" : "bg-surface-2 text-muted");
+            }
+            case "settled":
+              return center(
+                i,
+                fresh,
+                <span className="flex items-center gap-2">
+                  Paid {it.amount.toFixed(2)} USDC {it.hash && <TxLink hash={it.hash} />}
+                </span>,
+                "bg-ok/10 text-ok",
+              );
+            case "delivered":
+              return (
+                <div key={i} className={`flex justify-end ${anim}`}>
+                  <span className={`${bubble} rounded-br-md bg-accent/10`}>Data delivered ✓</span>
+                </div>
+              );
+            default:
+              return null;
+          }
+        })}
+      </div>
+    </section>
   );
 }
 
@@ -940,7 +926,7 @@ export function MissionSummary({
     { label: "Negotiate", done: has("offer") || m.lanes.some((l) => l.status === "paid") },
     { label: "Bank check", done: has("bank") },
     ...(m.approval ? [{ label: "Owner's OK", done: m.approval.status === "approved" }] : []),
-    { label: "Pay", done: m.lanes.some((l) => l.spent.length > 0) },
+    { label: "Pay", done: m.lanes.some((l) => l.spent.length > 0) && !waiting },
     { label: "Answer", done: !!m.answer },
   ];
   const current = steps.findIndex((x) => !x.done);
@@ -978,20 +964,11 @@ export function MissionSummary({
       )}
 
       {m.lanes.length > 0 && (
-        <ul className="mt-5 divide-y divide-border/70 rounded-xl border border-border">
-          {m.lanes.map((l) => {
-            const tx = l.items.findLast((x): x is Extract<LaneItem, { kind: "settled" }> => x.kind === "settled")?.hash;
-            return (
-              <li key={l.sellerId} className="flex items-center justify-between gap-3 px-4 py-3">
-                <span className="font-medium">{name(l.sellerId)}</span>
-                <span className={`flex items-center gap-2 text-sm font-medium ${laneTone(l)}`}>
-                  {laneText(l)}
-                  {tx && <TxLink hash={tx} />}
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="mt-5 space-y-3">
+          {m.lanes.map((l) => (
+            <ChatLane key={l.sellerId} lane={l} name={name(l.sellerId)} status={laneText(l)} tone={laneTone(l)} />
+          ))}
+        </div>
       )}
 
       {m.answer && (

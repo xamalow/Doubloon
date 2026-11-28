@@ -402,7 +402,7 @@ export default function LiveView() {
 
   return (
     <div className="space-y-4">
-      {LIGHT && <NetworkMap events={visible} sellerNames={sellerNames} />}
+      {LIGHT && <NetworkMap />}
 
       {!LIGHT && (
       <div className="flex flex-wrap items-end justify-between gap-3">
