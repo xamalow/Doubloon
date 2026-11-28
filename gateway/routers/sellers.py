@@ -19,7 +19,7 @@ from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 
-from gateway import pricing, sales_agent, sellers_bridge
+from gateway import pricing, sales_agent, seller_agent, sellers_bridge
 from gateway.auth import (AgentIdentity, SellerSession, agent_identity, issue_token, log_request,
                           require_seller_session)
 from gateway.routers import discovery, kya, session as session_router
@@ -163,15 +163,20 @@ def seller_badge_session(seller_id: str, request: Request, seller: dict = Depend
 # ---------------------------------------------------------------------------
 
 
-@router.post("/session/message", response_model=SessionMessageOut)
+@router.post("/session/message")
 def seller_session_message(seller_id: str, body: SessionMessageIn, request: Request,
                            seller: dict = Depends(known_seller),
-                           session: SellerSession = Depends(require_seller_session)) -> SessionMessageOut:
+                           session: SellerSession = Depends(require_seller_session)) -> dict[str, Any]:
+    """Bank badge sessions talk to the autonomous seller agent (offers with a price band, counters, refusals);
+    wallet-only and legacy sessions keep the single-call sales agent with its restrictions."""
     log_request(request, AgentIdentity(session.agent_id, session.wallet), session.session_id)
+    if session.mode == "badge":
+        return seller_agent.handle_message(session.session_id, session.agent_id, body.message, seller_id=seller_id,
+                                           mode=session.mode, owner=session.owner, offer_id=body.offer_id)
     turn = sales_agent.handle_message(session.session_id, session.agent_id, body.message,
                                       seller_id=seller_id, mode=session.mode)
-    return SessionMessageOut(session_id=session.session_id, action=turn.action,
-                             message_to_buyer=turn.message_to_buyer, offer=turn.offer, rounds=turn.rounds)
+    return SessionMessageOut(session_id=session.session_id, action=turn.action, message_to_buyer=turn.message_to_buyer,
+                             offer=turn.offer, rounds=turn.rounds).model_dump(mode="json")
 
 
 @router.post("/offer/accept", response_model=OfferAcceptOut)

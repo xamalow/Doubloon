@@ -53,17 +53,27 @@ DEFAULT_POLICY: dict[str, Any] = {
     "effective_from": None,
 }
 
-db.register_schema("""
+_SCHEMA = """
 CREATE TABLE IF NOT EXISTS pricing_policies (
     seller_id     TEXT NOT NULL,
     version       INTEGER NOT NULL,
     json          TEXT NOT NULL,
     raw_text      TEXT,
-    created_at    TEXT NOT NULL,
+    created_at    TEXT,
     confirmed_at  TEXT,
     PRIMARY KEY (seller_id, version)
 );
-""")
+"""
+_ready: set[str] = set()
+
+
+def _ensure_table() -> None:
+    """Create the table on first use (not at import): a database that never stores a policy keeps none, so the
+    seller registry's own fallback (and its tests, which build a minimal copy of this table) are left alone."""
+    path = str(config.db_path())
+    if path not in _ready:
+        db.execute(_SCHEMA)
+        _ready.add(path)
 
 
 def granularity(name: str) -> str:
@@ -158,6 +168,7 @@ def validate_policy(policy: dict[str, Any]) -> dict[str, Any]:
 def save_draft(seller_id: str, policy: dict[str, Any], raw_text: Optional[str] = None) -> dict[str, Any]:
     """Store a new version as a draft (not in force until confirmed). Returns the stored policy."""
     clean = validate_policy(policy)
+    _ensure_table()
     row = db.fetch_one("SELECT MAX(version) AS v FROM pricing_policies WHERE seller_id = ?", (seller_id,))
     clean["version"] = int((row or {}).get("v") or 0) + 1
     db.execute("INSERT INTO pricing_policies (seller_id, version, json, raw_text, created_at) VALUES (?, ?, ?, ?, ?)",
@@ -167,6 +178,7 @@ def save_draft(seller_id: str, policy: dict[str, Any], raw_text: Optional[str] =
 
 def confirm(seller_id: str, version: Optional[int] = None) -> Optional[dict[str, Any]]:
     """Put a draft in force (the latest one when no version is given). None when there is nothing to confirm."""
+    _ensure_table()
     if version is None:
         row = db.fetch_one("SELECT version FROM pricing_policies WHERE seller_id = ? ORDER BY version DESC LIMIT 1",
                            (seller_id,))
@@ -189,6 +201,7 @@ def _row_policy(row: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
 
 
 def confirmed_policy(seller_id: str) -> Optional[dict[str, Any]]:
+    _ensure_table()
     return _row_policy(db.fetch_one(
         "SELECT json FROM pricing_policies WHERE seller_id = ? AND confirmed_at IS NOT NULL "
         "ORDER BY version DESC LIMIT 1", (seller_id,)))
@@ -196,6 +209,7 @@ def confirmed_policy(seller_id: str) -> Optional[dict[str, Any]]:
 
 def latest_draft(seller_id: str) -> Optional[dict[str, Any]]:
     """The newest version when it is not confirmed yet."""
+    _ensure_table()
     return _row_policy(db.fetch_one(
         "SELECT json FROM pricing_policies WHERE seller_id = ? AND confirmed_at IS NULL AND version = "
         "(SELECT MAX(version) FROM pricing_policies WHERE seller_id = ?)", (seller_id, seller_id)))
