@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
-from gateway import pricing, sales_agent, sellers_bridge
+from gateway import costs, pricing, sales_agent, sellers_bridge
 from gateway.seller_agent import negotiation, prompts
 from gateway.seller_agent.tools import SellerContext, build_tools
 from shared import config, db, llm
@@ -37,6 +37,8 @@ def _summarise(step: dict[str, Any]) -> Optional[str]:
         "lookup_catalog": lambda: f"Searched the catalog for \"{args.get('query', '')}\"",
         "item_details": lambda: f"Read the details and price bounds of {len(args.get('content_ids') or [])} item(s)",
         "buyer_history": lambda: "Checked what this buyer already bought today",
+        "compose_bundle": lambda: f"Composed a custom offer of {len(args.get('content_ids') or [])} item(s) and "
+                                  "read its price band and usable levers",
         "demand_stats": lambda: "Looked at recent demand for these items",
         "competitor_ranges": lambda: f"Compared published prices of other sellers on \"{args.get('topic', '')}\"",
         "coverage": lambda: f"Checked how much of {args.get('report_id', 'the report')} this buyer already holds",
@@ -74,6 +76,16 @@ def _user_prompt(ctx: SellerContext, message: str, offer_id: Optional[str]) -> s
     return "\n\n".join(parts)
 
 
+def _deal_amount(session_id: str, offer_id: Optional[str]) -> Optional[float]:
+    """Amount at stake for LLM_ROUTING: the offer the buyer refers to, else the latest offer of this negotiation.
+    None before any offer, so a first request is handled by the main model."""
+    offer = db.get_offer(offer_id) if offer_id else None
+    if not offer or offer["session_id"] != session_id:
+        latest = db.list_offers(session_id)
+        offer = latest[-1] if latest else None
+    return float(offer["price_usdc"]) if offer else None
+
+
 def handle_message(session_id: str, agent_id: str, message: str, *, seller_id: str, mode: str = "badge",
                    owner: Optional[str] = None, offer_id: Optional[str] = None) -> dict[str, Any]:
     """Run the seller agent on one buyer message. Returns the 4.5 reply body."""
@@ -87,6 +99,16 @@ def handle_message(session_id: str, agent_id: str, message: str, *, seller_id: s
         return _finish(session_id, seller_id, {"action": "decline", "offer": None,
                                                "message_to_buyer": "Negotiation limit reached for this session. "
                                                                    "Start a new session."}, rounds, [])
+
+    # Daily cap per buyer wallet across sessions and sellers, checked before any LLM call (W2-18).
+    over = costs.message_cap_reached(session_id, agent_id)
+    if over:
+        reason = f"{over['messages_today']} negotiation messages today, above the daily cap of {over['cap']}"
+        log_event(session_id, "sales_agent", "offer_declined", f"Daily message cap reached: {reason}",
+                  {"seller_id": seller_id, "reason_code": "limit", "reason": reason, **over})
+        return _finish(session_id, seller_id, {"action": "decline", "offer": None, "reason_code": "limit",
+                                               "message_to_buyer": costs.CAP_MESSAGE}, rounds, [],
+                       {"reason": "daily_message_cap"})
 
     if sales_agent.looks_like_injection(message):
         log_event(session_id, "sales_agent", "injection_ignored",
@@ -110,7 +132,8 @@ def handle_message(session_id: str, agent_id: str, message: str, *, seller_id: s
 
     try:
         result = llm.run_tool_loop(prompts.system_prompt(seller, ctx.policy), _user_prompt(ctx, message, offer_id),
-                                   build_tools(ctx), model=llm.pick_model(None), effort=config.SALES_AGENT_EFFORT,
+                                   build_tools(ctx), model=llm.pick_model(_deal_amount(session_id, offer_id)),
+                                   effort=config.SALES_AGENT_EFFORT,
                                    max_turns=_max_turns(), on_step=on_step, actor="sales_agent", session_id=session_id)
     except llm.LLMError as e:
         return _finish(session_id, seller_id, {"action": "decline", "offer": None, "message_to_buyer": UNAVAILABLE,

@@ -28,6 +28,7 @@ OPTIONAL_ROUTERS = [
     "gateway.routers.directory",       # W1: /directory/* (seller directory, public, no figures)
     "gateway.routers.events_ingest",   # W2: POST /events/ingest (remote components, EVENTS_INGEST_TOKEN)
     "gateway.routers.insights",        # W2: GET /s/{seller_id}/insights (seller owner)
+    "gateway.routers.llm_costs",       # W2: /llm-costs, /s/{seller_id}/llm-costs (owner, cost per sale)
 ]
 
 
