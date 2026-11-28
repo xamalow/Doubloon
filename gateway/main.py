@@ -13,7 +13,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from gateway import p1_bridge
-from gateway.routers import audit, compliance, discovery, events, kya, rules, sellers, session
+from gateway.routers import audit, buyer, compliance, discovery, events, kya, rules, sellers, session
 from shared import config, db, retention
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -23,7 +23,7 @@ log = logging.getLogger("gateway")
 OPTIONAL_ROUTERS = [
     "gateway.routers.publisher_scan",  # P1
     "payments.router",                 # P3: /query, /receipt, /transactions, /balance, /publisher/stats
-    "payments.buyer_router",           # P3: /buyer/run, /buyer/approve
+    "payments.buyer_router",           # P3: legacy /buyer/* handlers (gateway.routers.buyer, mounted first, delegates)
     "bank.router",                     # W3: /bank/* (Partner Bank, simulated institution)
     "gateway.routers.directory",       # W1: /directory/* (seller directory, public, no figures)
     "gateway.routers.events_ingest",   # W2: POST /events/ingest (remote components, EVENTS_INGEST_TOKEN)
@@ -70,7 +70,8 @@ async def security_headers(request: Request, call_next):
     return response
 
 
-for module in (discovery, kya, session, sellers, rules, audit, events, compliance):
+# buyer comes before payments.buyer_router so its /buyer/* routes match first (bank agents, W2-14).
+for module in (discovery, kya, session, sellers, rules, audit, events, compliance, buyer):
     app.include_router(module.router)
 
 for name in OPTIONAL_ROUTERS:
