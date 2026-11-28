@@ -1,0 +1,72 @@
+"use client";
+
+// The customer and agent the demo screens act for. Remembered in this browser only
+// (a convenience: the bank is the source of truth), with the first listed customer as fallback.
+import { useCallback, useEffect, useState } from "react";
+import * as api from "./api";
+
+const KEY = "doubloon.identity";
+
+interface Identity {
+  customerId: string | null;
+  agentId: string | null;
+}
+
+function read(): Identity {
+  try {
+    const v = JSON.parse(localStorage.getItem(KEY) ?? "null");
+    if (v && typeof v === "object") return { customerId: v.customerId ?? null, agentId: v.agentId ?? null };
+  } catch {
+    // storage blocked or corrupted: fall back to the bank's list
+  }
+  return { customerId: null, agentId: null };
+}
+
+function write(id: Identity) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(id));
+  } catch {
+    // ignore: the screens still work for this page view
+  }
+}
+
+export function useBankIdentity() {
+  const [id, setId] = useState<Identity>({ customerId: null, agentId: null });
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      let cur = read();
+      try {
+        if (!cur.customerId) {
+          const customers = await api.listCustomers();
+          cur = { customerId: customers[0]?.customer_id ?? null, agentId: null };
+        }
+        if (cur.customerId && !cur.agentId) {
+          const agents = await api.listAgents(cur.customerId);
+          cur = { ...cur, agentId: agents.find((a) => a.status === "active")?.agent_id ?? agents[0]?.agent_id ?? null };
+        }
+      } catch {
+        // gateway without the list routes yet: the bank screen lets the user onboard a customer
+      }
+      if (alive) {
+        setId(cur);
+        setReady(true);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const update = useCallback((next: Partial<Identity>) => {
+    setId((prev) => {
+      const v = { ...prev, ...next };
+      write(v);
+      return v;
+    });
+  }, []);
+
+  return { ...id, ready, update };
+}
