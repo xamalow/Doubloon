@@ -142,7 +142,7 @@ def test_velstrand_scan_fills_legacy_and_seller_catalogs(owner_client, site_url)
     assert res.status_code == 202, res.text
     assert res.json()["summary"]["seller_id"] == "velstrand"
     legacy_ids = {i["content_id"] for i in store.get_catalog()}
-    v2 = registry.get_catalog("velstrand")
+    v2 = [i for i in registry.get_catalog("velstrand") if not i["parent_id"]]
     assert {i["content_id"] for i in v2} == {f"velstrand_{c}" for c in legacy_ids}
     item = next(i for i in v2 if i["content_id"] == "velstrand_rpt_battery_2025#s2")
     assert item["source_url"].endswith("/reports/rpt_battery_2025.pdf") and item["granularity"] == "table"

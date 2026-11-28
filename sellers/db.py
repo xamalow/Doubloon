@@ -204,10 +204,17 @@ def all_catalog_rows(status: Optional[str] = None) -> list[dict[str, Any]]:
 
 
 def set_item_status(seller_id: str, content_id: str, status: str) -> Optional[dict[str, Any]]:
-    changed = db.execute(
-        "UPDATE catalog_v2 SET status = ?, updated_at = ? WHERE seller_id = ? AND content_id = ?",
-        (status, db.now_iso(), seller_id, content_id),
-    )
+    """Set an item's status, and its facts' and small tables' with it: a piece of an excluded
+    section is never sold on its own."""
+    now = db.now_iso()
+    with db.connect() as conn:
+        changed = conn.execute(
+            "UPDATE catalog_v2 SET status = ?, updated_at = ? WHERE seller_id = ? AND content_id = ?",
+            (status, now, seller_id, content_id),
+        ).rowcount
+        if changed:
+            conn.execute("UPDATE catalog_v2 SET status = ?, updated_at = ? WHERE seller_id = ? AND parent_id = ?",
+                         (status, now, seller_id, content_id))
     _invalidate_leak_index()
     if not changed:
         return None
@@ -221,8 +228,9 @@ def content_rows(seller_id: str, content_ids: list[str]) -> dict[str, dict[str, 
         return {}
     marks = ",".join("?" * len(content_ids))
     rows = db.fetch_all(
-        f"SELECT c.content_id, c.status, t.raw_text FROM catalog_v2 c "
+        f"SELECT c.content_id, c.status, c.parent_id, p.status AS parent_status, t.raw_text FROM catalog_v2 c "
         f"LEFT JOIN content_v2 t ON t.content_id = c.content_id "
+        f"LEFT JOIN catalog_v2 p ON p.content_id = c.parent_id "
         f"WHERE c.seller_id = ? AND c.content_id IN ({marks})",
         (seller_id, *content_ids),
     )

@@ -10,7 +10,7 @@ from sellers import legacy, registry
 
 def test_a_legacy_write_is_mirrored_into_the_network_catalog(legacy_catalog):
     assert sdb.has_catalog("velstrand")
-    v2 = {i["content_id"]: i for i in sdb.catalog_rows("velstrand")}
+    v2 = {i["content_id"]: i for i in sdb.catalog_rows("velstrand") if not i["parent_id"]}
     assert set(v2) == {f"velstrand_{i['content_id']}" for i in legacy_catalog["catalog"]}
     item = v2["velstrand_rpt_battery_2025#s2"]
     assert item["granularity"] == "table" and item["data_label"] == "proprietary" and item["as_of"] == "2025-12-31"
@@ -20,7 +20,7 @@ def test_a_legacy_write_is_mirrored_into_the_network_catalog(legacy_catalog):
 
 
 def test_registry_returns_the_same_items_with_new_fields(legacy_catalog):
-    for old, new in zip(store.get_catalog(), registry.get_catalog("velstrand")):
+    for old, new in zip(store.get_catalog(), [i for i in registry.get_catalog("velstrand") if not i["parent_id"]]):
         assert new["content_id"] == f"velstrand_{old['content_id']}"
         for key in ("report_id", "title", "section", "topic", "region", "period", "data_types", "status"):
             assert new[key] == old[key]
@@ -53,7 +53,7 @@ def test_migration_of_a_database_written_before_the_registry(legacy_catalog):
     assert len(registry.get_catalog("velstrand")) == len(legacy_catalog["catalog"])  # read-through still works
     assert legacy.migrate_velstrand() == len(legacy_catalog["catalog"])
     assert legacy.migrate_velstrand() == len(legacy_catalog["catalog"])  # idempotent
-    assert len(sdb.catalog_rows("velstrand")) == len(legacy_catalog["catalog"])
+    assert len([i for i in sdb.catalog_rows("velstrand") if not i["parent_id"]]) == len(legacy_catalog["catalog"])
     assert store.get_catalog() and len(store.get_catalog()) == len(legacy_catalog["catalog"])  # old tables intact
 
 

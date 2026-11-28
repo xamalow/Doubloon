@@ -25,6 +25,7 @@ from ingestion.compat import log_event
 from ingestion.crawl import CrawlResult, _parse_pdf
 from ingestion.leak_filter import build_index, find_paid_figures
 from sellers import db as sdb
+from sellers.facts import refresh_facts
 from sellers.legacy import DEFAULT_SELLER_ID, as_of_from_period, prefixed, to_v2
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024
@@ -65,6 +66,7 @@ def scan_seller_site(seller_id: str, url: str) -> dict[str, Any]:
             v2 = [to_v2(i, sources.get(i["content_id"]), seller_id) for i in items]
             sdb.replace_seller_catalog(seller_id, v2, {prefixed(c, seller_id): t for c, t in contents.items()},
                                        origin="crawl")
+            refresh_facts(seller_id)
         sdb.upsert_site(seller_id, url, scanned=True)
         return sdb.catalog_rows(seller_id, origin="crawl")
 
@@ -259,6 +261,8 @@ def ingest_upload(seller_id: str, filename: str, data: bytes, title: Optional[st
             items, contents, detail = _pdf_items(seller_id, data, name, report_id, (topic or "").lower() or None,
                                                  region, data_label)
         sdb.replace_seller_catalog(seller_id, items, contents, origin=f"upload:{report_id}")
+        if ext == ".pdf":
+            refresh_facts(seller_id)
     except UploadRejected as err:
         log_event(None, "publisher", "upload_failed", f"{seller_id}: {name} rejected",
                   {"seller_id": seller_id, "filename": name, "error": str(err)})

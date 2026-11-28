@@ -70,6 +70,8 @@ def mirror_to_network() -> int:
     sdb.replace_seller_catalog(DEFAULT_SELLER_ID, items, contents, origin="crawl")
     for item in items:  # the legacy status wins: it already kept the publisher's choices
         sdb.set_item_status(DEFAULT_SELLER_ID, item["content_id"], item["status"])
+    from sellers.facts import refresh_facts
+    refresh_facts(DEFAULT_SELLER_ID)
     return len(items)
 
 
