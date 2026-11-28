@@ -15,17 +15,18 @@
 
 /* Doubloon network live view: a dark operations console, so it reads as the network, not a website. */
 .theme-live {
-  --background: #050b1a;
-  --surface: #0b1530;
-  --surface-2: #12204a;
-  --border: #1d2b52;
-  --foreground: #e6ecff;
-  --muted: #8a98c2;
-  --accent: #7f96cc;
-  --ok: #34d399;
-  --warn: #fbbf24;
-  --bad: #f87171;
-  color-scheme: dark;
+  /* The network view: light and airy, dark text, the bank's navy for what is active. */
+  --background: #eef1f6;
+  --surface: #ffffff;
+  --surface-2: #f1f4f8;
+  --border: #d6dce6;
+  --foreground: #0b1324;
+  --muted: #4c5669;
+  --accent: #2b4170;
+  --ok: #12805f;
+  --warn: #b26a00;
+  --bad: #c0262d;
+  color-scheme: light;
 }
 
 @keyframes pulse-ring {
