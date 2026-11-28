@@ -57,9 +57,10 @@ Say: *"This is Li's bank. Next to her current account, the bank gives her AI age
 
 ## 2. A seller joins the network (Doubloon, :3000), about 45 s
 
-1. **Onboarding**: paste the Velstrand Research URL, **Scan**. "Internal notes" is already private. *"Agents only see titles, never a number before they pay."*
-2. Prices in plain words, **Create prices**, then **Looks good**. Connect the wallet, **Go live**.
-3. **Dashboard → Pricing policy**: the published range per size and the discounts the sales agent may use. *"The seller publishes a range; its agent chooses the price inside it and explains every adjustment."*
+1. Home: the Velstrand Research URL is filled in, **Register**. The scan runs; "Internal notes" is already private. *"Agents only see titles, never a number before they pay."*
+2. Prices in plain words, **Create prices**, then **Looks good**.
+3. **Connect your Partner Bank account**: the payout wallet comes from Velstrand's business account at the bank, nothing to paste. **Go live**, then **Go to your dashboard**.
+4. **Pricing policy**: one price per size; agents negotiate inside the range that follows from it.
 
 ## 3. The agent buys (AI assistant + live view, :3002), about 2 min, live
 

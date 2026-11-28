@@ -11,8 +11,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const META: Record<string, Metadata> = {
-  bank: { title: "Partner Bank", description: "Your accounts and your agent wallet." },
-  business: { title: "Partner Bank Business", description: "Your company's accounts and incoming payments." },
+  bank: { title: "Partner Bank", description: "Your accounts and your agent wallet.", icons: { icon: "/brand/partner-bank-icon.svg" } },
+  business: { title: "Partner Bank Business", description: "Your company's accounts and incoming payments.", icons: { icon: "/brand/partner-bank-icon.svg" } },
   seller: { title: "Doubloon, sell your data to AI agents", description: "Turn your proprietary content into data AI agents can discover, negotiate and pay for." },
   live: { title: "Doubloon network, live", description: "AI agents, sellers and the bank, as it happens." },
   all: {
@@ -21,7 +21,8 @@ const META: Record<string, Metadata> = {
   },
 };
 
-export const metadata: Metadata = META[APP] ?? META.all;
+// Tab icon: the bank's for the two bank apps, Doubloon's for the others.
+export const metadata: Metadata = { icons: { icon: "/brand/doubloon-icon.svg" }, ...(META[APP] ?? META.all) };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const bank = APP === "bank" || APP === "business";
@@ -29,10 +30,10 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     // A slightly larger base size: every rem-based size scales with it.
     <html lang="en" className="text-[17px]">
-      <body className={`${geistSans.variable} ${geistMono.variable} antialiased ${bank ? "theme-bank" : ""}`}>
+      <body className={`${geistSans.variable} ${geistMono.variable} antialiased ${bank ? "theme-bank" : APP === "live" ? "theme-live" : ""}`}>
         <Providers>
           {header}
-          <main className={`mx-auto px-4 py-8 sm:px-6 ${APP === "live" || APP === "all" ? "max-w-[1400px]" : "max-w-6xl"}`}>{children}</main>
+          <main className={`mx-auto px-4 sm:px-6 ${APP === "live" ? "max-w-[1500px] py-5" : APP === "all" ? "max-w-[1400px] py-8" : "max-w-6xl py-8"}`}>{children}</main>
           {APP === "all" && <RealVsSimulated />}
         </Providers>
       </body>

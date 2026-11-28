@@ -1,18 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useAccount, useConnect, useDisconnect, useSwitchChain } from "wagmi";
-import { CHAIN } from "@/app/providers";
-import { CHAIN_NAME } from "@/lib/config";
 import Link from "next/link";
 import { Button, Card, shortHex } from "@/components/ui";
 import * as api from "@/lib/client";
-import { DEMO_SITE_URL } from "@/lib/config";
+import { DEMO_SELLER, DEMO_SITE_URL } from "@/lib/config";
 import { mockRulesText } from "@/lib/mocks";
-import type { CatalogItem, CatalogStatus, Manifest, Tier } from "@/lib/types";
+import type { CatalogItem, CatalogStatus, Tier } from "@/lib/types";
 import { useEventStream } from "@/lib/useEventStream";
 
-const STEPS = ["Website", "Content", "Prices", "Go live"];
+const STEPS = ["Website", "Content", "Prices", "Bank"];
 
 export default function Onboarding() {
   const [step, setStep] = useState(0);
@@ -55,13 +52,8 @@ export default function Onboarding() {
   );
 }
 
-function StepTitle({ title, sub }: { title: string; sub: string }) {
-  return (
-    <div className="mb-5 text-center">
-      <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-      <p className="mt-1 text-muted">{sub}</p>
-    </div>
-  );
+function StepTitle({ title }: { title: string }) {
+  return <h1 className="mb-6 text-center text-3xl font-semibold tracking-tight">{title}</h1>;
 }
 
 type ScanState = "pending" | "running" | "done" | "failed";
@@ -76,7 +68,8 @@ const SCAN_STEPS = [
 ];
 
 function ScanStep({ onDone }: { onDone: () => void }) {
-  const [url, setUrl] = useState(DEMO_SITE_URL);
+  // The home page sends the website as ?url=.
+  const [url, setUrl] = useState(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("url")) || DEMO_SITE_URL);
   const [scanning, setScanning] = useState(false);
   const [startedAt, setStartedAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
@@ -152,7 +145,7 @@ function ScanStep({ onDone }: { onDone: () => void }) {
 
   return (
     <>
-      <StepTitle title="Sell your data to AI agents" sub="Paste your website. We find what can be sold." />
+      <StepTitle title="Your website" />
       <Card>
         <div className="flex flex-col gap-3 sm:flex-row">
           <input
@@ -261,7 +254,7 @@ function CatalogStep({ catalog, setCatalog, onNext }: { catalog: CatalogItem[]; 
 
   return (
     <>
-      <StepTitle title="What can agents buy?" sub="Agents only see titles. Never a number before they pay." />
+      <StepTitle title="What can agents buy?" />
       <div className="mb-4 flex justify-center gap-4 text-sm">
         <span>
           <b>{count("sellable")}</b> <span className="text-muted">for sale</span>
@@ -571,7 +564,7 @@ function RulesStep({ tiers, setTiers, onNext }: { tiers: Tier[] | null; setTiers
 
   return (
     <>
-      <StepTitle title="Set your prices" sub="Write your rules in plain words. We turn them into prices." />
+      <StepTitle title="Set your prices" />
       <Card>
         <textarea
           value={text}
@@ -612,53 +605,21 @@ function RulesStep({ tiers, setTiers, onNext }: { tiers: Tier[] | null; setTiers
   );
 }
 
+// Go live: the seller registers with its partner bank. Its payout wallet already exists there (Partner Bank
+// Business), so there is no wallet to connect or address to paste: the bank tells Doubloon where to pay.
 function ActivateStep() {
-  const { address, chainId, isConnected } = useAccount();
-  const { connect, connectors, isPending, error: connectError } = useConnect();
-  const { disconnect } = useDisconnect();
-  const { switchChain } = useSwitchChain();
-  const [manual, setManual] = useState("");
-  const [picked, setPicked] = useState<string | null>(null);
-  const [result, setResult] = useState<{ gateway: string; manifest: Manifest } | null>(null);
+  const [bank, setBank] = useState<{ wallet: string } | null>(null);
+  const [busy, setBusy] = useState<"connect" | "live" | null>(null);
+  const [live, setLive] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const wrongChain = isConnected && chainId !== CHAIN.id;
 
-
-  // Cuts the link with MetaMask for real (its "connected sites" permission), not only in this page,
-  // so the next Connect shows the account picker again. The payout wallet already saved is left as is.
-  const disconnectWallet = async () => {
-    try {
-      const eth = (window as unknown as { ethereum?: { request: (a: { method: string; params: unknown[] }) => Promise<unknown> } }).ethereum;
-      await eth?.request({ method: "wallet_revokePermissions", params: [{ eth_accounts: {} }] });
-    } catch {
-      // older MetaMask: the page-side disconnect below still applies
-    }
-    disconnect();
-    setPicked(null);
-  };
-
-  // The wallet to be paid: a pasted address, or the connected one on the right network.
-  // Nothing is written to the gateway before Go live, so connecting a wallet never changes who gets paid.
-  const chosen = picked ?? (address && !wrongChain ? address : null);
-
-  const doActivate = async () => {
-    setError(null);
-    try {
-      if (!chosen) return;
-      await api.setWallet(chosen);
-      setResult(await api.activate());
-    } catch (e) {
-      setError(String(e));
-    }
-  };
-
-  if (result) {
+  if (live) {
     return (
-      <div className="animate-fade-in text-center">
-        <div className="text-5xl">🎉</div>
-        <h1 className="mt-3 text-2xl font-semibold">Your site is live</h1>
-        <div className="mt-6">
-          <Link href="/dashboard" className="rounded-lg bg-accent px-5 py-2.5 text-sm font-medium text-white hover:brightness-110">
+      <div className="animate-pop py-10 text-center">
+        <div className="text-6xl">🎉</div>
+        <h1 className="mt-5 text-3xl font-semibold">Your site is live</h1>
+        <div className="mt-8">
+          <Link href="/dashboard" className="rounded-xl bg-accent px-6 py-3 font-medium text-white hover:brightness-110">
             Go to your dashboard
           </Link>
         </div>
@@ -668,59 +629,65 @@ function ActivateStep() {
 
   return (
     <>
-      <StepTitle title="Go live" sub="Choose where your money goes, then switch on." />
+      <StepTitle title="Connect your bank" />
       <Card>
-        <div className="space-y-4">
-          <div className="flex items-center gap-3">
-            <span className={`flex h-7 w-7 items-center justify-center rounded-full text-sm ${chosen ? "bg-ok text-white" : "bg-surface-2"}`}>{chosen ? "✓" : "1"}</span>
-            <div className="flex-1">
-              {chosen ? (
-                <span className="text-sm">
-                  Will be paid to <span className="font-mono">{shortHex(chosen)}</span>
-                  <button onClick={() => (picked ? setPicked(null) : disconnectWallet())} className="ml-2 text-xs text-muted underline hover:text-foreground">
-                    change
-                  </button>
-                </span>
-              ) : wrongChain ? (
-                <div className="flex flex-wrap items-center gap-3">
-                  <Button variant="warn" onClick={() => switchChain({ chainId: CHAIN.id })}>
-                    Switch to {CHAIN_NAME}
-                  </Button>
-                  <span className="font-mono text-xs text-muted">{address && shortHex(address)}</span>
-                  <button onClick={disconnectWallet} className="text-xs text-muted underline hover:text-foreground">
-                    Disconnect wallet
-                  </button>
-                </div>
-              ) : (
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button onClick={() => connectors[0] && connect({ connector: connectors[0], chainId: CHAIN.id })} disabled={isPending}>
-                    {isPending ? "Check MetaMask…" : "Connect wallet"}
-                  </Button>
-                  <span className="text-xs text-muted">or</span>
-                  <input
-                    value={manual}
-                    onChange={(e) => setManual(e.target.value.trim())}
-                    placeholder="paste an address 0x…"
-                    className="w-56 rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs outline-none focus:border-accent"
-                  />
-                  {/^0x[0-9a-fA-F]{40}$/.test(manual) && (
-                    <Button variant="ghost" onClick={() => setPicked(manual)}>
-                      Use
-                    </Button>
-                  )}
-                </div>
-              )}
-              {connectError && !chosen && <p className="mt-2 text-xs text-bad">{connectError.message}</p>}
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-2 text-sm">2</span>
-            <Button variant="ok" onClick={doActivate} disabled={!chosen}>
-              Go live
+        <div className="flex flex-col items-center gap-6 py-6 text-center">
+          <span className="flex items-center gap-3 text-xl font-semibold">
+            <svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true">
+              <rect width="24" height="24" rx="6" fill="#3a5ecf" />
+              <path d="M5 10.5 12 6l7 4.5M7 11v6M10.3 11v6M13.7 11v6M17 11v6M5.5 18h13" stroke="white" strokeWidth="1.6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+            Partner Bank
+          </span>
+          {!bank ? (
+            <Button
+              disabled={busy !== null}
+              onClick={async () => {
+                setBusy("connect");
+                setError(null);
+                try {
+                  const t = await api.getTreasury(DEMO_SELLER.id);
+                  setBank({ wallet: t.wallet_address });
+                } catch (e) {
+                  setError(String(e));
+                } finally {
+                  setBusy(null);
+                }
+              }}
+              className="px-6 py-3 text-base"
+            >
+              {busy === "connect" ? "Connecting…" : "Connect your Partner Bank account"}
             </Button>
-          </div>
+          ) : (
+            <>
+              <div className="animate-fade-in rounded-xl bg-surface-2 px-6 py-4">
+                <div className="font-medium">✓ {DEMO_SELLER.name} Ltd · Business account</div>
+                <div className="mt-1 font-mono text-sm text-muted">Paid to {shortHex(bank.wallet)}</div>
+              </div>
+              <Button
+                variant="ok"
+                disabled={busy !== null}
+                onClick={async () => {
+                  setBusy("live");
+                  setError(null);
+                  try {
+                    await api.setWallet(bank.wallet);
+                    await api.activate();
+                    setLive(true);
+                  } catch (e) {
+                    setError(String(e));
+                  } finally {
+                    setBusy(null);
+                  }
+                }}
+                className="px-8 py-3 text-base"
+              >
+                {busy === "live" ? "Going live…" : "Go live"}
+              </Button>
+            </>
+          )}
+          {error && <p className="text-sm text-bad">{error}</p>}
         </div>
-        {error && <p className="mt-3 text-sm text-bad">{error}</p>}
       </Card>
     </>
   );

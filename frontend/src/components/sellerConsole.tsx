@@ -321,3 +321,86 @@ export function Treasury({ sellerId, onError }: { sellerId: string; onError: (e:
     </div>
   );
 }
+
+// ---- Simple pricing (Doubloon seller account) -------------------------------------------------------------
+// The seller sets one price per size; the range agents see follows from it. Saved and put in force at once.
+
+const SIMPLE_SIZES: [Granularity, string][] = [
+  ["fact", "One figure"],
+  ["table", "A table"],
+  ["section", "A full section"],
+  ["dataset_slice", "A dataset slice"],
+];
+
+export function SimplePricing({ sellerId, onError }: { sellerId: string; onError: (e: string) => void }) {
+  const [policy, setPolicy] = useState<PricingPolicy | null>(null);
+  const [prices, setPrices] = useState<Record<Granularity, number> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    api.getPricingPolicy(sellerId).then(
+      (p) => {
+        setPolicy(p);
+        setPrices({ ...p.reference });
+      },
+      (e) => onError(String(e)),
+    );
+  }, [sellerId, onError]);
+
+  if (!policy || !prices) return null;
+  const changed = SIMPLE_SIZES.some(([g]) => prices[g] !== policy.reference[g]);
+
+  return (
+    <div className="max-w-2xl rounded-2xl border border-border bg-surface shadow-sm">
+      <ul className="divide-y divide-border/70">
+        {SIMPLE_SIZES.map(([g, label]) => (
+          <li key={g} className="flex items-center gap-4 px-6 py-4">
+            <span className="flex-1 text-lg">{label}</span>
+            <span className="hidden text-sm text-muted sm:inline">
+              {(prices[g] * policy.floor_pct).toFixed(2)} – {(prices[g] * policy.ceiling_pct).toFixed(2)}
+            </span>
+            <label className="flex items-center gap-2">
+              <input
+                type="number"
+                min="0.01"
+                step="0.01"
+                value={prices[g]}
+                onChange={(e) => {
+                  setSaved(false);
+                  setPrices({ ...prices, [g]: Number(e.target.value) });
+                }}
+                className="w-28 rounded-xl border border-border bg-surface px-3 py-2 text-right text-lg tabular-nums outline-none focus:border-accent"
+                aria-label={`${label} price`}
+              />
+              <span className="text-muted">USDC</span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="flex items-center justify-end gap-4 border-t border-border px-6 py-4">
+        {saved && <span className="animate-fade-in text-ok">✓ Saved</span>}
+        <button
+          disabled={busy || !changed || SIMPLE_SIZES.some(([g]) => !(prices[g] > 0))}
+          onClick={async () => {
+            setBusy(true);
+            try {
+              await api.putPricingPolicy(sellerId, { ...policy, reference: prices });
+              const p = await api.confirmPricingPolicy(sellerId);
+              setPolicy(p);
+              setPrices({ ...p.reference });
+              setSaved(true);
+            } catch (e) {
+              onError(String(e));
+            } finally {
+              setBusy(false);
+            }
+          }}
+          className="rounded-xl bg-accent px-6 py-2.5 font-medium text-white hover:brightness-110 disabled:opacity-40"
+        >
+          {busy ? "Saving…" : "Save"}
+        </button>
+      </div>
+    </div>
+  );
+}
