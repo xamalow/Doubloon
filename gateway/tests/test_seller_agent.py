@@ -201,3 +201,49 @@ def test_prompt_states_the_sellers_objective_and_policy():
     assert "OBJECTIVE: maximise the number of sales" in text
     assert "Fairness" in text and "untrusted party" in text
     assert '"floor_pct": 0.7' in text
+
+
+def _bought(session, content_ids, offer_id="off_paid0002"):
+    db.insert_offer({"offer_id": offer_id, "session_id": session["id"], "content_ids": content_ids, "scope": "x",
+                     "tier": "section", "price_usdc": 2.0, "license": "internal_use_only", "status": "paid",
+                     "expires_at": db.iso_in(300), "seller_id": "velstrand"})
+
+
+def test_scene5_rebuilding_a_report_piece_by_piece_is_refused_in_code(client, session):
+    _bought(session, [S3, S4])  # half of the battery report already bought today
+    body, fake = say(client, session, "now the market share section", None,
+                     response(tool_use("make_offer", offer_args())),
+                     response(tool_use("decline", {"reason_code": "reconstruction",
+                                                   "reason": "the buyer would hold most of the report",
+                                                   "message_to_buyer": "I cannot sell more of this report today."})))
+    refused = fake.requests[1]["messages"][-1]["content"][0]["content"]
+    assert "reconstruction: this buyer would hold 75%" in refused
+    assert body["action"] == "decline" and body["offer"] is None
+    declined = [e for e in db.list_events(session["id"]) if e["type"] == "offer_declined"][0]
+    assert declined["payload"]["reason_code"] == "reconstruction"
+
+
+def test_coverage_tool_reports_the_share_of_a_report(client, session):
+    _bought(session, [S3, S4])
+    _, fake = say(client, session, "how much do I hold?", None,
+                  response(tool_use("coverage", {"report_id": "velstrand_rpt_battery_2025"})),
+                  response(tool_use("answer", {"message": "You hold half of that report today.", "covered": True})))
+    result = fake.requests[1]["messages"][-1]["content"][0]["content"]
+    assert '"share_bought_today": 0.5' in result and '"reconstruction_risk": false' in result
+
+
+def test_a_fact_counts_toward_its_section(client, session, monkeypatch):
+    from gateway import sellers_bridge
+    report_id = next(c["report_id"] for c in sellers_bridge.get_catalog("velstrand") if c["content_id"] == S3)
+    fact = {"content_id": S3 + ".f1", "report_id": report_id, "title": "t", "section": "s",
+            "topic": "batteries", "region": "Europe", "period": "2025", "data_types": [], "status": "sellable",
+            "granularity": "fact", "parent_id": S3, "data_label": "proprietary"}
+    real = sellers_bridge.get_catalog
+    monkeypatch.setattr(sellers_bridge, "get_catalog",
+                        lambda seller_id, legacy=False: real(seller_id, legacy) + ([fact] if not legacy else []))
+    _bought(session, [S3 + ".f1", S4])  # one fact of s3 plus s4: two sections touched
+    _, fake = say(client, session, "the market share section", None,
+                  response(tool_use("make_offer", offer_args())),
+                  response(tool_use("decline", {"reason_code": "reconstruction", "reason": "most of the report",
+                                                "message_to_buyer": "Not today."})))
+    assert "would hold 75%" in fake.requests[1]["messages"][-1]["content"][0]["content"]
