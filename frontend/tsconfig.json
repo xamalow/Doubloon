@@ -35,8 +35,7 @@
     ".next/types/**/*.ts",
     ".next-seller/types/**/*.ts",
     ".next-bank/types/**/*.ts",
-    ".next-live/types/**/*.ts",
-    ".next-business/types/**/*.ts"
+    ".next-live/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"

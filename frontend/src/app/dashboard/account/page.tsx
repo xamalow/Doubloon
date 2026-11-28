@@ -1,13 +1,13 @@
 "use client";
 
-// Doubloon seller account: the seller's business account at WeBank, where every sale is paid. Shown like a bank
-// account (balance, revenue, transactions, split), clearly connected to WeBank.
+// Doubloon by WeBank, the seller's account: its WeBank business account, where every sale is paid, shown right here
+// like a bank account (balance, revenue, transactions, split).
 import { useCallback, useEffect, useState } from "react";
 import { AnimatedBalance, ProofLink } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import { WeBankLogo } from "@/components/shells";
 import * as api from "@/lib/client";
-import { BUSINESS_APP_URL, DEMO_SELLER } from "@/lib/config";
+import { DEMO_SELLER } from "@/lib/config";
 import type { SellerTreasury } from "@/lib/types";
 import { useEventStream } from "@/lib/useEventStream";
 
@@ -33,18 +33,12 @@ export default function AccountPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <h1 className="text-3xl font-semibold tracking-tight">Account</h1>
-        <a
-          href={BUSINESS_APP_URL ? `${BUSINESS_APP_URL}/business` : "/business"}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2.5 shadow-sm transition hover:border-accent"
-        >
+        <span className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2.5 shadow-soft">
           <WeBankLogo height={22} />
           <span className="flex items-center gap-1.5 text-sm text-ok">
             <span className="size-2 rounded-full bg-ok" /> Connected
           </span>
-          <span className="text-muted">↗</span>
-        </a>
+        </span>
       </div>
       {error && <p className="rounded-xl bg-bad/10 px-4 py-3 text-sm break-all text-bad">{error}</p>}
 
