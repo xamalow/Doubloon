@@ -13,6 +13,13 @@
   --bad: #dc2626;
 }
 
+/* Partner Bank (simulated): the bank's own brand, distinct from Doubloon's blue. */
+.theme-bank {
+  --background: #f4f6f5;
+  --surface-2: #eef2f0;
+  --accent: #0f6b5c;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-surface: var(--surface);

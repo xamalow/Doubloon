@@ -1,32 +1,63 @@
-# Frontend (P4)
+# Frontend (W4)
 
-Next.js app for the publisher onboarding, the live view and the publisher dashboard.
+One Next.js codebase, three demo apps, one server each:
+
+| App | Port | Who it is for | Screens |
+|---|---|---|---|
+| **Partner Bank (simulated)** | 3001 | Li, the bank's customer | Accounts and recent activity, her AI agent, the approval page, account setup |
+| **Doubloon** | 3000 | A seller (Velstrand Research) | Original home, onboarding of the website, dashboard (sales, pricing policy, treasury, data) |
+| **Doubloon network, live** | 3002 | The audience | The live view: the agents' reasoning, negotiation, the bank's checks, settlement, the answer |
+
+`NEXT_PUBLIC_APP` (`bank`, `seller`, `live`) picks the app: its header, its brand and the routes it serves (`src/middleware.ts`; other routes redirect to its home). Without it (`all`), one server serves every screen, for development.
 
 ## Run
 
 ```bash
 cd frontend
 npm install
-cp .env.example .env.local   # optional
-npm run dev                  # http://localhost:3000
+
+# The three apps on the real gateway (NEXT_PUBLIC_GATEWAY_URL, default http://localhost:8000)
+npm run demo
+
+# The three apps with no backend: scripted mock data shared by the three apps
+npm run demo:mock
+
+# One app at a time
+npm run dev:bank      # :3001
+npm run dev:seller    # :3000
+npm run dev:live      # :3002
+
+# Every screen in one server (development)
+npm run dev           # :3000
 ```
 
-With `NEXT_PUBLIC_GATEWAY_URL` empty, every screen runs on mock data and a "mock data" badge shows in the nav. Set it to the gateway (for example `http://localhost:8000`) to use the real endpoints and `GET /events/stream`.
+- **Mock mode** (`npm run demo:mock`): the live app holds the mock state and its event stream (`src/app/api/mock`), and the bank and seller apps connect to it (`NEXT_PUBLIC_MOCK_RELAY`). A mission played in the live view shows up in the bank account, and reloading a page keeps the state. Every screen shows a "mock data" badge; hashes are fake.
+- **Real backend**: the gateway must allow the three origins (`CORS_ORIGINS=http://localhost:3000,http://localhost:3001,http://localhost:3002`) and passkeys must use the bank app's origin (`WEBAUTHN_ORIGIN=http://localhost:3001`). The MCP connector's approval links point to the bank app (`DOUBLOON_FRONTEND_URL=http://localhost:3001`).
+- Each app builds into its own folder (`.next-bank`, `.next-seller`, `.next-live`), so the three servers run side by side.
 
 ## Screens
 
-| Route | What it shows | Endpoints used |
+| App | Route | What it shows |
 |---|---|---|
-| `/onboarding` | URL and scan animation (scan events), catalog review, rules to tiers, MetaMask on Base Sepolia, Activate | `POST /publisher/scan`, `GET/PATCH /publisher/catalog`, `PUT /publisher/rules`, `POST /publisher/rules/confirm`, `POST /publisher/wallet`, `POST /publisher/activate` |
-| `/live` | Three columns from the event stream, clickable JSON payloads, explorer links, on-chain balances, approval button, mission and budget | `GET /events/stream`, `POST /buyer/run`, `POST /buyer/approve`, `GET /balance/{address}`, `GET /.well-known/ai-data.json` |
-| `/dashboard` | Revenue, requests, transactions, audit per sale | `GET /publisher/stats`, `GET /transactions`, `GET /audit/{offer_id}` |
+| Bank | `/` (`/bank`) | Greeting, current account, the AI agent wallet in one card (balance, spent today), recent activity mixing bank movements and the agent's purchases, pending approvals |
+| Bank | `/bank/agent` | The agent's wallet per rail, spent today against the budget, its limits in plain words, pending approvals, every purchase with its transaction |
+| Bank | `/bank/approve/[approval_id]` | The request (seller, item, price band, justification), approve or reject, passkey above the threshold; the link the AI assistant shows |
+| Bank | `/bank/setup` | Team setup before a demo: KYC/KYB, agent wallet, top-ups, mandate, connector token for the AI assistant, passkey, revoke |
+| Seller | `/` | Doubloon's product page for sellers |
+| Seller | `/onboarding` | Scan the website, review the catalog, plain-language prices, wallet, go live |
+| Seller | `/dashboard` | Sales with their audit trail; pricing policy (range, levers, split); treasury; data files |
+| Live | `/` (`/live`) | One card per mission: plan, directory comparison, one thread per seller (price band, counters, refusals, website middleware, bank checks, settlement and split), the cited answer; bank and website activity; a mission launcher as a backup |
+| all only | `/directory`, `/audit`, `/seller` | Kept for development, not part of the demo |
 
 ## Code map
 
-- `src/lib/types.ts` copies the shared contracts. Keep it in sync with `/shared/schemas.py`.
-- `src/lib/api.ts` is the only place that knows request and response bodies. When P2 or P3 freeze a body, adjust it here.
-- `src/lib/mocks.ts` and `src/lib/mockBus.ts` hold the fake data and the scripted event sequences (0.10 sale, 2.00 sale with approval, security refusals).
-- `src/lib/useEventStream.ts` reads the SSE stream, or the mock bus.
+- `src/lib/types.ts` mirrors the backend contracts (CLAUDE.md section 4).
+- `src/lib/api.ts` is the only place that knows request and response bodies; each function has a mock branch.
+- `src/lib/client.ts` is what screens import: `api.ts` unchanged, or, with a mock relay, the same calls run on the relay server.
+- `src/lib/networkMocks.ts`, `src/lib/networkScripts.ts`, `src/lib/mocks.ts` and `src/lib/mockBus.ts` hold the fake data and the scripted scenes.
+- `src/lib/useEventStream.ts` reads `GET /events/stream`, the relay's stream, or the in-tab mock bus.
+- `src/components/shells.tsx` (headers and footers of the three apps), `network.tsx`, `networkLive.tsx`, `sellerConsole.tsx`.
+- `scripts/demo-apps.mjs` starts the three apps.
 
 ## Assumptions to confirm with P2 and P3
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { GATEWAY_URL, USE_MOCKS } from "./config";
+import { GATEWAY_URL, MOCK_RELAY, USE_MOCKS } from "./config";
 import { mockHistory, subscribeMock } from "./mockBus";
 import type { AppEvent } from "./types";
 
@@ -9,8 +9,10 @@ import type { AppEvent } from "./types";
 // With afterId, the gateway first replays the stored events after that id, so leaving the page and coming
 // back keeps the story on screen. Without it, only new events arrive.
 export function useEventStream(onEvent?: (e: AppEvent) => void, afterId?: number) {
-  const [events, setEvents] = useState<AppEvent[]>(() => (USE_MOCKS ? mockHistory() : []));
-  const [connected, setConnected] = useState(USE_MOCKS);
+  // With a mock relay, events come from the relay server (shared by the three demo apps), not this tab.
+  const local = USE_MOCKS && !MOCK_RELAY;
+  const [events, setEvents] = useState<AppEvent[]>(() => (local ? mockHistory() : []));
+  const [connected, setConnected] = useState(local);
 
   useEffect(() => {
     const push = (e: AppEvent) => {
@@ -18,9 +20,10 @@ export function useEventStream(onEvent?: (e: AppEvent) => void, afterId?: number
       onEvent?.(e);
     };
 
-    if (USE_MOCKS) return subscribeMock(push);
+    if (local) return subscribeMock(push);
 
-    const es = new EventSource(`${GATEWAY_URL}/events/stream${afterId !== undefined ? `?after_id=${afterId}` : ""}`);
+    const url = USE_MOCKS ? `${MOCK_RELAY}/stream` : `${GATEWAY_URL}/events/stream${afterId !== undefined ? `?after_id=${afterId}` : ""}`;
+    const es = new EventSource(url);
     es.onopen = () => setConnected(true);
     es.onerror = () => setConnected(false); // EventSource reconnects by itself
     es.onmessage = (msg) => {

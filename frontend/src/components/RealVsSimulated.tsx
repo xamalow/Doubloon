@@ -25,8 +25,8 @@ export const REAL_VS_SIMULATED: Record<Key, { component: string; real: string; s
 
 const BY_SCREEN: [string, Key[]][] = [
   ["/bank/approve", ["approvals", "bank", "usdc"]],
+  ["/bank/agent", ["wallets", "usdc", "ecny", "bank"]],
   ["/bank", ["bank", "kyc", "wallets", "kya", "accounts", "ecny", "approvals"]],
-  ["/buyer", ["wallets", "usdc", "ecny", "bank"]],
   ["/live", ["agents", "kya", "approvals", "usdc", "ecny", "split", "sellers"]],
   ["/directory", ["sellers", "kyc"]],
   ["/seller", ["sellers", "wallets", "split", "ecny"]],

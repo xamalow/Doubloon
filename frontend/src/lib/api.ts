@@ -1,7 +1,7 @@
 // Client for the gateway endpoints (see gateway/README.md and the gateway's /docs).
 // Request and response bodies are not frozen yet; every assumption about a body
 // shape lives in this file so plugging the real gateway only touches here.
-import { BUYER_WALLET, FRONTEND_URL, GATEWAY_URL, MCP_HTTP_URL, USE_MOCKS } from "./config";
+import { BANK_APP_URL, BUYER_WALLET, FRONTEND_URL, GATEWAY_URL, MCP_HTTP_URL, USE_MOCKS } from "./config";
 import { emitMock, mockHistory, playScript, subscribeMock } from "./mockBus";
 import { PASSKEY_THRESHOLD_VARIANT, PASSKEY_VARIANT, missionScenes, onboardingScene, webScene } from "./networkScripts";
 import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
@@ -278,7 +278,8 @@ const bankEvent = (type: string, summary: string, payload: Record<string, unknow
 const net = {
   customers: new Map<string, BankCustomer>([[DEMO_CUSTOMER.customer_id, structuredClone(DEMO_CUSTOMER)]]),
   agents: new Map<string, BankAgent>([[DEMO_AGENT.agent_id, structuredClone(DEMO_AGENT)]]),
-  wallets: new Map<string, Record<Rail, number>>([[DEMO_AGENT.agent_id, { usdc_base: 5, dcny_base: 36 }]]),
+  // Topped up with 5 USDC and 36 dCNY, minus the two purchases of MOCK_SPENDING.
+  wallets: new Map<string, Record<Rail, number>>([[DEMO_AGENT.agent_id, { usdc_base: 4.55, dcny_base: 34.2 }]]),
   spent: new Map<string, number>([[DEMO_AGENT.agent_id, 0.7]]), // the two purchases of MOCK_SPENDING
   accounts: new Map<string, CustomerAccount>([
     [DEMO_CUSTOMER.customer_id, { customer_id: DEMO_CUSTOMER.customer_id, balance: 250, movements: [{ ts: "2026-11-27T10:00:00Z", kind: "deposit", amount: 250, note: "Opening deposit (simulated fiat)" }] }],
@@ -603,7 +604,8 @@ export async function getStatement(customerId: string, month: string): Promise<S
 
 // ---- Bank: approvals and passkeys (4.6.3) ---------------------------------------
 
-export const approveUrl = (approvalId: string) => `${FRONTEND_URL}/bank/approve/${approvalId}`;
+// The approval page lives in the bank app.
+export const approveUrl = (approvalId: string) => `${BANK_APP_URL || FRONTEND_URL}/bank/approve/${approvalId}`;
 
 // Stores a pending approval in the mock bank; the scripted scene emits approval_requested itself.
 function mockStoreApproval(over: Partial<ApprovalRequest> = {}): ApprovalRequest {

@@ -5,7 +5,7 @@
 import { useEffect, useState } from "react";
 import { RailBadge, SimulatedTag } from "@/components/network";
 import { Button, Card } from "@/components/ui";
-import * as api from "@/lib/api";
+import * as api from "@/lib/client";
 import { DEMO_MISSION } from "@/lib/networkMocks";
 import type { DirectoryResult, DirectorySeller, Granularity } from "@/lib/types";
 
