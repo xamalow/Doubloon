@@ -209,3 +209,10 @@ def test_an_as_of_column_dates_each_slice(owner_client, northmere):
 def test_without_an_as_of_column_the_period_dates_the_slice(owner_client, qiaolin):
     _upload(owner_client, "qiaolin", "y.csv", b"year,supplier,price\n2025,Lumacell,94.8\n")
     assert registry.get_item("qiaolin", "qiaolin_y#lumacell.2025")["as_of"] == "2025-12-31"
+
+
+def test_catalog_review_list_is_owner_only(owner_client, remote_client, qiaolin):
+    _upload(owner_client, "qiaolin", "gba_battery_exports.csv", CSV.encode())
+    assert remote_client.get("/s/qiaolin/publisher/catalog").status_code == 403
+    assert remote_client.get("/publisher/catalog").status_code == 403
+    assert owner_client.get("/s/qiaolin/publisher/catalog").status_code == 200

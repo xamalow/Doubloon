@@ -2,14 +2,14 @@
 
 Single publisher (legacy, seller velstrand):
 POST  /publisher/scan                   crawl a URL and build the catalog
-GET   /publisher/catalog                full catalog with statuses
+GET   /publisher/catalog                full catalog with statuses, owner only
 PATCH /publisher/catalog/{content_id}   set sellable, free or excluded
 GET   /publisher/catalog/{content_id}/preview   raw text, owner only
 
 Per seller (W1-02):
 POST  /s/{seller_id}/publisher/scan                      crawl the seller's website (owner only)
 POST  /s/{seller_id}/publisher/upload                    multipart file: CSV dataset or PDF report (owner only)
-GET   /s/{seller_id}/publisher/catalog                   the seller's catalog metadata
+GET   /s/{seller_id}/publisher/catalog                   the seller's catalog metadata (owner only)
 PATCH /s/{seller_id}/publisher/catalog/{content_id}      set sellable, free or excluded (owner only)
 GET   /s/{seller_id}/publisher/catalog/{content_id}/preview   raw text (owner only)
 
@@ -75,7 +75,7 @@ def scan(req: ScanRequest, background_tasks: BackgroundTasks):
     return _start_scan(url, lambda: catalog.run_scan(url), background_tasks, req.wait)
 
 
-@legacy_router.get("/catalog")
+@legacy_router.get("/catalog", dependencies=[Depends(publisher_only)])
 def get_catalog():
     # source_url is added here only: it is for the publisher's review screen, never in the Sales agent's view
     sources = store.get_sources()
@@ -146,7 +146,7 @@ async def upload(
         raise HTTPException(413 if "larger than" in str(err) else 400, str(err))
 
 
-@seller_router.get("/catalog")
+@seller_router.get("/catalog", dependencies=[Depends(publisher_only)])
 def seller_catalog(seller_id: str, status: Optional[Literal["sellable", "free", "excluded"]] = None):
     _seller(seller_id)
     return registry.get_catalog(seller_id, status)

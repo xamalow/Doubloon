@@ -81,7 +81,7 @@ Owner routes (loopback, or `X-Owner-Token` = `PUBLISHER_OWNER_TOKEN`), in `gatew
 ```
 POST  /s/{seller_id}/publisher/scan     {"url": "...", "wait": false}   crawl the website (robots, SSRF-safe)
 POST  /s/{seller_id}/publisher/upload   multipart: file, title?, topic?, region?, data_label?, slice_by?
-GET   /s/{seller_id}/publisher/catalog?status=
+GET   /s/{seller_id}/publisher/catalog?status=                        review list, excluded items included
 PATCH /s/{seller_id}/publisher/catalog/{content_id}   {"status": "sellable" | "free" | "excluded"}
 GET   /s/{seller_id}/publisher/catalog/{content_id}/preview          raw text, owner only
 ```
