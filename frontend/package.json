@@ -12,6 +12,7 @@
     "dev:live": "NEXT_PUBLIC_APP=live NEXT_DIST_DIR=.next-live next dev -p 3002",
     "demo": "node scripts/demo-apps.mjs",
     "demo:mock": "node scripts/demo-apps.mjs --mock",
+    "demo:public": "node scripts/demo-apps.mjs --public",
     "dev:business": "NEXT_PUBLIC_APP=business NEXT_DIST_DIR=.next-business next dev -p 3003"
   },
   "dependencies": {

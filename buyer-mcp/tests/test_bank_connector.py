@@ -203,7 +203,8 @@ def test_no_tool_lets_the_model_approve():
             return (await client.list_tools()).tools
     bank = asyncio.run(tools(False))
     names = {t.name for t in bank}
-    assert names == {"search_sellers", "search_data", "ask_seller", "counter_offer", "buy", "check_approval", "wallet_status"}
+    assert names == {"search_sellers", "search_data", "ask_seller", "counter_offer", "buy", "check_approval", "wallet_status",
+                     "research", "research_status"}  # research: delegate to Doubloon's buyer agent (W3)
     assert not any(n.startswith("approve") or n.endswith("approve") for n in names)
     for t in bank:
         props = set((t.input_schema or {}).get("properties", {}))

@@ -9,7 +9,13 @@
 import { spawn } from "node:child_process";
 
 const mock = process.argv.includes("--mock");
-const gateway = process.env.NEXT_PUBLIC_GATEWAY_URL || "http://localhost:8000";
+// --public: the apps are served on https://<app>.<domain> through the Cloudflare tunnel (behind Cloudflare Access).
+// The browser then calls the gateway on the app's own origin (/gw/..., proxied by next.config.ts to the local
+// gateway), so the gateway itself is never published.
+const publicMode = process.argv.includes("--public");
+const domain = process.env.DOUBLOON_DOMAIN || "doubloonhq.com";
+const gateway = publicMode ? "/gw" : process.env.NEXT_PUBLIC_GATEWAY_URL || "http://localhost:8000";
+const appUrl = (name, port) => (publicMode ? `https://${name}.${domain}` : `http://localhost:${port}`);
 const apps = [
   { app: "seller", port: 3000 },
   { app: "bank", port: 3001 },
@@ -17,10 +23,11 @@ const apps = [
   { app: "business", port: 3003 },
 ];
 const shared = {
-  NEXT_PUBLIC_BANK_APP_URL: "http://localhost:3001",
-  NEXT_PUBLIC_SELLER_APP_URL: "http://localhost:3000",
-  NEXT_PUBLIC_LIVE_APP_URL: "http://localhost:3002",
-  NEXT_PUBLIC_BUSINESS_APP_URL: "http://localhost:3003",
+  NEXT_PUBLIC_BANK_APP_URL: appUrl("bank", 3001),
+  NEXT_PUBLIC_SELLER_APP_URL: appUrl("app", 3000),
+  NEXT_PUBLIC_LIVE_APP_URL: appUrl("live", 3002),
+  NEXT_PUBLIC_BUSINESS_APP_URL: appUrl("business", 3003),
+  ...(publicMode ? { NEXT_PUBLIC_MCP_URL: `https://mcp.${domain}/mcp`, NEXT_PUBLIC_FRONTEND_URL: appUrl("app", 3000) } : {}),
   ...(mock
     ? { NEXT_PUBLIC_USE_MOCKS: "true", NEXT_PUBLIC_GATEWAY_URL: "", NEXT_PUBLIC_MOCK_RELAY: "http://localhost:3002/api/mock" }
     : { NEXT_PUBLIC_USE_MOCKS: "false", NEXT_PUBLIC_GATEWAY_URL: gateway, NEXT_PUBLIC_MOCK_RELAY: "" }),

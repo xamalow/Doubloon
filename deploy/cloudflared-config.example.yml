@@ -1,0 +1,22 @@
+# Cloudflare tunnel of the public demo (copy to ~/.cloudflared/config.yml, fill the tunnel id).
+# The gateway (port 8000) is NEVER published: the apps reach it through their own server (/gw/...).
+# bank, app, live and business MUST be behind Cloudflare Access first (Zero Trust > Access > Applications):
+# through the tunnel every request comes from this machine, and the local owner rule would treat it as the owner.
+tunnel: <tunnel-id>
+credentials-file: /Users/<you>/.cloudflared/<tunnel-id>.json
+ingress:
+  - hostname: mcp.doubloonhq.com        # MCP connector with OAuth: public on purpose, every call needs a bank token
+    service: http://localhost:8020
+    originRequest:
+      httpHostHeader: localhost:8020
+  - hostname: velstrand.doubloonhq.com  # the demo seller's website with its middleware: public on purpose
+    service: http://localhost:8001
+  - hostname: bank.doubloonhq.com       # Partner Bank app: behind Cloudflare Access
+    service: http://localhost:3001
+  - hostname: app.doubloonhq.com        # Doubloon seller app: behind Cloudflare Access
+    service: http://localhost:3000
+  - hostname: live.doubloonhq.com       # live view: behind Cloudflare Access
+    service: http://localhost:3002
+  - hostname: business.doubloonhq.com   # business app: behind Cloudflare Access
+    service: http://localhost:3003
+  - service: http_status:404
