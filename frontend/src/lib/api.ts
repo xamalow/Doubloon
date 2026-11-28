@@ -278,7 +278,7 @@ const net = {
   customers: new Map<string, BankCustomer>([[DEMO_CUSTOMER.customer_id, structuredClone(DEMO_CUSTOMER)]]),
   agents: new Map<string, BankAgent>([[DEMO_AGENT.agent_id, structuredClone(DEMO_AGENT)]]),
   wallets: new Map<string, Record<Rail, number>>([[DEMO_AGENT.agent_id, { usdc_base: 5, dcny_base: 36 }]]),
-  spent: new Map<string, number>([[DEMO_AGENT.agent_id, 0]]),
+  spent: new Map<string, number>([[DEMO_AGENT.agent_id, 0.7]]), // the two purchases of MOCK_SPENDING
   accounts: new Map<string, CustomerAccount>([
     [DEMO_CUSTOMER.customer_id, { customer_id: DEMO_CUSTOMER.customer_id, balance: 250, movements: [{ ts: "2026-11-27T10:00:00Z", kind: "deposit", amount: 250, note: "Opening deposit (simulated fiat)" }] }],
   ]),

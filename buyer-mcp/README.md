@@ -11,7 +11,7 @@ The old mode, with a buyer key in `.env`, stays available behind `MCP_LEGACY_KEY
 | `search_sellers(question)` | Searches the directory (`GET /directory/search`): sellers, items, published price ranges. Never figures. Alias: `search_data`. |
 | `ask_seller(seller_id, message)` | On first use per seller, gets a KYA badge from the bank (`POST /bank/credentials`) and opens a session with it (`POST /s/{seller_id}/session/badge`), then sends the message. Returns the seller's reply and, if any, the offer with the mandate's verdict (`within_mandate`, `needs_approval_in_assistant`, `needs_passkey_approval`, `above_cap`...). |
 | `counter_offer(seller_id, offer_id, message)` | Answers an offer the seller made (lower price, smaller scope, question). Returns the seller's reply. |
-| `buy(seller_id, offer_id, rail="usdc_base", justification="")` | Accepts the offer, checks the invoice, asks the bank to pay (`POST /bank/payments/authorize`). Signed (x402) or settled (contract): the data comes back with the receipt and the explorer link. Approval required: see below. Blocked: the bank's reason. |
+| `buy(seller_id, offer_id, rail="usdc_base", justification="")` | Accepts the offer, checks the invoice, asks the bank to pay (`POST /bank/payments/authorize`). Signed (x402): the connector pays the seller with the bank's signature, gets the data and reports the transaction to the bank (`POST /bank/payments/{payment_id}/settled`, best effort). Settled (contract): it fetches the delivery. The data comes back with the receipt and the explorer link. Approval required: see below. Blocked: the bank's reason. |
 | `check_approval(approval_id)` | Reads an approval the user handles on the bank page: pending, rejected, or approved (then the purchase completes). It cannot approve. |
 | `wallet_status()` | The agent's wallet as the bank sees it: balances per rail, mandate, spent and remaining today, recent receipts, approvals waiting. |
 
@@ -21,7 +21,7 @@ There is **no approve tool**: the model can never approve a payment.
 
 Above the mandate's approval threshold (1.00 USDC in the demo), the bank answers `approval_required`. The connector then asks the human **through MCP elicitation**: the app shows a confirmation form (seller, item as described by the seller, price, rail, the agent's justification, approval id) with *approve* or *reject*. The answer comes from the human in the app's UI, not from the model.
 
-- Approve: the connector posts `{decision: "approve", channel: "assistant_elicitation"}` to `POST /bank/approvals/{id}` with its connector token, polls `GET /bank/approvals/{id}`, then completes the purchase.
+- Approve: the connector posts `{decision: "approve", channel: "assistant_elicitation"}` to `POST /bank/approvals/{id}` with its connector token, then reads `GET /bank/approvals/{id}?payment_required=<raw 402 header>`: once approved, the bank signs there and returns the payment under `payment` (`{status: "signed", payment_id, payment_signature}`), and the connector completes the purchase. `check_approval` does the same read after an approval on the bank page.
 - Reject (or decline the form): the connector posts `decision: "reject"`; nothing is paid.
 - Form closed without an answer, an app that does not support elicitation, or an amount above the passkey threshold (5.00 USDC in the demo): `buy` returns `{status: "approval_required", approval_id, approve_url}`. The assistant shows the link (`<DOUBLOON_FRONTEND_URL>/bank/approve/<approval_id>`), the user approves on the bank page (with a passkey above the threshold), and the assistant calls `check_approval`.
 
@@ -56,12 +56,12 @@ python3.11 -m venv .venv
 
 ### Connector token from the bank
 
-On the bank page (`/bank`, "Connect your AI assistant") the owner creates a connector token for the agent (`POST /bank/agents/{agent_id}/connector-token`). It is shown once. It lets the connector ask for badges and payments **for that agent only, within its mandate**; it can never approve above the passkey threshold. Revoking the agent at the bank stops it.
+On the bank page (`/bank`, "Connect your AI assistant") the owner creates a connector token for the agent (`POST /bank/agents/{agent_id}/connector-token`). It is shown once, with the agent it belongs to (`agent_id`). Connector tokens start with `dbn_ct_`; the connector refuses anything else before it reaches the bank. It lets the connector ask for badges and payments **for that agent only, within its mandate**; it can never approve above the passkey threshold. Revoking the agent at the bank stops it.
 
 | Variable | Default | Meaning |
 |---|---|---|
 | `DOUBLOON_CONNECTOR_TOKEN` | (required in stdio mode) | The connector token |
-| `DOUBLOON_AGENT_ID` | | The agent (`agt_...`) the token belongs to. Needed until the bank can tell it from the token (the connector then tries `GET /bank/connector/me`) |
+| `DOUBLOON_AGENT_ID` | | The agent (`agt_...`) the token belongs to, given with the token. The bank has no "who am I" route, so it is required (or the `X-Doubloon-Agent-Id` header in HTTP mode) |
 | `GATEWAY_URL` | `http://127.0.0.1:8000` | Gateway, which also serves the bank API and the directory |
 | `DOUBLOON_FRONTEND_URL` | `http://localhost:3000` | Base of the `approve_url` links |
 | `MCP_HTTP_PORT` | `8020` | Port of the HTTP mode |
@@ -163,12 +163,12 @@ Legacy key mode: answer "yes, go ahead" in chat for the 2.00 purchase (`owner_ap
 .venv/bin/python -m pytest buyer-mcp/tests -q
 ```
 
-`tests/test_bank_connector.py` fakes the bank and the per-seller gateway with an `httpx.MockTransport` and drives the tools through a real in-process MCP client: token refused (stdio and HTTP), elicitation accepted (both elicitation transports), declined or answered reject, closed, client without elicitation, passkey required, bank refusing the assistant's approval, blocked purchase, contract settlement, aliases, no approve tool. `tests/test_connector_guards.py` covers the legacy key mode.
+`tests/test_bank_connector.py` fakes the bank and the per-seller gateway with an `httpx.MockTransport` and drives the tools through a real in-process MCP client: token refused (stdio and HTTP), elicitation accepted (both elicitation transports), declined or answered reject, closed, client without elicitation, passkey required, bank refusing the assistant's approval, blocked purchase, contract settlement (and its 501 until the settlement contract is deployed), settlement report to the bank, aliases, no approve tool. `tests/test_live_bank.py` runs the connector against the real bank router (`gateway.main:app`, in process, chain reads off): approval in the assistant, the bank signs with the agent's custodial key, the settlement lands in the bank's ledger; only the seller side is faked. `tests/test_connector_guards.py` covers the legacy key mode.
 
 `e2e_mcp.py` is the manual real-network check (Base Sepolia, running gateway and bank), never part of the unit suite.
 
 ## Status
 
-Bank mode is built against the contracts of CLAUDE.md 4.5 and 4.6; the bank (W3) and the per-seller gateway routes (W2) are not merged yet, so it is unit tested with fakes only. `e2e_mcp.py` is the check to run once they are.
+Bank mode runs against the live bank routes (`bank/router.py`, tested in process). The per-seller gateway routes (W2) are not merged yet, so the seller side is faked in tests; contract settlement (dCNY rail) answers 501 / `rail_unavailable` until the settlement contract and dCNY token are deployed, and the connector returns that as a clear `unavailable` or `blocked` answer. `e2e_mcp.py` is the real-network check to run once the seller routes are in.
 
 Legacy key mode: tested on a local merge of the four branches with a throwaway wallet: discovery, KYA, Sales agent call, live view events, balance read and the refusal of an offer the seller never made all work. The Sales agent needs a valid `ANTHROPIC_API_KEY` to make offers, and the payment needs a funded wallet, so the paid part (`buy` up to the transaction hash) has not run end to end yet.

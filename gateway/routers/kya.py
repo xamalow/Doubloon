@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import secrets
+from typing import Optional
 
 from eth_account import Account
 from eth_account.messages import encode_defunct
@@ -47,7 +48,12 @@ def challenge(request: Request, identity: AgentIdentity = Depends(agent_identity
 @router.post("/verify", response_model=KyaVerifyOut)
 def verify(body: KyaVerifyIn, request: Request, identity: AgentIdentity = Depends(agent_identity)) -> KyaVerifyOut:
     log_request(request, identity)
+    return verify_agent(body, identity)
 
+
+def verify_agent(body: KyaVerifyIn, identity: AgentIdentity, seller_id: Optional[str] = None) -> KyaVerifyOut:
+    """Wallet-signature KYA. Without `seller_id` (unprefixed routes) the session is a legacy velstrand session;
+    with it, a restricted `wallet` session on that seller (CLAUDE.md 4.5)."""
     challenge_row = db.consume_challenge(body.nonce)
     if not challenge_row:
         raise _reject(identity, "unknown or already used nonce")
@@ -84,8 +90,10 @@ def verify(body: KyaVerifyIn, request: Request, identity: AgentIdentity = Depend
     db.upsert_agent(identity.agent_id, identity.wallet, "verified")
 
     session_id = "ses_" + secrets.token_hex(6)
-    db.insert_session(session_id, identity.agent_id, db.iso_in(config.SESSION_TTL_SECONDS))
-    token = issue_token(identity.agent_id, identity.wallet, session_id)
+    mode = "wallet" if seller_id else "legacy"
+    db.insert_session(session_id, identity.agent_id, db.iso_in(config.SESSION_TTL_SECONDS),
+                      seller_id=seller_id or "velstrand", mode=mode, wallet_address=identity.wallet)
+    token = issue_token(identity.agent_id, identity.wallet, session_id, seller_id=seller_id, mode=mode)
     log_event(session_id, "gateway", "sanctions_screened",
               f"Wallet {identity.wallet[:6]}...{identity.wallet[-4:]} screened: {screening.detail}",
               {"agent_id": identity.agent_id, "check": "kya", **screening.as_payload()})
@@ -93,8 +101,8 @@ def verify(body: KyaVerifyIn, request: Request, identity: AgentIdentity = Depend
     log_event(
         session_id, "gateway", "kya_verified",
         f"Agent {identity.wallet[:6]}...{identity.wallet[-4:]} verified, session token issued",
-        {"agent_id": identity.agent_id, "wallet": identity.wallet, "signer": signer,
-         "signature": body.signature, "session_id": session_id, "token": token,
+        {"agent_id": identity.agent_id, "wallet": identity.wallet, "signer": signer, "seller_id": seller_id or "velstrand",
+         "mode": mode, "signature": body.signature, "session_id": session_id, "token": token,
          "expires_in_s": config.SESSION_TTL_SECONDS},
     )
     return KyaVerifyOut(session_id=session_id, agent_id=identity.agent_id, token=token, session_token=token,
