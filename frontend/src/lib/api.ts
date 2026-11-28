@@ -380,7 +380,9 @@ export async function searchDirectory(q: string, limit = 20): Promise<DirectoryS
 
 export async function getPricingPolicy(sellerId: string): Promise<PricingPolicy> {
   if (USE_MOCKS) return structuredClone(net.policies[sellerId]);
-  return http("GET", `/s/${encodeURIComponent(sellerId)}/pricing`);
+  // {seller_id, policy, published_ranges, draft} (gateway/routers/sellers.py)
+  const r = await http<Raw>("GET", `/s/${encodeURIComponent(sellerId)}/pricing`);
+  return (r.policy ?? r) as PricingPolicy;
 }
 
 // Accepts the 4.3 JSON or plain-language rules; returns the draft to confirm.
@@ -393,8 +395,8 @@ export async function putPricingPolicy(sellerId: string, input: PricingPolicy | 
     emitMock({ session_id: null, actor: "publisher", type: "rules_parsed", summary: `${sellerId}: pricing policy v${draft.version} drafted`, payload: { seller_id: sellerId, version: draft.version } });
     return draft;
   }
-  const res = await http<PricingPolicy | { policy: PricingPolicy }>("PUT", `/s/${encodeURIComponent(sellerId)}/pricing`, input);
-  return "policy" in res ? res.policy : res;
+  const r = await http<Raw>("PUT", `/s/${encodeURIComponent(sellerId)}/pricing`, input);
+  return (r.draft ?? r.policy ?? r) as PricingPolicy;
 }
 
 export async function confirmPricingPolicy(sellerId: string): Promise<PricingPolicy> {
@@ -405,8 +407,8 @@ export async function confirmPricingPolicy(sellerId: string): Promise<PricingPol
     emitMock({ session_id: null, actor: "publisher", type: "rules_confirmed", summary: `${sellerId}: pricing policy v${d.version} in force`, payload: { seller_id: sellerId, version: d.version } });
     return structuredClone(d);
   }
-  const res = await http<PricingPolicy | { policy: PricingPolicy }>("POST", `/s/${encodeURIComponent(sellerId)}/pricing/confirm`);
-  return "policy" in res ? res.policy : res;
+  const r = await http<Raw>("POST", `/s/${encodeURIComponent(sellerId)}/pricing/confirm`);
+  return (r.policy ?? r) as PricingPolicy;
 }
 
 export async function uploadSellerFile(sellerId: string, file: File): Promise<{ items: number }> {

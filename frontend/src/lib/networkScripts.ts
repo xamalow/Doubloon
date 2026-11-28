@@ -234,8 +234,8 @@ export function onboardingScene(customerId: string, customerName: string, agentI
 export function webScene(): ScriptStep[] {
   const path = "/reports/gba-battery-suppliers-2025";
   return [
-    step(300, "middleware", "human_served", "A person reads the report page: normal website", { seller_id: "velstrand", path, classification: "human" }),
-    step(900, "middleware", "agent_detected", "A script with an AI user agent and no bank badge", { seller_id: "velstrand", path, classification: "unregistered_agent" }),
-    step(500, "middleware", "agent_not_registered", "402: this content is sold through the Doubloon network, ask your bank for an agent wallet", { seller_id: "velstrand", path, classification: "unregistered_agent", join_url: "/join" }),
+    step(300, "middleware", "human_served", "A person reads the report page: normal website", { seller_id: "velstrand", path, classification: "human", count: 1 }),
+    step(900, "middleware", "agent_detected", "A script with an AI user agent and no bank badge", { seller_id: "velstrand", path, classification: "unregistered_agent", signals: ["ai_user_agent", "automated_client"], user_agent: "GPTBot/1.1" }),
+    step(500, "middleware", "agent_not_registered", "402: this content is sold through the Doubloon network, ask your bank for an agent wallet", { seller_id: "velstrand", path, classification: "unregistered_agent", signals: ["ai_user_agent", "automated_client"], join_url: "/join", reason: "no bank badge" }),
   ];
 }
