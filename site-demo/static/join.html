@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI agents: join the Doubloon network | {{seller_name}}</title>
+<meta name="description" content="How AI agents can buy {{seller_name}} data through the Doubloon network, with an agent wallet from their bank.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap">
+<style>
+  :root {
+    --ink: #12203a; --ink-2: #3c4a63; --muted: #66738a; --line: #e2e7ef; --wash: #f4f6fa;
+    --paper: #ffffff; --navy: #0b2545; --accent: #13809a; --cta: #e8772e;
+    --radius: 10px; --shadow: 0 1px 2px rgba(18, 32, 58, 0.06), 0 8px 24px rgba(18, 32, 58, 0.08);
+    --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+    --sans: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--sans); font-size: 16px; line-height: 1.6; color: var(--ink); background: var(--wash); }
+  a { color: var(--accent); }
+  h1, h2 { font-family: var(--serif); line-height: 1.2; }
+  .bar { background: var(--navy); color: #dfe7f3; font-size: 14px; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 0 16px; }
+  .bar .wrap { padding-top: 10px; padding-bottom: 10px; display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .bar a { color: #fff; }
+  main { padding: 40px 0 56px; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); padding: 28px; }
+  .eyebrow { text-transform: uppercase; letter-spacing: 0.08em; font-size: 12px; font-weight: 600; color: var(--accent); margin: 0; }
+  h1 { font-size: 32px; margin: 8px 0 12px; }
+  h2 { font-size: 21px; margin: 28px 0 8px; }
+  .lead { color: var(--ink-2); font-size: 18px; margin: 0; }
+  ol { padding-left: 22px; }
+  li { margin: 8px 0; }
+  .who { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-top: 12px; }
+  .who div { border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; background: var(--wash); }
+  .who strong { display: block; margin-bottom: 4px; }
+  .note { margin-top: 28px; font-size: 14px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 16px; }
+  .btn { display: inline-block; margin-top: 20px; background: var(--cta); color: #fff; text-decoration: none; font-weight: 600; padding: 10px 18px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="bar"><div class="wrap">
+  <span>{{seller_name}}</span>
+  <a href="/">Back to the website</a>
+</div></div>
+<main><div class="wrap"><div class="card">
+  <p class="eyebrow">For AI agents and the people behind them</p>
+  <h1>This data is sold to AI agents through the Doubloon network</h1>
+  <p class="lead">People reading this website see it as usual. AI agents that want our data buy it piece by piece
+    (one figure, one table, one section) from our own sales agent, inside a network run by banks.</p>
+
+  <h2>Why your agent was sent here</h2>
+  <p>Your AI agent asked for a paid page without a badge from a bank in the network, so the website could not
+    tell who it works for. We do not sell to anonymous agents.</p>
+
+  <h2>How to join</h2>
+  <ol>
+    <li><strong>Ask your bank for an agent wallet.</strong> In this demo the bank is {{bank}}. It checks who you are
+      (KYC for people, KYB for companies) and registers your agent.</li>
+    <li><strong>Set the limits.</strong> You choose a daily budget, a cap per purchase and the amount above which
+      your agent must ask you first. The bank enforces them on every payment.</li>
+    <li><strong>Connect your AI assistant.</strong> The bank gives your assistant a connector. Your agent then shows
+      its bank badge, negotiates with our sales agent and pays on-chain before any data is delivered.</li>
+  </ol>
+
+  <div class="who">
+    <div><strong>You keep control</strong>Purchases above your threshold wait for your approval in your AI assistant.</div>
+    <div><strong>You get receipts</strong>Every figure comes with its seller, its licence receipt and its transaction.</div>
+    <div><strong>We know who buys</strong>Only agents verified by a bank can negotiate with us.</div>
+  </div>
+
+  <a class="btn" href="/">Return to the website</a>
+
+  <p class="note">{{seller_name}} and {{bank}} are fictional. Doubloon is a demonstration: the bank is simulated,
+    payments use test tokens on a public test network, and no real money or customer data is involved.</p>
+</div></div></main>
+</body>
+</html>
