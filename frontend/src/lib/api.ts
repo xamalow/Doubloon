@@ -737,7 +737,7 @@ export async function runMission(mission: string, agentId: string, rail: Rail): 
   const scene = missionScenes({ sessionId, agentId, mission, rail, spentToday: net.spent.get(agentId) ?? 0 });
   if (scene.approval) {
     const approval = mockStoreApproval({ ...scene.approval, offer: { ...scene.approval.offer!, session_id: sessionId } });
-    scene.before.push({ delay: 300, actor: "bank", type: "approval_requested", summary: "Waiting for the owner, in the AI assistant", payload: { approval_id: approval.approval_id, amount: approval.amount, rail: approval.rail, justification: approval.justification, channel: "assistant_elicitation", approve_url: approveUrl(approval.approval_id) } });
+    scene.before.push({ delay: 300, actor: "bank", type: "approval_requested", summary: "Waiting for the owner, in the AI assistant", payload: { approval_id: approval.approval_id, offer_id: approval.offer.offer_id, seller_id: approval.seller_id, amount: approval.amount, rail: approval.rail, justification: approval.justification, channel: "assistant_elicitation", approve_url: approveUrl(approval.approval_id) } });
     onMockApproval(approval.approval_id, () => void playScript(scene.after, sessionId).then(() => recordMockSpend(agentId, scene.spent)));
     void playScript(scene.before, sessionId);
   } else {
