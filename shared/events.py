@@ -41,6 +41,35 @@ EVENT_TYPES: dict[str, set[str]] = {
     "chain": {"tx_submitted", "tx_confirmed", "balance_changed", "balance_watch_failed"},
 }
 
+
+def _add(actor: str, *types: str) -> None:
+    EVENT_TYPES.setdefault(actor, set()).update(types)
+
+
+# Network build (CLAUDE.md section 6). Each workflow adds types in its own block only.
+
+# W1: sellers, data and web
+_add("gateway", "directory_searched")
+_add("middleware", "agent_detected", "agent_redirected", "agent_not_registered", "human_served")
+
+# W2: gateway, agents and CI
+_add("buyer", "agent_thought", "plan_made", "sellers_compared", "counter_sent", "content_checked", "answer_ready")
+_add("sales_agent", "agent_thought", "offer_countered", "bundle_proposed", "offer_declined")
+_add("gateway", "price_checked", "badge_verified", "badge_rejected")
+_add("system", "llm_usage")
+
+# W3: bank layer, wallets, contracts and payments
+_add(
+    "bank",
+    "kyc_checked", "customer_verified", "agent_created", "agent_registered_onchain", "mandate_set",
+    "topup_done", "withdraw_done", "credential_issued", "agent_revoked",
+    "payment_authorization_requested", "mandate_checked", "compliance_checked", "payment_signed",
+    "payment_blocked", "approval_requested", "approval_decided", "settlement_submitted",
+    "settlement_confirmed", "payout_done", "statement_generated", "audit_anchored",
+)
+
+# W4: frontend, MCP connector, demo and docs
+
 # Payload keys whose values are never shown in the live view.
 SECRET_KEYS = ("private_key", "secret", "api_key", "apikey", "password", "authorization", "token", "jwt")
 MASK = "***masked***"

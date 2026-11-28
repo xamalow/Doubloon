@@ -170,7 +170,28 @@ def _decode(row: sqlite3.Row) -> dict[str, Any]:
     return out
 
 
-_initialized_paths: set[str] = set()
+# Tables owned by other modules (sellers/db.py, bank/db.py, gateway pricing...), registered at import time.
+_EXTRA_SCHEMAS: list[str] = []
+
+# Database file -> number of extra schemas already applied to it. A module imported after the
+# first connection still gets its tables created on the next connection.
+_initialized_paths: dict[str, int] = {}
+
+
+def register_schema(sql: str) -> None:
+    """Register `CREATE TABLE IF NOT EXISTS ...` statements owned by another module."""
+    if sql not in _EXTRA_SCHEMAS:
+        _EXTRA_SCHEMAS.append(sql)
+
+
+def _apply_schemas(conn: sqlite3.Connection, path: str) -> None:
+    applied = _initialized_paths.get(path)
+    if applied is None:
+        conn.executescript(SCHEMA)
+        applied = 0
+    for sql in _EXTRA_SCHEMAS[applied:]:
+        conn.executescript(sql)
+    _initialized_paths[path] = len(_EXTRA_SCHEMAS)
 
 
 def get_connection() -> sqlite3.Connection:
@@ -185,9 +206,8 @@ def get_connection() -> sqlite3.Connection:
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
-    if str(path) not in _initialized_paths:
-        conn.executescript(SCHEMA)
-        _initialized_paths.add(str(path))
+    if _initialized_paths.get(str(path)) != len(_EXTRA_SCHEMAS):
+        _apply_schemas(conn, str(path))
     return conn
 
 
@@ -206,8 +226,11 @@ def connect() -> Iterator[sqlite3.Connection]:
 
 
 def init_db() -> None:
+    """Create every table: the shared SCHEMA, then every registered schema."""
     with connect() as conn:
         conn.executescript(SCHEMA)
+        for sql in _EXTRA_SCHEMAS:
+            conn.executescript(sql)
 
 
 def fetch_one(sql: str, params: tuple = ()) -> Optional[dict[str, Any]]:
