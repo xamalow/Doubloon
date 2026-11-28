@@ -13,7 +13,7 @@ import secrets
 from dataclasses import dataclass, field
 from typing import Optional
 
-from gateway import llm, p1_bridge, sellers_bridge
+from gateway import costs, llm, p1_bridge, sellers_bridge
 from gateway.tiers import tiers_by_name
 from shared import config, db
 from shared.events import log_event
@@ -229,6 +229,9 @@ def handle_message(session_id: str, agent_id: str, buyer_message: str,
     if rounds > MAX_SESSION_MESSAGES:
         return _finish(session_id, "refuse", "Negotiation limit reached for this session. Start a new session.",
                        None, rounds, {"reason": "max_session_messages"})
+    over = costs.message_cap_reached(session_id, agent_id)  # daily cap per buyer wallet, before any LLM call
+    if over:
+        return _finish(session_id, "refuse", costs.CAP_MESSAGE, None, rounds, {"reason": "daily_message_cap", **over})
 
     catalog = _sellable_catalog(seller_id, mode)
     heuristic_injection = looks_like_injection(buyer_message)

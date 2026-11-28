@@ -10,6 +10,12 @@ Two entry points:
 Opus 5.5 rejects forced tool use, so tools are offered with `tool_choice: auto` and
 the prompt names the tool to call. Tool inputs are schema-checked by the API
 (`strict: true`). Tests replace the client with `set_client_for_tests(fake)`.
+
+Cost controls (W2-18): `pick_model` routes small purchases to the small model when
+LLM_ROUTING=on; `max_tokens` is set per actor from the environment; the stable prefix
+(tools, then the system prompt with the policy) carries a cache breakpoint and the
+growing conversation uses automatic caching; every call logs an `llm_usage` event with
+its tokens and an estimated `cost_usd`.
 """
 
 from __future__ import annotations
@@ -33,6 +39,17 @@ T = TypeVar("T", bound=BaseModel)
 # Server-side fallback: a refused request is re-run on a fallback model chosen by refusal category.
 _BETAS = ["server-side-fallback-2026-07-01"]
 _FALLBACKS = "default"
+
+
+# Estimated USD per million tokens, from the published list prices. ESTIMATES: check them against the official
+# pricing page (https://platform.claude.com/docs/en/about-claude/pricing) before quoting a figure in the deck.
+# cache_write is the 5-minute cache write rate. Haiku 5.5 has a second rate card above 100K prompt tokens.
+PRICES_USD_PER_MTOK: dict[str, dict[str, float]] = {
+    "claude-opus-5-5": {"input": 4.00, "output": 20.00, "cache_write": 5.00, "cache_read": 0.20},
+    "claude-haiku-5-5": {"input": 0.10, "output": 0.50, "cache_write": 0.125, "cache_read": 0.01,
+                         "long_prompt_tokens": 100_000, "long_input": 0.50, "long_output": 2.50,
+                         "long_cache_write": 0.625, "long_cache_read": 0.05},
+}
 
 
 class LLMError(RuntimeError):
@@ -81,6 +98,7 @@ class LoopResult:
     tool_calls: list[dict[str, Any]] = field(default_factory=list)
     usage: dict[str, int] = field(default_factory=lambda: {"input_tokens": 0, "output_tokens": 0,
                                                             "cache_read_tokens": 0})
+    cost_usd: float = 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -118,6 +136,38 @@ def pick_model(amount_usdc: Optional[float]) -> str:
     return config.LLM_MODEL
 
 
+def max_tokens_for(actor: Optional[str], default: int) -> int:
+    """Output token cap of one call: LLM_MAX_TOKENS_<ACTOR> (for example LLM_MAX_TOKENS_SALES_AGENT), else the
+    caller's default. With adaptive thinking the cap covers thinking and answer, so keep it generous."""
+    if actor:
+        value = config.env(f"LLM_MAX_TOKENS_{actor.upper()}", "")
+        if value and value.strip().isdigit() and int(value) > 0:
+            return int(value)
+    return default
+
+
+def _price_card(model: str) -> Optional[dict[str, float]]:
+    if model in PRICES_USD_PER_MTOK:
+        return PRICES_USD_PER_MTOK[model]
+    # Platform prefixes or suffixes (for example "anthropic.claude-opus-5-5"): match the known id inside it.
+    return next((card for name, card in PRICES_USD_PER_MTOK.items() if name in model), None)
+
+
+def estimate_cost(model: str, input_tokens: int, output_tokens: int, cache_read_tokens: int = 0,
+                  cache_write_tokens: int = 0) -> Optional[float]:
+    """Estimated cost in USD of one call (None for a model without a price card). `input_tokens` excludes the
+    cached ones, as in the API's usage block."""
+    card = _price_card(model or "")
+    if card is None:
+        return None
+    prompt = input_tokens + cache_read_tokens + cache_write_tokens
+    long_ = "long_prompt_tokens" in card and prompt > card["long_prompt_tokens"]
+    rate = (lambda k: card[f"long_{k}"]) if long_ else (lambda k: card[k])
+    cost = (input_tokens * rate("input") + output_tokens * rate("output") + cache_read_tokens * rate("cache_read")
+            + cache_write_tokens * rate("cache_write")) / 1_000_000
+    return round(cost, 6)
+
+
 def _api_error(e: Exception) -> LLMError:
     if isinstance(e, anthropic.RateLimitError):
         return LLMError("LLM rate limited")
@@ -126,21 +176,36 @@ def _api_error(e: Exception) -> LLMError:
     return LLMError(f"LLM unreachable: {e}")
 
 
-def record_usage(response: Any, actor: str, session_id: Optional[str]) -> dict[str, int]:
-    """Log token usage as an `llm_usage` event. Never breaks the caller."""
+def _int(value: Any) -> int:
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def record_usage(response: Any, actor: str, session_id: Optional[str]) -> dict[str, Any]:
+    """Log token usage and its estimated cost as an `llm_usage` event. Never breaks the caller.
+
+    Returns the counts (`input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`) and
+    `cost_usd` (None when the model has no price card)."""
     usage = getattr(response, "usage", None)
-    counts = {
-        "input_tokens": int(getattr(usage, "input_tokens", 0) or 0),
-        "output_tokens": int(getattr(usage, "output_tokens", 0) or 0),
-        "cache_read_tokens": int(getattr(usage, "cache_read_input_tokens", 0) or 0),
+    counts: dict[str, Any] = {
+        "input_tokens": _int(getattr(usage, "input_tokens", 0)),
+        "output_tokens": _int(getattr(usage, "output_tokens", 0)),
+        "cache_read_tokens": _int(getattr(usage, "cache_read_input_tokens", 0)),
+        "cache_write_tokens": _int(getattr(usage, "cache_creation_input_tokens", 0)),
     }
+    model = getattr(response, "model", None) or config.LLM_MODEL
+    model = model if isinstance(model, str) else config.LLM_MODEL
+    counts["cost_usd"] = estimate_cost(model, counts["input_tokens"], counts["output_tokens"],
+                                       counts["cache_read_tokens"], counts["cache_write_tokens"])
     try:
         from shared.events import log_event
 
-        model = getattr(response, "model", None) or config.LLM_MODEL
+        cost = f", about {counts['cost_usd']:.4f} USD" if counts["cost_usd"] is not None else ""
         log_event(session_id, "system", "llm_usage",
-                  f"{actor} used {counts['input_tokens'] + counts['output_tokens']} tokens on {model}",
-                  {"actor": actor, "model": model, "session_id": session_id, **counts})
+                  f"{actor} used {counts['input_tokens'] + counts['output_tokens']} tokens on {model}{cost}",
+                  {"actor": actor, "model": model, "session_id": session_id, **counts, "cost_estimated": True})
     except Exception as e:  # usage logging is best effort
         log.warning("llm_usage event not recorded: %s", e)
     return counts
@@ -159,8 +224,9 @@ def structured_call(system: str, user: str, output_model: type[T], *, effort: st
     try:
         response = client.beta.messages.parse(
             model=model or config.LLM_MODEL,
-            max_tokens=max_tokens,
-            system=system,
+            max_tokens=max_tokens_for(actor, max_tokens),
+            # The system prompt is the stable part: cache it (silently skipped when shorter than the minimum).
+            system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
             messages=[{"role": "user", "content": user}],
             output_format=output_model,
             output_config={"effort": effort},
@@ -204,7 +270,7 @@ def _step(on_step: Optional[Callable[[dict], None]], step: dict[str, Any]) -> No
 
 
 def run_tool_loop(system: str, user: str, tools: list[Tool], *, model: Optional[str] = None,
-                  effort: str = "medium", max_turns: int = 12, max_tokens: int = 8000,
+                  effort: str = "medium", max_turns: int = 12, max_tokens: Optional[int] = None,
                   on_step: Optional[Callable[[dict], None]] = None,
                   actor: str = "agent", session_id: Optional[str] = None) -> LoopResult:
     """Run the model with `tools` until a terminal tool succeeds, it answers in text, or limits hit.
@@ -216,7 +282,10 @@ def run_tool_loop(system: str, user: str, tools: list[Tool], *, model: Optional[
     client = _client()
     by_name = {t.name: t for t in tools}
     api_tools = [t.to_api() for t in tools]
-    # Stable prefix first (tools, then system) so prompt caching works across turns and runs.
+    max_tokens = max_tokens_for(actor, max_tokens or 8000)
+    # Stable prefix first: tools render before system, so the breakpoint on the system block caches tools, system
+    # prompt and policy together, across turns and runs. The request-level `cache_control` adds automatic caching
+    # of the growing conversation, so each turn reads the previous turns from the cache.
     system_blocks = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
     messages: list[dict[str, Any]] = [{"role": "user", "content": user}]
     result = LoopResult(stop_reason="max_turns")
@@ -231,6 +300,7 @@ def run_tool_loop(system: str, user: str, tools: list[Tool], *, model: Optional[
                 tools=api_tools,
                 tool_choice={"type": "auto"},
                 messages=messages,
+                cache_control={"type": "ephemeral"},
                 output_config={"effort": effort},
                 betas=_BETAS,
                 fallbacks=_FALLBACKS,
@@ -239,8 +309,9 @@ def run_tool_loop(system: str, user: str, tools: list[Tool], *, model: Optional[
             raise _api_error(e) from e
 
         counts = record_usage(response, actor, session_id)
-        for k, v in counts.items():
-            result.usage[k] += v
+        for k in result.usage:
+            result.usage[k] += counts.get(k, 0)
+        result.cost_usd = round(result.cost_usd + (counts.get("cost_usd") or 0.0), 6)
 
         if response.stop_reason == "refusal":
             result.stop_reason = "refusal"

@@ -534,6 +534,21 @@ def paid_offers_for_buyer(seller_id: str, agent_id: str, wallet_address: Optiona
     )
 
 
+def buyer_messages_today(agent_id: str, wallet_address: Optional[str] = None) -> int:
+    """Negotiation messages this buyer sent today, across every session and seller (daily cap, W2-18).
+    The wallet is what the bank badge or KYA proves, so the cap follows it; the agent_id covers the rest."""
+    row = fetch_one(
+        """SELECT COUNT(*) AS n FROM messages m
+            JOIN sessions s ON s.session_id = m.session_id
+            LEFT JOIN agents a ON a.agent_id = s.agent_id
+            WHERE m.role = 'buyer' AND m.ts LIKE ?
+              AND (s.agent_id = ?
+                   OR (? IS NOT NULL AND lower(coalesce(s.wallet_address, a.wallet_address)) = lower(?)))""",
+        (f"{today_prefix()}%", agent_id, wallet_address, wallet_address),
+    )
+    return int(row["n"]) if row else 0
+
+
 def list_offers(session_id: str) -> list[dict[str, Any]]:
     return fetch_all("SELECT * FROM offers WHERE session_id = ? ORDER BY created_at", (session_id,))
 
