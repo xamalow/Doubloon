@@ -65,7 +65,7 @@ Commit and merge a shared-file change on its own, quickly, so others pick it up.
 
 - **Keep every existing test green.** 160 tests pass today on a clean checkout. Run before every merge:
   ```bash
-  .venv/bin/python -m pytest gateway/tests ingestion/tests payments/tests buyer-agent buyer-mcp/tests bank/tests sellers/tests -q
+  .venv/bin/python -m pytest gateway/tests ingestion/tests payments/tests buyer-agent buyer-mcp/tests bank/tests sellers/tests scripts/tests -q
   cd contracts && forge test
   cd frontend && npx tsc --noEmit && npm run lint
   ```

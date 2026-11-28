@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+import importlib.util
 from typing import Any
 
 import demo_common
@@ -33,12 +34,10 @@ DEFAULT_DCNY = 36.0  # 5.00 USDC at the demo rate DEMO_FX_CNY_PER_USDC = 7.20
 
 def seed_sellers() -> tuple[bool, str]:
     """(seeded, message). Calls W1's seed when the sellers package exists, otherwise says it was skipped."""
-    try:
-        from sellers import seed as sellers_seed  # W1, sellers/seed.py
-    except ModuleNotFoundError as e:
-        if e.name in ("sellers", "sellers.seed"):
-            return False, "sellers (W1) not merged yet, skipped"
-        raise
+    # The sellers package can exist before its seed module does (W1-01 before W1-09).
+    if importlib.util.find_spec("sellers") is None or importlib.util.find_spec("sellers.seed") is None:
+        return False, "sellers seed (W1-09) not merged yet, skipped"
+    from sellers import seed as sellers_seed  # W1, sellers/seed.py
     result = sellers_seed.seed_demo_sellers()
     rows = result if isinstance(result, list) else (list(result.values()) if isinstance(result, dict) else [])
     ids = [r.get("seller_id", "?") for r in rows if isinstance(r, dict)]
