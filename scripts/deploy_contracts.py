@@ -56,7 +56,7 @@ def deploy(rpc_url: str, check_only: bool = False) -> dict:
         sys.exit(f"admin needs Base Sepolia ETH for gas (at least {MIN_ADMIN_WEI / 1e18} ETH)")
 
     env = {**os.environ, "BANK_RELAYER_ADDRESS": relayer}
-    cmd = [forge_bin(), "script", "script/Deploy.s.sol", "--rpc-url", rpc_url, "--broadcast", "--private-key", admin_key]
+    cmd = [forge_bin(), "script", "script/Deploy.s.sol", "--rpc-url", rpc_url, "--broadcast", "--slow", "--private-key", admin_key]
     result = subprocess.run(cmd, cwd=ROOT / "contracts", env=env, capture_output=True, text=True)
     if result.returncode != 0:
         sys.exit("forge script failed:\n" + (result.stdout[-2000:] + result.stderr[-2000:]).replace(admin_key, "***"))

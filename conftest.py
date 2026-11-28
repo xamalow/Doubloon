@@ -9,3 +9,7 @@ import tempfile  # noqa: E402
 _tmp = tempfile.mkdtemp(prefix="doubloon-tests-")
 os.environ.setdefault("BUYER_LEDGER_PATH", os.path.join(_tmp, "ledger.jsonl"))
 os.environ.setdefault("BUYER_PINNED_SIGNERS_PATH", os.path.join(_tmp, "pins.json"))
+# W3: unit tests never read the real contract deployments nor the chain (bank/tests/test_onchain_anvil.py uses
+# its own local chain).
+os.environ.setdefault("BANK_DEPLOYMENTS_FILE", os.path.join(_tmp, "no-deployment.json"))
+os.environ.setdefault("BANK_CHAIN_READS", "off")

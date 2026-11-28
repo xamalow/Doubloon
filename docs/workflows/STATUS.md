@@ -26,7 +26,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [ ] **W1-15** (P1) Docs: `ingestion/README.md` and `sellers/README.md` (data model, demo sellers, middleware behaviour)
 - [ ] **W1-16** (P2) Semantic search option in the directory (LLM rerank via `shared/llm.py`), behind `DIRECTORY_SEMANTIC=on`
 - [ ] **W1-17** (P2) Hosted middleware variant (Vercel edge middleware for the Vercel sites, or Cloudflare Worker), events through `POST /events/ingest`
-- [ ] **W1-18** (P1) Web Bot Auth verification (RFC 9421 signatures, key directory of the signing operator) in the middleware
+- [x] **W1-18** (P1) Web Bot Auth verification (RFC 9421 signatures, key directory of the signing operator) in the middleware
 - [ ] **W1-19** (P2) One seller dataset built from real open data whose licence allows redistribution (licence noted in the catalog) — deferred 2026-11-28: all demo data stays fictional for now, real data maybe later
 
 ## W2: Gateway, agents and CI (Maximilien, P2)
@@ -58,7 +58,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 
 - [x] **W3-01** (P0) `bank/` package skeleton: `router.py` (registered in `OPTIONAL_ROUTERS`), `db.py` tables (5.1), `schemas.py`, stub responses for every 4.6 route
 - [x] **W3-02** (P0) `contracts/`: Foundry project, the 4 contracts of 4.10 with OpenZeppelin, full tests (roles, EIP-3009 flows, split sums, revoke, pause)
-- [ ] **W3-03** (P0) Deploy to Base Sepolia (`script/Deploy.s.sol`), write `contracts/deployments/base-sepolia.json`, export ABIs (`scripts/export_abis.py`), verify on Basescan when possible
+- [x] **W3-03** (P0) Deploy to Base Sepolia (`script/Deploy.s.sol`), write `contracts/deployments/base-sepolia.json`, export ABIs (`scripts/export_abis.py`), verify on Basescan when possible
 - [x] **W3-04** (P0) Real wallets (`bank/wallets.py`): create a wallet per agent and per seller with `eth_account`, store it with the existing encrypted keystore mechanism (`shared/keys.py`, `scripts/encrypt_keys.py`), never return a key; bank treasury, bank admin and relayer wallets from `.env` keystores
 - [x] **W3-05** (P0) Credentials: ES256 key management, `POST /bank/credentials`, JWKS, `verify_badge` with on-chain registry check and cache
 - [x] **W3-06** (P0) KYC/KYB (`bank/kyc.py`): OFAC SDN name screening (`scripts/update_sdn.py` downloads the official list into a git-ignored cache; fuzzy match), GLEIF lookup, wallet screening, simulated documents for demo entities, `KycProvider` interface; `kyc_checked` event
