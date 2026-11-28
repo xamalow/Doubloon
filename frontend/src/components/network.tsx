@@ -63,6 +63,20 @@ const CHECK_NAMES: Record<string, string> = {
   seller_kyb: "Seller verified (KYB)",
   data_label: "Data type allowed",
   license: "Licence allowed",
+  // names used by the bank (bank/kyc.py, mandates.py, compliance.py)
+  sanctions_name: "Sanctions screening (names)",
+  buyer_wallet_sanctions: "Buyer wallet not sanctioned",
+  seller_wallet_sanctions: "Seller wallet not sanctioned",
+  category_allowed: "Category allowed",
+  customer_kyc: "Buyer verified (KYC/KYB)",
+  data_labels: "Data type allowed",
+  license_allowed: "Licence allowed",
+  not_expired: "Mandate not expired",
+  positive_amount: "Amount is valid",
+  rail_allowed: "Rail allowed",
+  seller_active: "Seller active",
+  seller_known: "Seller verified by the bank",
+  velocity: "Purchases per hour",
 };
 export const checkName = (n: string) => CHECK_NAMES[n] ?? n.replace(/_/g, " ");
 

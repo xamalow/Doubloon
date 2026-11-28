@@ -289,6 +289,66 @@ const net = {
   spending: [...MOCK_SPENDING],
 };
 
+// ---- Real bank responses -> the types of types.ts (bank/router.py, W3) ----------
+
+type Raw = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const num = (v: unknown, d = 0) => (v === null || v === undefined || v === "" ? d : Number(v));
+const notYet = (what: string) => new Error(`${what} is not available on the bank yet (requested in docs/workflows/REQUESTS.md)`);
+
+const toCustomer = (r: Raw): BankCustomer => ({
+  customer_id: r.customer_id,
+  name: r.name,
+  type: r.type,
+  country: r.country,
+  lei: r.lei ?? null,
+  demo_entity: Boolean(r.demo_entity),
+  kyc: { status: r.kyc?.status ?? r.kyc_status ?? "pending", checks: r.kyc?.checks ?? [] },
+});
+
+const toAgent = (r: Raw): BankAgent => ({
+  agent_id: r.agent_id,
+  customer_id: r.customer_id,
+  label: r.label,
+  wallet_address: r.wallet_address,
+  registry_tx: r.registry_tx ?? null,
+  mandate: r.mandate,
+  status: r.status,
+});
+
+const toApproval = (r: Raw): ApprovalRequest => ({
+  approval_id: r.approval_id,
+  status: r.status,
+  channel: r.channel ?? null,
+  agent_id: r.agent_id,
+  customer_id: r.customer_id,
+  seller_id: r.seller_id ?? r.offer?.seller_id,
+  seller_name: r.seller_name,
+  offer: r.offer ?? { offer_id: r.offer_id },
+  amount: num(r.amount ?? r.amount_usdc),
+  rail: r.rail ?? "usdc_base",
+  justification: r.justification ?? "",
+  passkey_required: Boolean(r.requires_passkey ?? r.passkey_required),
+  created_at: r.created_at,
+  expires_at: r.expires_at,
+  payment_signature: r.payment?.payment_signature,
+  tx_hash: r.tx_hash ?? r.payment?.tx_hash,
+});
+
+const toSpending = (r: Raw): SpendingEntry => ({
+  payment_id: r.payment_id,
+  ts: r.ts,
+  seller_id: r.seller_id,
+  offer_id: r.offer_id,
+  content_ids: r.content_ids ?? [],
+  amount: num(r.amount),
+  amount_usdc: r.amount_usdc === undefined ? undefined : num(r.amount_usdc),
+  status: r.status,
+  rail: r.rail,
+  tx_hash: r.tx_hash ?? null,
+  category: r.category ?? "data",
+  receipt_url: r.receipt_url ?? null,
+});
+
 // ---- Directory (W1, 4.2) ------------------------------------------------------
 
 export async function listSellers(): Promise<DirectorySeller[]> {
@@ -377,7 +437,8 @@ export async function createCustomer(body: NewCustomer): Promise<BankCustomer> {
     bankEvent("customer_verified", `${c.name} verified`, { customer_id: c.customer_id });
     return structuredClone(c);
   }
-  return http("POST", "/bank/customers", body);
+  const created = await http<Raw>("POST", "/bank/customers", body);
+  return getCustomer(created.customer_id);
 }
 
 export async function getCustomer(customerId: string): Promise<BankCustomer> {
@@ -386,7 +447,7 @@ export async function getCustomer(customerId: string): Promise<BankCustomer> {
     if (!c) throw new Error(`unknown customer ${customerId}`);
     return structuredClone(c);
   }
-  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}`);
+  return toCustomer(await http<Raw>("GET", `/bank/customers/${encodeURIComponent(customerId)}`));
 }
 
 export async function recheckCustomer(customerId: string): Promise<BankCustomer> {
@@ -396,12 +457,15 @@ export async function recheckCustomer(customerId: string): Promise<BankCustomer>
     bankEvent("kyc_checked", `Screening re-run for ${c.name}`, { customer_id: customerId, checks: c.kyc.checks });
     return structuredClone(c);
   }
-  return http("POST", `/bank/customers/${encodeURIComponent(customerId)}/recheck`);
+  await http("POST", `/bank/customers/${encodeURIComponent(customerId)}/recheck`);
+  return getCustomer(customerId);
 }
 
 export async function getAccount(customerId: string): Promise<CustomerAccount> {
   if (USE_MOCKS) return structuredClone(net.accounts.get(customerId)!);
-  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}/account`);
+  const r = await http<Raw>("GET", `/bank/customers/${encodeURIComponent(customerId)}/account`);
+  // Newest first, like the mock ledger.
+  return { customer_id: r.customer_id, balance: num(r.balance), movements: [...(r.movements ?? [])].reverse().map((m: Raw) => ({ ts: m.ts, kind: m.kind, amount: num(m.amount), rail: m.rail ?? null, tx_hash: m.tx_hash ?? null, note: m.note ?? "" })) };
 }
 
 // ---- Bank: agents, wallets, mandates, funding --------------------------------
@@ -418,7 +482,7 @@ export async function createAgent(customerId: string, label: string): Promise<Ba
     bankEvent("agent_registered_onchain", "Agent registered in the on-chain registry", { agent_id: id, tx_hash: a.registry_tx });
     return structuredClone(a);
   }
-  return http("POST", "/bank/agents", { customer_id: customerId, label });
+  return toAgent(await http<Raw>("POST", "/bank/agents", { customer_id: customerId, label }));
 }
 
 export async function getAgent(agentId: string): Promise<BankAgent> {
@@ -427,7 +491,7 @@ export async function getAgent(agentId: string): Promise<BankAgent> {
     if (!a) throw new Error(`unknown agent ${agentId}`);
     return structuredClone(a);
   }
-  return http("GET", `/bank/agents/${encodeURIComponent(agentId)}`);
+  return toAgent(await http<Raw>("GET", `/bank/agents/${encodeURIComponent(agentId)}`));
 }
 
 export async function revokeAgent(agentId: string): Promise<ChainResult> {
@@ -439,7 +503,8 @@ export async function revokeAgent(agentId: string): Promise<ChainResult> {
     bankEvent("agent_revoked", "Agent revoked: badge refused, registry updated, mandate frozen", { agent_id: agentId, tx_hash });
     return { tx_hash };
   }
-  return http("POST", `/bank/agents/${encodeURIComponent(agentId)}/revoke`);
+  const r = await http<Raw>("POST", `/bank/agents/${encodeURIComponent(agentId)}/revoke`);
+  return { tx_hash: r.registry_tx ?? r.tx_hash ?? "" };
 }
 
 export async function createConnectorToken(agentId: string): Promise<ConnectorToken> {
@@ -453,7 +518,15 @@ export async function getAgentWallet(agentId: string): Promise<AgentWallet> {
     const spent = net.spent.get(agentId) ?? 0;
     return { wallet_address: a.wallet_address, balances: { ...net.wallets.get(agentId)! }, eth_for_gas: 0, spent_today: spent, remaining_today: +(a.mandate.daily_budget_usdc - spent).toFixed(2), mandate: structuredClone(a.mandate) };
   }
-  return http("GET", `/bank/agents/${encodeURIComponent(agentId)}/wallet`);
+  const r = await http<Raw>("GET", `/bank/agents/${encodeURIComponent(agentId)}/wallet`);
+  return {
+    wallet_address: r.wallet_address,
+    balances: { usdc_base: num(r.balances?.usdc_base), dcny_base: num(r.balances?.dcny_base) },
+    eth_for_gas: num(r.eth_for_gas),
+    spent_today: num(r.spent_today_usdc ?? r.spent_today),
+    remaining_today: num(r.remaining_today_usdc ?? r.remaining_today),
+    mandate: r.mandate,
+  };
 }
 
 export async function putMandate(agentId: string, mandate: Mandate): Promise<{ mandate: Mandate; tx_hash?: string }> {
@@ -464,7 +537,8 @@ export async function putMandate(agentId: string, mandate: Mandate): Promise<{ m
     bankEvent("mandate_set", `Mandate set: ${mandate.daily_budget_usdc.toFixed(2)}/day, cap ${mandate.cap_per_purchase_usdc.toFixed(2)}, approval above ${mandate.approval_threshold_usdc.toFixed(2)}`, { agent_id: agentId, mandate, tx_hash });
     return { mandate, tx_hash };
   }
-  return http("PUT", `/bank/agents/${encodeURIComponent(agentId)}/mandate`, mandate);
+  const r = await http<Raw>("PUT", `/bank/agents/${encodeURIComponent(agentId)}/mandate`, mandate);
+  return { mandate: r.mandate, tx_hash: r.registry_tx ?? r.tx_hash ?? undefined };
 }
 
 async function moveFunds(kind: "topup" | "withdraw", customerId: string, agentId: string, amount: number, rail: Rail): Promise<ChainResult> {
@@ -481,7 +555,9 @@ async function moveFunds(kind: "topup" | "withdraw", customerId: string, agentId
     bankEvent(kind === "topup" ? "topup_done" : "withdraw_done", `${kind === "topup" ? "Top-up" : "Withdrawal"} ${amount.toFixed(2)} ${rail === "dcny_base" ? "dCNY" : "USDC"}`, { agent_id: agentId, customer_id: customerId, amount, rail, tx_hash });
     return { tx_hash, new_balance: w[rail] };
   }
-  return http("POST", `/bank/customers/${encodeURIComponent(customerId)}/${kind}`, { agent_id: agentId, amount, rail });
+  if (kind === "withdraw") throw notYet("Withdrawal");
+  const r = await http<Raw>("POST", `/bank/customers/${encodeURIComponent(customerId)}/${kind}`, { agent_id: agentId, amount, rail });
+  return { tx_hash: r.tx_hash, new_balance: r.new_balance };
 }
 
 export const topUp = (customerId: string, agentId: string, amount: number, rail: Rail) => moveFunds("topup", customerId, agentId, amount, rail);
@@ -489,7 +565,8 @@ export const withdraw = (customerId: string, agentId: string, amount: number, ra
 
 export async function getSpending(agentId: string): Promise<SpendingEntry[]> {
   if (USE_MOCKS) return structuredClone(net.spending);
-  return http("GET", `/bank/agents/${encodeURIComponent(agentId)}/spending`);
+  const r = await http<Raw>("GET", `/bank/agents/${encodeURIComponent(agentId)}/spending`);
+  return (Array.isArray(r) ? r : (r.payments ?? [])).map(toSpending);
 }
 
 export async function getStatement(customerId: string, month: string): Promise<Statement> {
@@ -506,7 +583,7 @@ export async function getStatement(customerId: string, month: string): Promise<S
     };
     return { customer_id: customerId, month, per_seller: group((e) => e.seller_id), per_category: group((e) => e.category), per_rail: group((e) => e.rail), total_usdc: +net.spending.reduce((s, e) => s + toUsdc(e), 0).toFixed(2) };
   }
-  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}/statement?month=${month}`);
+  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}/statement?month=${month}`); // W3-17
 }
 
 // ---- Bank: approvals and passkeys (4.6.3) ---------------------------------------
@@ -522,7 +599,8 @@ function mockStoreApproval(over: Partial<ApprovalRequest> = {}): ApprovalRequest
 
 export async function listApprovals(customerId: string, status: "pending" | "all" = "pending"): Promise<ApprovalRequest[]> {
   if (USE_MOCKS) return [...net.approvals.values()].filter((a) => a.customer_id === customerId && (status === "all" || a.status === status)).map((a) => structuredClone(a));
-  return http("GET", `/bank/approvals?customer_id=${encodeURIComponent(customerId)}${status === "all" ? "" : `&status=${status}`}`);
+  const r = await http<Raw>("GET", `/bank/approvals?customer_id=${encodeURIComponent(customerId)}${status === "all" ? "" : `&status=${status}`}`);
+  return (Array.isArray(r) ? r : (r.approvals ?? [])).map(toApproval);
 }
 
 export async function getApproval(approvalId: string): Promise<ApprovalRequest> {
@@ -531,7 +609,7 @@ export async function getApproval(approvalId: string): Promise<ApprovalRequest> 
     if (!net.approvals.has(approvalId)) net.approvals.set(approvalId, mockApproval(approvalId, { offer: DEMO_APPROVAL_OFFER }));
     return structuredClone(net.approvals.get(approvalId)!);
   }
-  return http("GET", `/bank/approvals/${encodeURIComponent(approvalId)}`);
+  return toApproval(await http<Raw>("GET", `/bank/approvals/${encodeURIComponent(approvalId)}`));
 }
 
 export async function getApprovalOptions(approvalId: string): Promise<PublicKeyCredentialRequestOptionsJSON> {
@@ -561,7 +639,8 @@ export async function decideApproval(
     if (decision === "approve") next?.();
     return structuredClone(a);
   }
-  return http("POST", `/bank/approvals/${encodeURIComponent(approvalId)}`, { decision, channel, assertion });
+  await http("POST", `/bank/approvals/${encodeURIComponent(approvalId)}`, { decision, channel, assertion });
+  return getApproval(approvalId);
 }
 
 export async function getPasskeyRegistrationOptions(customerId: string): Promise<PublicKeyCredentialCreationOptionsJSON> {
@@ -570,7 +649,8 @@ export async function getPasskeyRegistrationOptions(customerId: string): Promise
 
 export async function registerPasskey(customerId: string, attestation: unknown): Promise<{ credential_id: string }> {
   if (USE_MOCKS) return { credential_id: `mock_${hex8()}` };
-  return http("POST", `/bank/customers/${encodeURIComponent(customerId)}/passkeys/register`, { attestation });
+  // The bank takes the WebAuthn registration response itself as the body.
+  return http("POST", `/bank/customers/${encodeURIComponent(customerId)}/passkeys/register`, attestation);
 }
 
 // ---- Bank: seller side and auditor view ---------------------------------------
@@ -587,7 +667,17 @@ export async function getTreasury(sellerId: string): Promise<SellerTreasury> {
       payouts: [{ ts: "2026-11-27T18:00:00Z", amount: 1.5, rail: "usdc_base", tx_hash: fakeHash(`payout ${sellerId}`) }],
     };
   }
-  return http("GET", `/bank/sellers/${encodeURIComponent(sellerId)}/treasury`);
+  const r = await http<Raw>("GET", `/bank/sellers/${encodeURIComponent(sellerId)}/treasury`);
+  return {
+    seller_id: r.seller_id,
+    wallet_address: r.wallet_address,
+    balances: { usdc_base: num(r.balances?.usdc_base), dcny_base: num(r.balances?.dcny_base) },
+    revenue_today: num(r.revenue_today_usdc ?? r.revenue_today),
+    revenue_total: num(r.revenue_total_usdc),
+    sales: (r.sales ?? []).map((x: Raw) => ({ ...x, amount: num(x.amount), amount_usdc: num(x.amount_usdc) })),
+    split: r.split ?? [],
+    payouts: (r.payouts ?? []).map((x: Raw) => ({ ts: x.ts, amount: num(x.amount), rail: x.rail, tx_hash: x.tx_hash })),
+  };
 }
 
 export async function putSplit(sellerId: string, parties: SplitShare[]): Promise<SplitShare[]> {
@@ -595,7 +685,8 @@ export async function putSplit(sellerId: string, parties: SplitShare[]): Promise
     net.splits.set(sellerId, structuredClone(parties));
     return parties;
   }
-  return http("PUT", `/bank/sellers/${encodeURIComponent(sellerId)}/split`, { parties });
+  const r = await http<Raw>("PUT", `/bank/sellers/${encodeURIComponent(sellerId)}/split`, { parties });
+  return r.split ?? parties;
 }
 
 export async function payout(sellerId: string, amount: number, rail: Rail): Promise<ChainResult> {
@@ -605,23 +696,37 @@ export async function payout(sellerId: string, amount: number, rail: Rail): Prom
     bankEvent("payout_done", `Payout ${amount.toFixed(2)} to ${sellerId}`, { seller_id: sellerId, amount, rail, tx_hash });
     return { tx_hash };
   }
-  return http("POST", `/bank/sellers/${encodeURIComponent(sellerId)}/payout`, { amount, rail });
+  throw notYet("Seller payout");
 }
 
 export async function getOverview(): Promise<BankOverview> {
   if (USE_MOCKS) {
     const spent = net.spending.reduce((s, e) => s + (e.rail === "dcny_base" ? e.amount / 7.2 : e.amount), 0);
     return {
-      spend_per_customer: [{ customer_id: DEMO_CUSTOMER.customer_id, name: DEMO_CUSTOMER.name, spent: +spent.toFixed(2), agents: [{ agent_id: DEMO_AGENT.agent_id, label: DEMO_AGENT.label, spent: +spent.toFixed(2) }] }],
+      spend_per_customer: [{ customer_id: DEMO_CUSTOMER.customer_id, name: DEMO_CUSTOMER.name, kyc_status: "verified", spent: +spent.toFixed(2), payments: net.spending.length, agents: [{ agent_id: DEMO_AGENT.agent_id, label: DEMO_AGENT.label, spent: +spent.toFixed(2) }] }],
       blocks: [
         { ts: "2026-11-28T09:20:11Z", agent_id: DEMO_AGENT.agent_id, customer_id: DEMO_CUSTOMER.customer_id, seller_id: "velstrand", offer_id: "off_9c8b7a6d", amount: 3.2, rail: "usdc_base", reason_code: "cap_per_purchase", reason: "3.20 USDC is above the 2.50 cap per purchase set in the mandate" },
       ],
-      approvals: [...net.approvals.values()].map((a) => structuredClone(a)),
+      approvals: [...net.approvals.values()].map((a) => ({ approval_id: a.approval_id, agent_id: a.agent_id, amount: a.amount, status: a.status, channel: a.channel })),
       audit: { head: fakeHash("audit head"), length: 412, verified: true, last_anchor_tx: fakeHash("anchor"), last_anchor_at: "2026-11-28T09:30:00Z" },
       contracts: MOCK_CONTRACTS,
+      network: "eip155:84532",
+      chain_txs: [
+        { purpose: "registry register agt_5a1f09c2", tx_hash: DEMO_AGENT.registry_tx!, status: "confirmed", ts: "2026-11-28T08:59:40Z" },
+        { purpose: "audit anchor", tx_hash: fakeHash("anchor"), status: "confirmed", ts: "2026-11-28T09:30:00Z" },
+      ],
     };
   }
-  return http("GET", "/bank/overview");
+  const r = await http<Raw>("GET", "/bank/overview");
+  return {
+    network: r.network ?? "",
+    spend_per_customer: (r.customers ?? []).map((c: Raw) => ({ customer_id: c.customer_id, name: c.name, kyc_status: c.kyc_status, spent: num(c.spent_usdc), payments: num(c.payments) })),
+    blocks: (r.blocked_payments ?? []).map((b: Raw) => ({ ts: b.ts, payment_id: b.payment_id, agent_id: b.agent_id, offer_id: b.offer_id, amount: num(b.amount_usdc), reason: b.reason ?? "", reason_code: b.reason_code })),
+    approvals: (r.approvals ?? []).map((a: Raw) => ({ approval_id: a.approval_id, agent_id: a.agent_id, amount: num(a.amount_usdc), status: a.status, channel: a.channel ?? null })),
+    audit: r.audit ?? null,
+    contracts: r.contracts ?? {},
+    chain_txs: r.chain_txs ?? [],
+  };
 }
 
 // ---- Buyer agent mission (W2-14) ---------------------------------------------------
@@ -655,10 +760,11 @@ export const mockNetState = net;
 // Lists used to pick up an existing customer and agent (requested from W3 in REQUESTS.md).
 export async function listCustomers(): Promise<BankCustomer[]> {
   if (USE_MOCKS) return [...net.customers.values()].map((c) => structuredClone(c));
-  return http("GET", "/bank/customers");
+  return http("GET", "/bank/customers"); // requested from W3
 }
 
 export async function listAgents(customerId: string): Promise<BankAgent[]> {
   if (USE_MOCKS) return [...net.agents.values()].filter((a) => a.customer_id === customerId).map((a) => structuredClone(a));
-  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}/agents`);
+  const c = await http<Raw>("GET", `/bank/customers/${encodeURIComponent(customerId)}`);
+  return (c.agents ?? []).map(toAgent);
 }

@@ -444,7 +444,7 @@ function ConnectCard({ agent }: { agent: BankAgent }) {
             doubloon: {
               command: "/path/to/Doubloon/.venv/bin/python",
               args: ["/path/to/Doubloon/buyer-mcp/server.py"],
-              env: { DOUBLOON_CONNECTOR_TOKEN: tok.token, DOUBLOON_GATEWAY_URL: gateway },
+              env: { DOUBLOON_CONNECTOR_TOKEN: tok.token, DOUBLOON_AGENT_ID: agent.agent_id, GATEWAY_URL: gateway },
             },
           },
         },

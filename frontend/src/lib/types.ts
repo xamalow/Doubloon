@@ -338,7 +338,8 @@ export interface ApprovalRequest {
   customer_id: string;
   seller_id: string;
   seller_name?: string;
-  offer: NetworkOffer;
+  // The bank's approval view may carry only part of the offer (no price band yet).
+  offer: Partial<NetworkOffer> & { offer_id: string };
   amount: number;
   rail: Rail;
   justification: string;
@@ -355,7 +356,9 @@ export interface SpendingEntry {
   seller_id: string;
   offer_id: string;
   content_ids: string[];
-  amount: number;
+  amount: number; // in the rail's unit
+  amount_usdc?: number;
+  status?: string; // signed, settled, blocked, approval_required
   rail: Rail;
   tx_hash: string | null;
   category: string;
@@ -384,33 +387,55 @@ export interface Payout {
   tx_hash: string;
 }
 
+export interface SellerSale {
+  payment_id: string;
+  ts: string;
+  offer_id: string;
+  amount: number;
+  amount_usdc: number;
+  rail: Rail;
+  tx_hash: string | null;
+}
+
 export interface SellerTreasury {
   seller_id: string;
   wallet_address: string;
   balances: Record<Rail, number>;
   revenue_today: number;
+  revenue_total?: number;
+  sales?: SellerSale[];
   split: SplitShare[];
   payouts: Payout[];
 }
 
 export interface BlockedPayment {
   ts: string;
+  payment_id?: string;
   agent_id: string;
-  customer_id: string;
-  seller_id: string;
+  customer_id?: string;
+  seller_id?: string;
   offer_id: string;
-  amount: number;
-  rail: Rail;
-  reason_code: string;
+  amount: number; // USDC
+  rail?: Rail;
+  reason_code?: string;
   reason: string;
 }
 
+export interface ChainTx {
+  purpose: string;
+  tx_hash: string;
+  status: string;
+  ts: string;
+}
+
 export interface BankOverview {
-  spend_per_customer: { customer_id: string; name: string; agents: { agent_id: string; label: string; spent: number }[]; spent: number }[];
+  network: string;
+  spend_per_customer: { customer_id: string; name: string; kyc_status?: string; spent: number; payments: number; agents?: { agent_id: string; label: string; spent: number }[] }[];
   blocks: BlockedPayment[];
-  approvals: ApprovalRequest[];
-  audit: { head: string; length: number; verified: boolean; last_anchor_tx: string | null; last_anchor_at: string | null };
+  approvals: Pick<ApprovalRequest, "approval_id" | "agent_id" | "amount" | "status" | "channel">[];
+  audit: { head: string; length: number; verified: boolean; last_anchor_tx: string | null; last_anchor_at: string | null } | null; // W3-17
   contracts: Record<string, string>; // name -> address, from contracts/deployments/base-sepolia.json
+  chain_txs: ChainTx[];
 }
 
 export interface MissionRun {

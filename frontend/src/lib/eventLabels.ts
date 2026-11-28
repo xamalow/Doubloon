@@ -121,6 +121,9 @@ const LABELS: Record<string, EventLabel> = {
   // W3: the bank
   kyc_checked: L("🛂", "Customer checks run", "Sanctions list, company registry and documents. Simulated checks are labelled.", "bank"),
   customer_verified: L("✅", "Customer verified", "The bank accepts this customer.", "bank", "ok"),
+  customer_blocked: L("⛔", "Customer refused", "A sanctions match or a failed check: the bank does not open the account.", "bank", "bad"),
+  connector_token_issued: L("🔌", "AI assistant connected", "The assistant gets a token to act through the bank. It holds no key and no budget.", "bank", "ok"),
+  passkey_registered: L("🔑", "Passkey registered", "Large purchases will need the owner's passkey.", "bank", "ok"),
   agent_created: L("👛", "Agent wallet created", "A real wallet whose key stays at the bank. The agent never holds it.", "bank", "ok"),
   agent_registered_onchain: L("⛓️", "Agent registered on-chain", "Anyone can check that this agent belongs to a verified customer.", "bank", "ok"),
   mandate_set: L("📋", "Mandate set", "Daily budget, cap per purchase and approval thresholds.", "bank", "ok"),
