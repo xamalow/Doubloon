@@ -161,7 +161,7 @@ def test_catalogs_hold_the_expected_granularities(quick_bank):
     assert {r["granularity"] for r in gba} == {"section", "table", "fact"}
     gba_facts = [r for r in gba if r["granularity"] == "fact"]
     assert all(r["parent_id"] and r["content_id"].startswith("velstrand_rpt_gba_suppliers_2025#") for r in gba_facts)
-    assert all(r["as_of"] for r in gba)
+    assert {r["as_of"] for r in gba} == {"2025-11-30"}  # the report-level as_of of truth.json
     from ingestion import store
     assert store.get_catalog(), "the unprefixed routes read velstrand's website catalog from the legacy tables"
     assert [i for i in store.get_catalog() if i["status"] == "excluded"], "internal pages stay excluded"
@@ -177,6 +177,9 @@ def test_catalogs_hold_the_expected_granularities(quick_bank):
     # northmere: facts and small tables from its report, dataset slices from its CSV
     assert {"fact", "table", "section", "dataset_slice"} <= set(kinds["northmere"])
     assert {r["report_id"] for r in rows["northmere"]} == {"northmere_rpt_gd_growth_2025", "northmere_ds_growth"}
+    report = {r["as_of"] for r in rows["northmere"] if r["report_id"] == "northmere_rpt_gd_growth_2025"}
+    assert report == {"2026-03-31"}  # fresher than velstrand on the overlapping metrics (scene 4)
+    assert {r["as_of"] for r in rows["northmere"] if r["granularity"] == "dataset_slice"} == {"2025-03-31", "2026-03-31"}
 
 
 def test_no_catalog_metadata_holds_a_figure_for_sale(quick_bank):
