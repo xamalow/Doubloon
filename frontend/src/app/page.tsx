@@ -7,7 +7,7 @@ import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import type { CustomerAccount, SellerTreasury } from "@/lib/types";
 import { CoinMark } from "@/components/Logo";
-import { APP, BANK_LABEL, DEMO_SELLER } from "@/lib/config";
+import { APP, BANK_LABEL, DEMO_SELLER, USE_MOCKS } from "@/lib/config";
 import { DEMO_MISSION } from "@/lib/networkMocks";
 import { movementTitle } from "@/lib/movements";
 import { useRegistered } from "@/lib/registration";
@@ -146,7 +146,7 @@ function SellerHome() {
               <Link href="/dashboard" className="btn-brand press inline-block rounded-xl px-6 py-3 font-medium text-white">
                 Open Doubloon
               </Link>
-              {account && (t?.balances.usdc_base ?? 0) > 0 && (
+              {USE_MOCKS && account && (t?.balances.usdc_base ?? 0) > 0 && (
                 <button onClick={() => setTransfer(true)} className="press rounded-xl border border-border px-5 py-3 font-medium transition hover:border-accent hover:text-accent">
                   Move to business account
                 </button>

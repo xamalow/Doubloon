@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AnimatedBalance, ProofLink, SkeletonRows, TransferToBusiness } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
-import { DEMO_SELLER } from "@/lib/config";
+import { DEMO_SELLER, USE_MOCKS } from "@/lib/config";
 import type { CustomerAccount, SellerTreasury } from "@/lib/types";
 import { useEventStream } from "@/lib/useEventStream";
 
@@ -51,7 +51,7 @@ export default function AccountPage() {
             <AnimatedBalance value={t?.balances.usdc_base ?? null} storageKey="doubloon.account" />
           </div>
           <div className="text-white/80">USDC</div>
-          {business && (t?.balances.usdc_base ?? 0) > 0 && (
+          {USE_MOCKS && business && (t?.balances.usdc_base ?? 0) > 0 && (
             <button onClick={() => setTransfer(true)} className="press mt-6 rounded-xl bg-white px-6 py-3 font-medium text-accent shadow-soft">
               Move to business account
             </button>
