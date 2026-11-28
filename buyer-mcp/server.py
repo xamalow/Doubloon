@@ -1166,6 +1166,11 @@ def build_server(legacy: bool = LEGACY_KEY_MODE) -> MCPServer:
     server.add_tool(buy_via_bank, name="buy")
     server.add_tool(check_approval)
     server.add_tool(wallet_status_via_bank, name="wallet_status")
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:  # tests load this file by path, without buyer-mcp/ on sys.path
+        sys.path.insert(0, here)
+    import research  # W3: delegate a whole question to Doubloon's buyer agent (buyer-mcp/research.py)
+    research.register(server, sys.modules[__name__])
     return server
 
 
