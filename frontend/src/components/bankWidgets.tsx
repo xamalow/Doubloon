@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTween } from "@/components/payments";
 import * as api from "@/lib/client";
-import { GATEWAY_URL, MCP_HTTP_URL, txUrl } from "@/lib/config";
+import { GATEWAY_URL, txUrl } from "@/lib/config";
 import type { BankAgent, ConnectorToken, NetworkCatalogItem, PriceRange, SellerCard, SpendingEntry } from "@/lib/types";
 
 const field = "rounded-xl border border-border bg-surface px-4 py-3 outline-none focus:border-accent";
@@ -115,7 +115,7 @@ export function wasConnected(agentId: string): boolean {
   }
 }
 
-export function markConnected(agentId: string) {
+function markConnected(agentId: string) {
   try {
     localStorage.setItem(`bank.connected.${agentId}`, "1");
   } catch {
@@ -187,9 +187,6 @@ export function McpKeyCard({ agentId, initial, onCopied }: { agentId: string; in
                 <li>In your AI assistant, open the MCP servers settings (for example Claude Desktop: Settings › Developer › Edit config) and paste it.</li>
                 <li>Restart the assistant and ask it your question. It buys through this wallet, within your limits.</li>
               </ol>
-              <p className="mt-3 text-muted">
-                Or, with nothing to copy: in Claude, Settings › Connectors › Add custom connector, address <code className="rounded bg-surface-2 px-1.5 py-0.5 text-foreground">{MCP_HTTP_URL}</code>, then Connect and Continue with WeBank.
-              </p>
             </details>
             <CopyBig text={config} label="Copy MCP configuration" onCopied={copied} />
           </div>
