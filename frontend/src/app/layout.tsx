@@ -11,8 +11,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const META: Record<string, Metadata> = {
-  bank: { title: "WeBank", description: "Your accounts and your agent wallet.", icons: { icon: "/brand/webank-crest.svg" } },
-  seller: { title: "Doubloon by WeBank", description: "Sell your data to AI agents, through your bank.", icons: { icon: "/brand/webank-crest.svg" } },
+  bank: { title: "WeBank", description: "Your accounts and your agent wallet.", icons: { icon: "/brand/webank-mark.svg" } },
+  seller: { title: "Doubloon by WeBank", description: "Sell your data to AI agents, through your bank.", icons: { icon: "/brand/webank-mark.svg" } },
   live: { title: "Doubloon network, live", description: "AI agents, sellers and the bank, as it happens." },
   all: {
     title: "Doubloon, a bank-run network where AI agents buy information",
