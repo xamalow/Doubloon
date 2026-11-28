@@ -4,8 +4,23 @@
 public deployment of the gateway process (gateway + bank + directory + paid routes + events) behind HTTPS. They
 were written and reviewed but **not built or deployed here**: there is no Docker on the development machine.
 What was checked: the guard and its tests, that the image's package set imports and serves the app, that the
-YAML parses and that every `COPY` path exists. The Postgres backend behind `DATABASE_URL` (`shared/db.py`) is the
-other half of W2-22 and lands separately.
+YAML parses and that every `COPY` path exists. The Postgres backend behind `DATABASE_URL` was tested for real: the
+whole gateway suite (gateway, bank, sellers, both agents) passes on a local Postgres 18, and CI runs it on Postgres 17.
+
+## Database: SQLite or Postgres
+
+`DATABASE_URL` empty → SQLite at `DB_PATH` (the default, used by the local demo). `DATABASE_URL=postgresql://...` →
+Postgres. Every module keeps writing the same SQL through `shared/db.py`; `shared/pg.py` gives a connection that
+behaves like `sqlite3` and translates the SQLite dialect (`?` placeholders, `INSERT OR IGNORE/REPLACE`,
+`AUTOINCREMENT`, `REAL` as 8-byte floats, `PRAGMA table_info`, `sqlite_master`, `lastrowid`, `BEGIN IMMEDIATE` as an
+advisory lock so the audit chain never forks). Connections are pooled (`DATABASE_POOL_SIZE`, default 10). Tables are
+created on first connection, as with SQLite. To run the gateway tests on Postgres:
+`TEST_DATABASE_URL=postgresql://user@host:5432/db pytest gateway/tests` (one fresh schema per test).
+
+Limits: `payments/store.py` (W3) opens the SQLite file at `DB_PATH` directly for its x402 replay-protection ledger
+(`transactions`, `paid_route_requests`), so with Postgres that ledger stays in `/data/doubloon.db` on the gateway
+volume. That is correct on one instance; asked W3 to move it to `shared.db` before running several instances.
+`scripts/demo_reset.py` and `scripts/onchain_evidence.py` also read SQLite directly.
 
 | File | What it is |
 |---|---|
@@ -163,8 +178,8 @@ The seller sites stay on Vercel. A hosted middleware (W1-17) verifies badges thr
 
 - Not built or run here (no Docker on the development machine): the image, the compose stack, Caddy's certificate
   flow and the MCP proxying are untested.
-- Postgres support in `shared/db.py` behind `DATABASE_URL` is the other half of W2-22; until it is merged the
-  gateway ignores `DATABASE_URL` and uses SQLite at `DB_PATH=/data/doubloon.db`.
+- The x402 replay ledger of `payments/store.py` stays in SQLite even with Postgres (see "Database"), so one
+  gateway instance only until W3 moves it.
 - OAuth 2.1 for remote MCP clients, and the connector's allowed hosts as a setting (W4).
 - `shared/owner.py` still takes the loopback shortcut; the hosted guard makes it unreachable by requiring the tokens,
   but refusing loopback in hosted mode at the source is better (asked to W3).
