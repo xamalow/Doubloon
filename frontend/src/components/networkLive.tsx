@@ -792,100 +792,110 @@ export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelec
 
 // ---------------------------------------------------------------- infrastructure diagram
 
-function Box({ title, line }: { title: string; line: string }) {
+// A node of the network map, centred on its point.
+function Node({ x, y, title, line, hub = false }: { x: number; y: number; title: string; line?: string; hub?: boolean }) {
   return (
-    <div className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3.5 py-3.5 text-center shadow-soft">
-      <div className="truncate font-semibold">{title}</div>
-      <div className="mt-1 text-sm leading-snug text-muted">{line}</div>
+    <div className="absolute -translate-x-1/2 -translate-y-1/2 text-center" style={{ left: `${x}%`, top: `${y}%` }}>
+      <div className={hub ? "btn-brand rounded-2xl px-6 py-4 text-white shadow-glow" : "rounded-xl border border-border bg-surface px-4 py-2.5 shadow-soft"}>
+        <div className={`whitespace-nowrap font-semibold ${hub ? "text-lg" : ""}`}>{title}</div>
+        {line && <div className={`whitespace-nowrap text-xs ${hub ? "text-white/80" : "text-muted"}`}>{line}</div>}
+      </div>
     </div>
   );
 }
 
-// A static arrow between two boxes.
-function Arrow() {
+// The network as a map, not a page: the AI assistant and its bank on one side, the verified sellers on the other,
+// Doubloon in the middle, every payment recorded on the blockchain. Still: the missions below show what happens.
+export function NetworkMap({ sellerNames }: { sellerNames: Record<string, string> }) {
+  const sellers = Object.values(sellerNames).length ? Object.values(sellerNames).slice(0, 3) : ["Velstrand Research", "Qiaolin Trade Data", "Northmere Industrial Insights"];
+  const hub = { x: 52, y: 50 };
+  const nodes = {
+    assistant: { x: 11, y: 50 },
+    bank: { x: 30, y: 20 },
+    chain: { x: 30, y: 82 },
+  };
+  const sellerPos = [
+    { x: 86, y: 18 },
+    { x: 89, y: 50 },
+    { x: 86, y: 82 },
+  ];
+  const links: [{ x: number; y: number }, { x: number; y: number }][] = [
+    [nodes.assistant, nodes.bank],
+    [nodes.assistant, hub],
+    [nodes.bank, hub],
+    [nodes.bank, nodes.chain],
+    [nodes.chain, hub],
+    ...sellerPos.map((p) => [hub, p] as [{ x: number; y: number }, { x: number; y: number }]),
+  ];
   return (
-    <div className="flex w-10 shrink-0 items-center justify-center text-muted/60">
-      <svg width="32" height="10" viewBox="0 0 32 10" aria-hidden="true">
-        <line x1="1" y1="5" x2="25" y2="5" stroke="currentColor" strokeWidth="1.8" />
-        <path d="M24 1.5 31 5 24 8.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    <div className="relative h-[300px] w-full">
+      <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {links.map(([a, b], i) => (
+          <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--accent)" strokeOpacity="0.35" strokeWidth="1.5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" className="animate-flow-slow" />
+        ))}
       </svg>
+      <Node {...nodes.assistant} title="AI assistant" line="asks for data" />
+      <Node {...nodes.bank} title="WeBank" line="checks the limits, pays" />
+      <Node {...nodes.chain} title="Blockchain" line="records every payment" />
+      <Node {...hub} title="Doubloon" line="verified agents only" hub />
+      {sellerPos.map((p, i) => (
+        <Node key={i} {...p} title={sellers[i] ?? "Seller"} line="sells data" />
+      ))}
     </div>
   );
 }
 
-// The network in one picture, explained in plain words. It stays still: the missions below show what happens.
-export function NetworkMap() {
+// The price of an offer between the seller's floor and ceiling, at a glance.
+function MiniBand({ floor, ceiling, price }: { floor: number; ceiling: number; price: number }) {
+  const at = Math.max(0, Math.min(100, ((price - floor) / (ceiling - floor || 1)) * 100));
   return (
-    <div className="rounded-2xl border border-border bg-surface-2/60 px-6 py-5">
-      <div className="flex items-stretch">
-        <Box title="AI assistant" line="asks a question and wants data" />
-        <Arrow />
-        <Box title="WeBank" line="checks the limits and pays" />
-        <Arrow />
-        <Box title="Doubloon network" line="finds verified sellers" />
-        <Arrow />
-        <Box title="Sellers" line="negotiate and sell the data" />
+    <div className="mt-2.5">
+      <div className="relative h-1.5 rounded-full bg-gradient-to-r from-ok/35 via-accent/20 to-warn/35">
+        <span className="btn-brand absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface" style={{ left: `${at}%` }} />
       </div>
-      <div className="mt-3 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-center text-sm shadow-soft">
-        <span className="font-semibold">Blockchain</span>
-        <span className="text-muted"> · every payment is recorded here</span>
+      <div className="mt-1 flex justify-between text-[11px] text-muted tabular-nums">
+        <span>floor {floor.toFixed(2)}</span>
+        <span>ceiling {ceiling.toFixed(2)}</span>
       </div>
     </div>
   );
 }
 
-// One seller, as a chat between the two agents: the buyer's AI on the left, the seller's sales agent on the right,
-// each with its reasoning in small type; the offers with their scope and price check; the bank and the payment in between.
+// One seller, as a chat between the two agents: the buyer's AI on the left, the seller's agent on the right, the
+// offers with their place between floor and ceiling, then the bank and the payment in the middle.
 function ChatLane({ lane: l, name, status, tone }: { lane: Lane; name: string; status: string; tone: string }) {
   const shown = useRef(l.items.length);
-  const bubble = "max-w-[72%] rounded-2xl px-3.5 py-2 text-sm";
-  const side = (s: "buyer" | "seller") => (s === "buyer" ? "justify-start" : "justify-end");
+  const bubble = "max-w-[70%] rounded-2xl px-3.5 py-2 text-sm";
+  const chip = (cls: string, content: React.ReactNode) => <span className={`flex items-center gap-2 rounded-full px-3 py-1 text-xs font-medium ${cls}`}>{content}</span>;
   return (
     <section className="rounded-xl border border-border px-4 py-3">
       <div className="flex items-center justify-between gap-3">
         <span className="font-semibold">{name}</span>
         <span className={`text-sm font-medium ${tone}`}>{status}</span>
       </div>
-      <div className="mt-1 flex justify-between text-[11px] font-medium tracking-wide text-muted/80 uppercase">
-        <span>Buyer&apos;s AI</span>
-        <span>{name.split(" ")[0]}&apos;s sales agent</span>
-      </div>
-      <div className="mt-2 space-y-1.5">
+      <div className="mt-3 space-y-2">
         {l.items.map((it, i) => {
           const anim = i >= shown.current ? "animate-fade-in" : "";
           switch (it.kind) {
             case "say":
               return (
-                <div key={i} className={`flex ${side(it.side)} ${anim}`}>
-                  <span className={`${bubble} ${it.side === "buyer" ? "rounded-bl-md bg-surface-2" : "rounded-br-md bg-accent/10"}`}>{clip(it.text, 220)}</span>
-                </div>
-              );
-            case "thought":
-              return (
-                <div key={i} className={`flex ${side(it.side)} ${anim}`}>
-                  <span className="max-w-[72%] px-1 text-xs italic text-muted">{clip(it.text, 180)}</span>
+                <div key={i} className={`flex ${it.side === "buyer" ? "justify-start" : "justify-end"} ${anim}`}>
+                  <span className={`${bubble} ${it.side === "buyer" ? "rounded-bl-md bg-surface-2" : "rounded-br-md bg-accent/10"}`}>{clip(it.text, 160)}</span>
                 </div>
               );
             case "offer": {
               const o = it.offer;
-              const ok = it.checked ? it.checked.payload.ok !== false : null;
-              const range = o.floor_usdc !== undefined && o.ceiling_usdc !== undefined ? `${num(o.floor_usdc).toFixed(2)} – ${num(o.ceiling_usdc).toFixed(2)}` : null;
+              const ok = it.checked ? it.checked.payload.ok !== false : true;
+              const band = o.floor_usdc !== undefined && o.ceiling_usdc !== undefined;
               return (
                 <div key={i} className={`flex justify-end ${anim}`}>
-                  <div className={`${bubble} rounded-br-md bg-accent text-white`}>
-                    <div className="flex items-baseline justify-between gap-4">
+                  <div className="w-full max-w-[300px] rounded-2xl rounded-br-md border border-accent/30 bg-surface px-3.5 py-2.5 shadow-soft">
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
                       <span className="font-medium">{it.title}</span>
-                      <b className="whitespace-nowrap">{num(o.price_usdc).toFixed(2)} USDC</b>
+                      <b className="whitespace-nowrap text-accent">{num(o.price_usdc).toFixed(2)} USDC</b>
                     </div>
-                    {o.scope && <div className="mt-0.5 text-xs text-white/80">{clip(o.scope, 130)}</div>}
-                    {(o.adjustments ?? []).length > 0 && (
-                      <div className="mt-1 text-xs text-white/80">{(o.adjustments ?? []).map((x) => `${x.pct > 0 ? "+" : ""}${x.pct}% ${x.reason}`).join(" · ")}</div>
-                    )}
-                    {ok !== null && (
-                      <div className={`mt-1 text-xs font-medium ${ok ? "text-white" : "text-[#ffd0d0]"}`}>
-                        {ok ? "✓" : "⛔"} {ok ? "Within" : "Outside"} the published range{range ? ` (${range})` : ""}
-                      </div>
-                    )}
+                    {band && <MiniBand floor={num(o.floor_usdc)} ceiling={num(o.ceiling_usdc)} price={num(o.price_usdc)} />}
+                    {!ok && <div className="mt-1 text-xs font-medium text-bad">Outside the range: blocked</div>}
                   </div>
                 </div>
               );
@@ -893,40 +903,28 @@ function ChatLane({ lane: l, name, status, tone }: { lane: Lane; name: string; s
             case "declined":
               return (
                 <div key={i} className={`flex justify-end ${anim}`}>
-                  <span className={`${bubble} rounded-br-md bg-bad/10 text-bad`}>
-                    <b>{it.code === "injection" ? "Manipulation attempt refused" : "Declined"}</b> · {clip(it.reason, 180)}
-                  </span>
+                  <span className={`${bubble} rounded-br-md bg-bad/10 text-bad`}>{clip(it.reason, 140)}</span>
                 </div>
               );
-            case "web":
+            case "bank": {
+              const bad = it.steps.some((x) => x.tone === "bad");
+              const wait = it.steps.some((x) => x.tone === "warn");
               return (
                 <div key={i} className={`flex justify-center ${anim}`}>
-                  <span className="rounded-full bg-surface-2 px-3 py-1 text-xs text-muted">{clip(it.text, 120)}</span>
+                  {chip(bad ? "bg-bad/10 text-bad" : wait ? "bg-warn/10 text-warn" : "bg-surface-2 text-muted", bad ? "WeBank blocked the payment" : wait ? "WeBank asks the owner" : "WeBank checked ✓")}
                 </div>
               );
-            case "bank":
-              return (
-                <div key={i} className={`flex flex-wrap items-center justify-center gap-1.5 py-0.5 text-xs ${anim}`}>
-                  <span className="font-medium text-muted">WeBank</span>
-                  {it.steps.map((x) => (
-                    <span key={x.key} className={`rounded-full px-2 py-0.5 font-medium ${x.tone === "ok" ? "bg-ok/10 text-ok" : x.tone === "bad" ? "bg-bad/10 text-bad" : x.tone === "warn" ? "bg-warn/10 text-warn" : "bg-surface-2 text-muted"}`}>
-                      {x.tone === "ok" ? "✓" : x.tone === "bad" ? "⛔" : x.tone === "warn" ? "⏳" : "…"} {x.label}
-                    </span>
-                  ))}
-                </div>
-              );
+            }
             case "settled":
               return (
                 <div key={i} className={`flex justify-center ${anim}`}>
-                  <span className="flex items-center gap-2 rounded-full bg-ok/10 px-3 py-1 text-xs font-medium text-ok">
-                    Paid {it.amount.toFixed(2)} USDC on the blockchain {it.hash && <TxLink hash={it.hash} />}
-                  </span>
+                  {chip("bg-ok/10 text-ok", <>Paid {it.amount.toFixed(2)} USDC {it.hash && <TxLink hash={it.hash} />}</>)}
                 </div>
               );
             case "delivered":
               return (
                 <div key={i} className={`flex justify-end ${anim}`}>
-                  <span className={`${bubble} rounded-br-md bg-accent/10`}>Data delivered ✓{it.note ? <span className="text-muted"> · {clip(it.note, 80)}</span> : null}</span>
+                  <span className={`${bubble} rounded-br-md bg-accent/10`}>Data delivered ✓</span>
                 </div>
               );
             default:

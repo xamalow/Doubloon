@@ -134,10 +134,10 @@ export function DoubloonTabs() {
 // The live view is the network itself, not a website: a console status bar instead of a site header.
 export function LiveHeader() {
   return (
-    <header className="border-b border-border bg-surface">
-      <div className="flex items-center gap-3 px-6 py-3">
-        <CoinMark size={22} />
-        <span className="text-lg font-semibold tracking-tight">Doubloon network</span>
+    <header className="pt-8 pb-2">
+      <div className="flex items-center justify-center gap-3">
+        <CoinMark size={30} />
+        <span className="text-2xl font-semibold tracking-tight">Doubloon network</span>
         <span className="flex items-center gap-1.5 rounded-full bg-ok/10 px-2.5 py-0.5 text-sm font-medium text-ok">
           <span className="size-1.5 animate-pulse rounded-full bg-ok" /> live
         </span>
