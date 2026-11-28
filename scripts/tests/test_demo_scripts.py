@@ -135,10 +135,14 @@ def test_topup_goes_through_the_bank_up_to_the_target(monkeypatch, capsys):
 def seeded_state() -> dict:
     from bank import router as bank_router
     from bank.seed import seed_demo_buyer, seed_seller
+    from sellers.demo_policies import DEMO_SELLERS
     li = seed_demo_buyer()
-    seller = seed_seller("velstrand", "Velstrand Research")
+    # The reset reseeds the three demo sellers (sellers.seed, W1-09): open all three payout wallets
+    # first, so the keystore digest taken by the tests already includes them.
+    sellers = {sid: seed_seller(sid, card["name"]) for sid, card in DEMO_SELLERS.items()}
+    seller = sellers["velstrand"]
     token = bank_router.issue_connector_token(li["agent_id"], None)["token"]
-    return {"li": li, "seller": seller, "token": token}
+    return {"li": li, "seller": seller, "sellers": sellers, "token": token}
 
 
 def test_reset_refuses_without_yes_and_touches_nothing(demo_env, monkeypatch, capsys):
@@ -196,9 +200,12 @@ def test_reset_backs_up_then_reseeds_keeping_keys_agent_and_seller_wallets(demo_
     assert li["agent_id"] == state["li"]["agent_id"] and li["wallet_address"] == state["li"]["wallet_address"]
     assert li["customer_id"] != state["li"]["customer_id"]  # onboarded again, KYC re-run
     assert bank_router.connector_agent(f"Bearer {state['token']}") == li["agent_id"]
-    assert seed_seller("velstrand", "Velstrand Research")["wallet_address"] == state["seller"]["wallet_address"]
+    from sellers.demo_policies import DEMO_SELLERS
+    for sid, card in DEMO_SELLERS.items():  # every demo seller keeps its payout wallet
+        assert seed_seller(sid, card["name"])["wallet_address"] == state["sellers"][sid]["wallet_address"]
     assert folder_digest(keys) == before_keys
-    assert "2 custodial wallet(s) reattached" in out and "kept" in out
+    # Li's agent wallet + the payout wallets of the three demo sellers
+    assert f"{1 + len(DEMO_SELLERS)} custodial wallet(s) reattached" in out and "kept" in out
     assert not KEY_LIKE.search(out)
 
 
