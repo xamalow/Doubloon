@@ -60,7 +60,7 @@ export default function Dashboard() {
       </div>
 
       <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
-        <Card title="Sales" subtitle="Newest first. Click a sale to see its audit trail." right={<span className="text-xs tabular-nums text-muted">{sales.length} sales</span>}>
+        <Card className="min-w-0" title="Sales" subtitle="Newest first. Click a sale to see its audit trail." right={<span className="text-xs tabular-nums text-muted">{sales.length} sales</span>}>
           {!sales.length ? (
             <p className="py-6 text-center text-sm text-muted">No sale yet.</p>
           ) : (
@@ -110,7 +110,7 @@ export default function Dashboard() {
           )}
         </Card>
 
-        <Card title="Audit" subtitle={audit ? `Sale ${audit.offer.offer_id}` : "Who bought what, the conversation and the payment"} className="lg:sticky lg:top-4">
+        <Card title="Audit" subtitle={audit ? `Sale ${audit.offer.offer_id}` : "Who bought what, the conversation and the payment"} className="min-w-0 lg:sticky lg:top-4">
           {!audit ? (
             <div className="py-10 text-center text-sm text-muted">
               <div className="mb-2 text-2xl">🔎</div>
