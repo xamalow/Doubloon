@@ -11,9 +11,9 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const META: Record<string, Metadata> = {
-  bank: { title: "WeBank", description: "Your accounts and your agent wallet.", icons: { icon: "/brand/webank-icon.svg" } },
-  business: { title: "WeBank Business", description: "Your company's accounts and incoming payments.", icons: { icon: "/brand/webank-icon.svg" } },
-  seller: { title: "Doubloon, sell your data to AI agents", description: "Turn your proprietary content into data AI agents can discover, negotiate and pay for." },
+  bank: { title: "WeBank", description: "Your accounts and your agent wallet.", icons: { icon: "/brand/webank-crest.svg" } },
+  business: { title: "WeBank Business", description: "Your company's accounts and incoming payments.", icons: { icon: "/brand/webank-crest.svg" } },
+  seller: { title: "Doubloon by WeBank", description: "Sell your data to AI agents, through your bank.", icons: { icon: "/brand/webank-crest.svg" } },
   live: { title: "Doubloon network, live", description: "AI agents, sellers and the bank, as it happens." },
   all: {
     title: "Doubloon, a bank-run network where AI agents buy information",
@@ -25,7 +25,8 @@ const META: Record<string, Metadata> = {
 export const metadata: Metadata = { icons: { icon: "/brand/doubloon-icon.svg" }, ...(META[APP] ?? META.all) };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  const bank = APP === "bank" || APP === "business";
+  // Doubloon sells under the bank's crest: the seller app wears the bank's colours too.
+  const bank = APP === "bank" || APP === "business" || APP === "seller";
   const header = APP === "bank" ? <BankHeader /> : APP === "business" ? <BusinessHeader /> : APP === "seller" ? <SellerHeader /> : APP === "live" ? <LiveHeader /> : <Nav />;
   return (
     // A slightly larger base size: every rem-based size scales with it.

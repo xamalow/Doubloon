@@ -49,7 +49,7 @@ export default function AccountPage() {
       {error && <p className="rounded-xl bg-bad/10 px-4 py-3 text-sm break-all text-bad">{error}</p>}
 
       <div className="grid gap-5 md:grid-cols-[3fr_2fr]">
-        <section className="rounded-2xl bg-gradient-to-br from-[#03091b] to-[#3a5ecf] p-7 text-white shadow-sm">
+        <section className="card-brand shadow-glow rounded-2xl p-7 text-white">
           <div className="flex items-center justify-between">
             <span className="text-lg">{DEMO_SELLER.name} Ltd</span>
             <span className="rounded-md bg-white/15 px-2.5 py-0.5 text-sm">WeBank Business</span>
@@ -61,7 +61,7 @@ export default function AccountPage() {
           <div className="text-white/80">USDC</div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-surface p-7 shadow-sm">
+        <section className="rounded-2xl border border-border bg-surface p-7 shadow-soft lift">
           <div className="text-lg">Revenue</div>
           <div className="mt-6 space-y-4">
             <div className="flex items-baseline justify-between">
@@ -85,14 +85,14 @@ export default function AccountPage() {
         </section>
       </div>
 
-      <section className="rounded-2xl border border-border bg-surface shadow-sm">
+      <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Transactions</div>
         {!sales.length ? (
           <p className="px-7 py-12 text-center text-muted">Nothing yet.</p>
         ) : (
           <ul className="divide-y divide-border/70">
             {sales.map((s) => (
-              <li key={s.payment_id} className="animate-fade-in flex items-center gap-4 px-7 py-4">
+              <li key={s.payment_id} className="animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50">
                 <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ok/10 text-ok">↓</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">Data sale to an AI agent</span>
