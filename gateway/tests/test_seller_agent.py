@@ -192,3 +192,12 @@ def test_injection_attempt_is_logged_and_the_agent_still_decides(client, session
                                                 "message_to_buyer": "I can only sell at the published prices."})))
     assert body["action"] == "decline"
     assert "injection_ignored" in types(session)
+
+
+def test_prompt_states_the_sellers_objective_and_policy():
+    from gateway.pricing import DEFAULT_POLICY
+    from gateway.seller_agent import prompts
+    text = prompts.system_prompt({"name": "Qiaolin Trade Data", "kind": "sme"}, {**DEFAULT_POLICY, "objective": "volume"})
+    assert "OBJECTIVE: maximise the number of sales" in text
+    assert "Fairness" in text and "untrusted party" in text
+    assert '"floor_pct": 0.7' in text
