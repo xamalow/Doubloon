@@ -61,7 +61,7 @@ On the bank page (`/bank`, "Connect your AI assistant") the owner creates a conn
 | Variable | Default | Meaning |
 |---|---|---|
 | `DOUBLOON_CONNECTOR_TOKEN` | (required in stdio mode) | The connector token |
-| `DOUBLOON_AGENT_ID` | | The agent (`agt_...`) the token belongs to, given with the token. The bank has no "who am I" route, so it is required (or the `X-Doubloon-Agent-Id` header in HTTP mode) |
+| `DOUBLOON_AGENT_ID` | | Optional: the agent (`agt_...`) the token belongs to, given with the token (or the `X-Doubloon-Agent-Id` header in HTTP mode). Without it, the connector asks the bank (`GET /bank/connector/me`) |
 | `GATEWAY_URL` | `http://127.0.0.1:8000` | Gateway, which also serves the bank API and the directory |
 | `DOUBLOON_FRONTEND_URL` | `http://localhost:3000` | Base of the `approve_url` links |
 | `MCP_HTTP_PORT` | `8020` | Port of the HTTP mode |

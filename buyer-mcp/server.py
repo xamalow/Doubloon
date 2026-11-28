@@ -873,16 +873,31 @@ class Connector:
 CONNECTORS: dict[str, Connector] = {}  # one per (token, agent): HTTP mode can serve several users
 
 
+async def agent_of_token(token: str) -> str:
+    """Asks the bank which agent a connector token belongs to (GET /bank/connector/me), so the token alone is
+    enough. A refused token raises; the caller then checks the agent's status as usual."""
+    try:
+        async with http_client(30) as http:
+            r = await http.get(f"{GATEWAY_URL}/bank/connector/me", headers={"Authorization": f"Bearer {token}"})
+    except httpx.HTTPError as e:
+        raise BankError(f"{BANK_LABEL} is unreachable at {GATEWAY_URL} ({type(e).__name__}).", 502) from e
+    if r.status_code in (401, 403):
+        raise BankError(f"{BANK_LABEL} refused the connector token.", 401)
+    if r.status_code != 200:
+        return ""
+    return str(r.json().get("agent_id") or "")
+
+
 async def resolve_connector(token: str, agent_hint: str = "") -> Connector:
     """The bank says whether a connector token is valid and which agent it belongs to; cached IDENTITY_TTL_S.
 
-    The bank has no "who am I" route for a token: the agent comes from DOUBLOON_AGENT_ID or the
-    X-Doubloon-Agent-Id header (HTTP), both given by the bank with the token (connector-token response)."""
+    The agent comes from DOUBLOON_AGENT_ID or the X-Doubloon-Agent-Id header (HTTP) when given, else from the
+    bank itself (GET /bank/connector/me)."""
     if not token.startswith(CONNECTOR_TOKEN_PREFIX):
         # The bank only reads dbn_ct_ tokens as connector tokens; anything else from this machine would be
         # treated as the loopback owner, so it is refused here before it reaches the bank.
         raise BankError(f"Not a connector token: tokens from the bank start with {CONNECTOR_TOKEN_PREFIX}.", 401)
-    agent_id = agent_hint or AGENT_ID
+    agent_id = agent_hint or AGENT_ID or await agent_of_token(token)
     if not AGENT_ID_RE.match(agent_id):
         raise BankError("Which agent is this token for? Set DOUBLOON_AGENT_ID (stdio) or send the "
                         "X-Doubloon-Agent-Id header (HTTP), as given by the bank with the token (agt_...).", 400)

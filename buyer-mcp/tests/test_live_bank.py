@@ -114,3 +114,16 @@ def test_without_elicitation_the_real_bank_approval_stays_pending_with_the_link(
     assert out["status"] == "approval_required" and out["approve_url"].endswith(out["approval_id"])
     assert out["passkey_required"] is False and not live["net"].paid_with()
     assert [a["approval_id"] for a in pending["pending_approvals"]] == [out["approval_id"]]
+
+
+def test_the_token_alone_is_enough_the_bank_names_the_agent(live, monkeypatch):
+    monkeypatch.setattr(server, "AGENT_ID", "")
+    [out] = fake.scenario([("wallet_status", {})])
+    assert out["agent_id"] == live["agent"]["agent_id"]
+
+
+def test_an_unknown_token_without_agent_id_is_refused(live, monkeypatch):
+    monkeypatch.setattr(server, "AGENT_ID", "")
+    monkeypatch.setattr(server, "CONNECTOR_TOKEN", "dbn_ct_not_issued_by_the_bank")
+    [out] = fake.scenario([("wallet_status", {})])
+    assert out["status"] == "failed" and "refused the connector token" in out["detail"]
