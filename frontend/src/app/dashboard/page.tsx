@@ -2,22 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { useTween, when } from "@/components/payments";
-import { AddressLink, Card, TxLink, atomicToUsdc, toDate, usdc } from "@/components/ui";
+import { AddressLink, Card, TxLink, atomicToUsdc, usdc } from "@/components/ui";
 import * as api from "@/lib/client";
-import type { Audit, PublisherStats, Transaction } from "@/lib/types";
+import { DEMO_SELLER } from "@/lib/config";
+import type { Audit, SellerSale } from "@/lib/types";
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<PublisherStats | null>(null);
-  const [txs, setTxs] = useState<Transaction[]>([]);
+  // This seller's own sales, from its account at the bank (never the other sellers' payments).
+  const [sales0, setSales] = useState<SellerSale[] | null>(null);
   const [audit, setAudit] = useState<Audit | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     const load = () =>
-      Promise.all([api.getStats(), api.getTransactions()]).then(
-        ([s, t]) => {
-          setStats(s);
-          setTxs(t);
+      api.getTreasury(DEMO_SELLER.id).then(
+        (t) => {
+          setSales(t.sales ?? []);
           setError(null);
         },
         (e) => setError(String(e)),
@@ -35,23 +35,18 @@ export default function Dashboard() {
     }
   };
 
-  const sales = [...txs].sort((a, b) => Number(b.ts) - Number(a.ts));
+  const sales = [...(sales0 ?? [])].sort((a, b) => (a.ts < b.ts ? 1 : -1));
+  const revenue = sales0 ? +sales.reduce((a, x) => a + x.amount_usdc, 0).toFixed(2) : null;
+  const average = sales0 ? (sales.length ? +(revenue! / sales.length).toFixed(2) : 0) : null;
 
   return (
     <div className="space-y-5">
       {error && <p className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi icon="💰" label="Revenue" value={stats?.revenue_usdc ?? null} unit="USDC" hint="" accent />
-            <Kpi
-              icon="🧾"
-              label="Sales"
-              value={stats?.paid_requests ?? null}
-              digits={0}
-              hint=""
-            />
-            <Kpi icon="⚖️" label="Average sale" value={stats?.average_usdc ?? null} unit="USDC" hint="" />
-            <Kpi icon="🤖" label="Agent requests" value={stats?.requests ?? null} digits={0} hint="" />
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Kpi icon="💰" label="Revenue" value={revenue} unit="USDC" hint="" accent />
+            <Kpi icon="🧾" label="Sales" value={sales0 ? sales.length : null} digits={0} hint="" />
+            <Kpi icon="⚖️" label="Average sale" value={average} unit="USDC" hint="" />
           </div>
 
           <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
@@ -64,7 +59,6 @@ export default function Dashboard() {
                     <thead className="sticky top-0 z-10 bg-surface/95 text-left text-[11px] uppercase tracking-wide text-muted backdrop-blur">
                       <tr className="border-b border-border">
                         <th className="px-4 py-2.5 font-medium">When</th>
-                        <th className="px-2 py-2.5 font-medium">Buyer</th>
                         <th className="px-2 py-2.5 text-right font-medium">Amount</th>
                         <th className="px-4 py-2.5 font-medium">Proof on-chain</th>
                       </tr>
@@ -74,7 +68,7 @@ export default function Dashboard() {
                         const active = audit?.offer.offer_id === t.offer_id;
                         return (
                           <tr
-                            key={t.tx_id}
+                            key={t.payment_id}
                             onClick={() => openAudit(t.offer_id)}
                             style={{ animationDelay: `${Math.min(i * 25, 400)}ms`, animationFillMode: "both" }}
                             className={`animate-fade-in cursor-pointer border-b border-border/70 transition-colors last:border-0 ${
@@ -82,19 +76,16 @@ export default function Dashboard() {
                             }`}
                           >
                             <td className="px-4 py-2.5">
-                              <div className="font-medium">{when(toDate(t.ts))}</div>
+                              <div className="font-medium">{when(new Date(t.ts))}</div>
                               <div className="font-mono text-[11px] text-muted">{t.offer_id}</div>
-                            </td>
-                            <td className="px-2" onClick={(e) => e.stopPropagation()}>
-                              <AddressLink address={t.payer} />
                             </td>
                             <td className="px-2 text-right">
                               <span className="inline-block rounded-full bg-ok/10 px-2.5 py-0.5 font-mono text-[13px] font-semibold tabular-nums text-ok">
-                                +{atomicToUsdc(t.amount_atomic).toFixed(2)}
+                                +{t.amount_usdc.toFixed(2)}
                               </span>
                             </td>
                             <td className="px-4 text-xs" onClick={(e) => e.stopPropagation()}>
-                              {t.tx_hash ? <TxLink hash={t.tx_hash} /> : <span className="text-muted">{t.status}</span>}
+                              {t.tx_hash ? <TxLink hash={t.tx_hash} /> : <span className="text-muted">pending</span>}
                             </td>
                           </tr>
                         );
