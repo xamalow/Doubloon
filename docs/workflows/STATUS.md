@@ -52,20 +52,20 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 
 ## W3: Bank layer, wallets, contracts and payments (Cosme, P4)
 
-- [ ] **W3-01** (P0) `bank/` package skeleton: `router.py` (registered in `OPTIONAL_ROUTERS`), `db.py` tables (5.1), `schemas.py`, stub responses for every 4.6 route
+- [x] **W3-01** (P0) `bank/` package skeleton: `router.py` (registered in `OPTIONAL_ROUTERS`), `db.py` tables (5.1), `schemas.py`, stub responses for every 4.6 route
 - [ ] **W3-02** (P0) `contracts/`: Foundry project, the 4 contracts of 4.10 with OpenZeppelin, full tests (roles, EIP-3009 flows, split sums, revoke, pause)
 - [ ] **W3-03** (P0) Deploy to Base Sepolia (`script/Deploy.s.sol`), write `contracts/deployments/base-sepolia.json`, export ABIs (`scripts/export_abis.py`), verify on Basescan when possible
-- [ ] **W3-04** (P0) Real wallets (`bank/wallets.py`): create a wallet per agent and per seller with `eth_account`, store it with the existing encrypted keystore mechanism (`shared/keys.py`, `scripts/encrypt_keys.py`), never return a key; bank treasury, bank admin and relayer wallets from `.env` keystores
-- [ ] **W3-05** (P0) Credentials: ES256 key management, `POST /bank/credentials`, JWKS, `verify_badge` with on-chain registry check and cache
-- [ ] **W3-06** (P0) KYC/KYB (`bank/kyc.py`): OFAC SDN name screening (`scripts/update_sdn.py` downloads the official list into a git-ignored cache; fuzzy match), GLEIF lookup, wallet screening, simulated documents for demo entities, `KycProvider` interface; `kyc_checked` event
+- [x] **W3-04** (P0) Real wallets (`bank/wallets.py`): create a wallet per agent and per seller with `eth_account`, store it with the existing encrypted keystore mechanism (`shared/keys.py`, `scripts/encrypt_keys.py`), never return a key; bank treasury, bank admin and relayer wallets from `.env` keystores
+- [x] **W3-05** (P0) Credentials: ES256 key management, `POST /bank/credentials`, JWKS, `verify_badge` with on-chain registry check and cache
+- [x] **W3-06** (P0) KYC/KYB (`bank/kyc.py`): OFAC SDN name screening (`scripts/update_sdn.py` downloads the official list into a git-ignored cache; fuzzy match), GLEIF lookup, wallet screening, simulated documents for demo entities, `KycProvider` interface; `kyc_checked` event
 - [ ] **W3-07** (P0) Identity: customers, agents (registered on-chain via `AgentRegistry.register`), revocation (on-chain `revoke`), events with tx hashes
 - [ ] **W3-08** (P0) Chain access (`bank/chain.py`): web3 client, relayer nonce lock and retries, receipt waiting, gas estimation, `bank_chain_txs` table, every tx logged with its purpose
-- [ ] **W3-09** (P0) Mandates (`bank/mandates.py`): `PUT /bank/agents/{id}/mandate`, checks (cap, daily budget, category, rail, expiry), move `check_offer` / `check_velocity` from `buyer-agent/agent.py` here (keep the old imports working), mandate hash written to the registry
-- [ ] **W3-10** (P0) Compliance engine (4.6.1)
+- [x] **W3-09** (P0) Mandates (`bank/mandates.py`): `PUT /bank/agents/{id}/mandate`, checks (cap, daily budget, category, rail, expiry), move `check_offer` / `check_velocity` from `buyer-agent/agent.py` here (keep the old imports working), mandate hash written to the registry
+- [x] **W3-10** (P0) Compliance engine (4.6.1)
 - [ ] **W3-11** (P0) Rails (4.6.2): `usdc_base` (custodial x402 signing with the existing x402 client code, EIP-3009 authorizations), `dcny_base` (EIP-3009 on DCNYToken)
 - [ ] **W3-12** (P0) Paid route by offer: `POST /pay/{offer_id}` (x402, price and `payTo` from the stored offer and the seller registry, not from a tier); keep `/query/{route}` for old flows; delivery after settlement, receipt, watermark as today
 - [ ] **W3-13** (P0) `POST /bank/payments/authorize` (4.6) with the ordered checks; `contract` settlement through `DoubloonSettlement.settle` by the relayer, then delivery through the gateway
-- [ ] **W3-14** (P0) Approvals (4.6.3): two thresholds in the mandate, assistant channel (decision posted by the connector token, refused above `passkey_threshold_usdc`), approval link, passkeys (`webauthn` package: registration, challenge bound to the payment terms, verification), polling, timeout, channel recorded
+- [x] **W3-14** (P0) Approvals (4.6.3): two thresholds in the mandate, assistant channel (decision posted by the connector token, refused above `passkey_threshold_usdc`), approval link, passkeys (`webauthn` package: registration, challenge bound to the payment terms, verification), polling, timeout, channel recorded
 - [ ] **W3-15** (P0) Funding: current account ledger, top-up (`usdc_base`: real transfer from treasury; `dcny_base`: real mint), withdraw (burn or transfer back), `scripts/fund_demo.py` (checks treasury and relayer ETH/USDC, tops up demo agents and sellers, prints faucet links when low)
 - [ ] **W3-16** (P1) Seller side: seller wallets, split config, treasury, payouts
 - [ ] **W3-17** (P1) Spending ledger, monthly statement, `GET /bank/overview` (audit chain head, verification, last anchor)
