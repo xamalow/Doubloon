@@ -8,7 +8,10 @@ User=doubloon
 WorkingDirectory=/opt/doubloon/app
 EnvironmentFile=/etc/doubloon/secrets.env
 EnvironmentFile=/etc/doubloon/public.env
-ExecStart=/opt/doubloon/app/.venv/bin/uvicorn gateway.main:app --host 127.0.0.1 --port 8000
+# --no-proxy-headers: the apps reach the gateway from this machine through /gw; uvicorn must not replace that
+# loopback peer with the X-Forwarded-For of the tunnel, or the bank screens get 403 on owner routes.
+# The app hosts are behind Cloudflare Access, which is what makes them the bank owner.
+ExecStart=/opt/doubloon/app/.venv/bin/uvicorn gateway.main:app --host 127.0.0.1 --port 8000 --no-proxy-headers
 Restart=always
 RestartSec=3
 
