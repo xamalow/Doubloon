@@ -11,6 +11,7 @@ import * as api from "@/lib/client";
 import { DEMO_PERSON } from "@/lib/config";
 import type { AgentWallet, ApprovalRequest, BankAgent, CustomerAccount, SpendingEntry } from "@/lib/types";
 import { movementTitle } from "@/lib/movements";
+import { paidOrRefused, refused } from "@/lib/spending";
 import { isPaused } from "@/lib/pause";
 import { useBankIdentity } from "@/lib/useBankIdentity";
 import { useEventStream } from "@/lib/useEventStream";
@@ -98,14 +99,14 @@ export default function BankHome() {
       ts: m.ts,
       title: movementTitle(m, agent?.label),
       amount: m.kind === "topup" ? -Math.abs(m.amount) : m.amount,
-      unit: m.kind === "topup" || m.kind === "withdraw" ? "USDC" : "USD",
+      unit: m.kind === "withdraw" ? "USDC" : "USD",
       tx: m.tx_hash,
     }));
-    const buys: Activity[] = spending.map((s) => ({
+    const buys: Activity[] = spending.filter(paidOrRefused).map((s) => ({
       key: s.payment_id,
       ts: s.ts,
-      title: sellers[s.seller_id] ?? s.seller_id,
-      amount: -(s.amount_usdc ?? s.amount),
+      title: refused(s) ? `${sellers[s.seller_id] ?? s.seller_id} · refused by WeBank` : sellers[s.seller_id] ?? s.seller_id,
+      amount: refused(s) ? 0 : -(s.amount_usdc ?? s.amount),
       unit: "USDC",
       tx: s.tx_hash,
       entry: s,
@@ -170,7 +171,7 @@ export default function BankHome() {
                 )}
               </div>
               <div className="mt-8 text-4xl font-semibold">
-                <AnimatedBalance value={wallet?.balances.usdc_base ?? null} storageKey="bank.wallet" />
+                <AnimatedBalance value={wallet?.balances.usdc_base ?? null} storageKey={`bank.wallet.${id.agentId}`} />
               </div>
               <div className="text-muted">USDC</div>
               <div className="mt-3 h-1.5 rounded-full bg-surface-2">
@@ -202,10 +203,14 @@ export default function BankHome() {
                     <span className="block truncate font-medium">{a.title}</span>
                     <span className="block text-sm text-muted">{when(new Date(a.ts))}</span>
                   </span>
-                  <span className={`shrink-0 font-medium tabular-nums ${a.amount >= 0 ? "text-ok" : ""}`}>
-                    {a.amount >= 0 ? "+" : "−"}
-                    {money(Math.abs(a.amount))} {a.unit}
-                  </span>
+                  {a.entry && refused(a.entry) ? (
+                    <span className="shrink-0 text-sm font-medium text-bad">Refused</span>
+                  ) : (
+                    <span className={`shrink-0 font-medium tabular-nums ${a.amount >= 0 ? "text-ok" : ""}`}>
+                      {a.amount >= 0 ? "+" : "−"}
+                      {money(Math.abs(a.amount))} {a.unit}
+                    </span>
+                  )}
                   <span className="w-4 shrink-0 text-center">{a.entry ? <span className="text-muted">›</span> : a.tx && <ProofLink hash={a.tx} />}</span>
                 </>
               );

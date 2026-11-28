@@ -10,6 +10,7 @@ import { AnimatedBalance, CreateAgentWallet, McpKeyCard, PauseButton, PurchaseDr
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import type { AgentWallet, ApprovalRequest, BankAgent, ConnectorToken, CustomerAccount, SpendingEntry } from "@/lib/types";
+import { paidOrRefused, refused } from "@/lib/spending";
 import { isPaused, pausedMandate, resumedMandate } from "@/lib/pause";
 import { useBankIdentity } from "@/lib/useBankIdentity";
 import { useEventStream } from "@/lib/useEventStream";
@@ -167,7 +168,7 @@ export default function AgentWalletPage() {
             <span className="text-lg">Balance</span>
           </div>
           <div className="mt-8 text-4xl font-semibold">
-            <AnimatedBalance value={wallet?.balances.usdc_base ?? null} storageKey="bank.wallet" />
+            <AnimatedBalance value={wallet?.balances.usdc_base ?? null} storageKey={`bank.wallet.${id.agentId}`} />
           </div>
           <div className="text-white/80">USDC</div>
           <button onClick={() => setRecharge(true)} className="mt-6 press rounded-xl bg-white px-6 py-3 font-medium text-accent shadow-soft">
@@ -206,7 +207,8 @@ export default function AgentWalletPage() {
           <p className="px-7 py-12 text-center text-muted">No purchase yet. Ask your assistant a question that needs paid data.</p>
         ) : (
           <ul className="divide-y divide-border/70">
-            {[...spending]
+            {spending
+              .filter(paidOrRefused)
               .sort((a, b) => (a.ts < b.ts ? 1 : -1))
               .map((s, i) => (
                 <li key={s.payment_id} className="animate-rise" style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }}>
@@ -216,7 +218,7 @@ export default function AgentWalletPage() {
                       <span className="block truncate font-medium">{sellers[s.seller_id] ?? s.seller_id}</span>
                       <span className="block text-sm text-muted">{when(new Date(s.ts))}</span>
                     </span>
-                    <span className="shrink-0 font-medium tabular-nums">−{(s.amount_usdc ?? s.amount).toFixed(2)} USDC</span>
+                    {refused(s) ? <span className="shrink-0 text-sm font-medium text-bad">Refused by WeBank</span> : <span className="shrink-0 font-medium tabular-nums">−{(s.amount_usdc ?? s.amount).toFixed(2)} USDC</span>}
                     <span className="shrink-0 text-muted">›</span>
                   </button>
                 </li>
