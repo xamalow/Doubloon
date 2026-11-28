@@ -140,7 +140,7 @@ function SellerHome() {
             <div className="mt-8 text-4xl font-semibold">
               <AnimatedBalance value={t?.balances.usdc_base ?? null} storageKey="business.doubloon" />
             </div>
-            <div className="text-muted">USDC earned from AI agents</div>
+            <div className="text-muted">USDC · {t ? money(t.revenue_total ?? 0) : "—"} earned from AI agents in total</div>
             <div className="mt-6 flex flex-wrap gap-3">
               <Link href="/dashboard" className="btn-brand press inline-block rounded-xl px-6 py-3 font-medium text-white">
                 Open Doubloon

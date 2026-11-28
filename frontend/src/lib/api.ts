@@ -691,14 +691,15 @@ export async function getTreasury(sellerId: string): Promise<SellerTreasury> {
       .filter((e) => e.seller_id === sellerId)
       .map((e) => ({ payment_id: e.payment_id, ts: e.ts, offer_id: e.offer_id, amount: e.amount, amount_usdc: e.amount_usdc ?? (e.rail === "dcny_base" ? e.amount / 7.2 : e.amount), rail: e.rail, tx_hash: e.tx_hash }));
     const today = new Date().toISOString().slice(0, 10);
-    const sellerShare = (split.find((x) => x.party === "seller")?.pct ?? 100) / 100;
-    const earned = (rail: Rail) => +sales.filter((x) => x.rail === rail).reduce((a, x) => a + x.amount * sellerShare, 0).toFixed(2);
+    // USDC sales settle by x402 to the seller's wallet in full, so the balance is exactly what was sold minus
+    // what the company moved to its business account. Everything starts at zero.
+    const earned = (rail: Rail) => +sales.filter((x) => x.rail === rail).reduce((a, x) => a + x.amount, 0).toFixed(2);
     const payouts = mockPayouts(sellerId);
     const paidOut = payouts.filter((p) => p.rail === "usdc_base").reduce((a, p) => a + p.amount, 0);
     return {
       seller_id: sellerId,
       wallet_address: fakeAddress(`seller ${sellerId}`),
-      balances: { usdc_base: +(3 + earned("usdc_base") - paidOut).toFixed(2), dcny_base: earned("dcny_base") },
+      balances: { usdc_base: +(earned("usdc_base") - paidOut).toFixed(2), dcny_base: earned("dcny_base") },
       revenue_today: +sales.filter((x) => x.ts.startsWith(today)).reduce((a, x) => a + x.amount_usdc, 0).toFixed(2),
       revenue_total: +sales.reduce((a, x) => a + x.amount_usdc, 0).toFixed(2),
       sales,
@@ -720,7 +721,7 @@ export async function getTreasury(sellerId: string): Promise<SellerTreasury> {
 }
 
 function mockPayouts(sellerId: string) {
-  if (!net.payouts.has(sellerId)) net.payouts.set(sellerId, [{ ts: "2026-11-27T18:00:00Z", amount: 1.5, rail: "usdc_base", tx_hash: fakeHash(`payout ${sellerId}`) }]);
+  if (!net.payouts.has(sellerId)) net.payouts.set(sellerId, []);
   return net.payouts.get(sellerId)!;
 }
 
