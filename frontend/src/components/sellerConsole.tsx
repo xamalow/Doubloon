@@ -352,7 +352,7 @@ export function SimplePricing({ sellerId, onError }: { sellerId: string; onError
   const changed = SIMPLE_SIZES.some(([g]) => prices[g] !== policy.reference[g]);
 
   return (
-    <div className="max-w-2xl rounded-2xl border border-border bg-surface shadow-sm">
+    <div className="max-w-2xl rounded-2xl border border-border bg-surface shadow-soft">
       <ul className="divide-y divide-border/70">
         {SIMPLE_SIZES.map(([g, label]) => (
           <li key={g} className="flex items-center gap-4 px-6 py-4">
@@ -396,7 +396,7 @@ export function SimplePricing({ sellerId, onError }: { sellerId: string; onError
               setBusy(false);
             }
           }}
-          className="rounded-xl bg-accent px-6 py-2.5 font-medium text-white hover:brightness-110 disabled:opacity-40"
+          className="btn-brand press rounded-xl bg-accent px-6 py-2.5 font-medium text-white disabled:opacity-40"
         >
           {busy ? "Saving…" : "Save"}
         </button>

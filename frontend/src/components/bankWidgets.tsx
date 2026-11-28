@@ -9,7 +9,7 @@ import { GATEWAY_URL, txUrl } from "@/lib/config";
 import type { BankAgent, ConnectorToken } from "@/lib/types";
 
 const field = "rounded-xl border border-border bg-surface px-4 py-3 outline-none focus:border-accent";
-const primary = "rounded-xl bg-accent px-6 py-3 font-medium text-white transition hover:brightness-110 disabled:opacity-40";
+const primary = "btn-brand press rounded-xl bg-accent px-6 py-3 font-medium text-white disabled:opacity-40";
 
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -54,7 +54,7 @@ export function RechargePanel({ customerId, agentId, available, onDone, onClose 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <div className="animate-slide-in rounded-2xl border border-border bg-surface p-6 shadow-sm">
+    <div className="animate-slide-in rounded-2xl border border-border bg-surface p-6 shadow-soft">
       <div className="flex items-center justify-between">
         <div className="text-lg font-medium">Recharge</div>
         <button onClick={onClose} className="text-muted hover:text-foreground" aria-label="Close">
@@ -126,7 +126,7 @@ export function McpKeyCard({ agentId, initial }: { agentId: string; initial?: Co
       )
     : "";
   return (
-    <section className="rounded-2xl border border-border bg-surface p-7 shadow-sm">
+    <section className="rounded-2xl border border-border bg-surface p-7 shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-lg font-medium">MCP key</div>
         {!token && (
@@ -170,7 +170,7 @@ export function CreateAgentWallet({ customerId, onCreated }: { customerId: strin
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
-    <section className="rounded-2xl border border-border bg-surface px-8 py-12 text-center shadow-sm">
+    <section className="rounded-2xl border border-border bg-surface px-8 py-12 text-center shadow-soft">
       <div className="mx-auto grid size-16 place-items-center rounded-2xl bg-accent/10 text-3xl">🤖</div>
       <h2 className="mt-5 text-2xl font-semibold">Create your agent wallet</h2>
       <form

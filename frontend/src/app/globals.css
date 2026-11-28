@@ -49,13 +49,91 @@
 /* WeBank: palette of webank.com (blue #3A5ECF, navy #03091B, light backgrounds) and of its logo (red "We"). */
 .theme-bank {
   --brand-red: #e60012;
-  --background: #f5f7fa;
+  --brand-navy: #0b1f5c;
+  --background: #f3f6fb;
   --surface: #ffffff;
-  --surface-2: #e7f2fa;
-  --border: #dadfe6;
-  --foreground: #03091b;
-  --muted: #5f6670;
+  --surface-2: #eaf1fb;
+  --border: #e1e7f0;
+  --foreground: #0a1433;
+  --muted: #64708a;
   --accent: #3a5ecf;
+  --ok: #10a37f;
+  background-image: radial-gradient(1200px 500px at 85% -10%, #dfe8fb 0%, transparent 60%), radial-gradient(900px 400px at -10% 0%, #fde8ea 0%, transparent 55%);
+  background-attachment: fixed;
+}
+
+/* Depth and motion shared by the demo apps: soft shadows, cards that lift, pages that slide in. */
+.shadow-soft {
+  box-shadow: 0 1px 2px rgb(10 20 51 / 0.04), 0 8px 24px -6px rgb(10 20 51 / 0.08);
+}
+.shadow-glow {
+  box-shadow: 0 18px 40px -12px color-mix(in srgb, var(--accent) 55%, transparent), 0 2px 6px rgb(10 20 51 / 0.08);
+}
+.lift {
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.25s ease, border-color 0.2s ease;
+}
+.lift:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 2px 4px rgb(10 20 51 / 0.05), 0 18px 36px -10px rgb(10 20 51 / 0.16);
+}
+.press {
+  transition: transform 0.12s ease, filter 0.2s ease, box-shadow 0.2s ease;
+}
+.press:hover {
+  filter: brightness(1.06);
+}
+.press:active {
+  transform: scale(0.97);
+}
+.btn-brand {
+  background-image: linear-gradient(135deg, #4c6fe0 0%, var(--accent) 45%, var(--brand-navy, #0b1f5c) 100%);
+  box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.card-brand {
+  position: relative;
+  overflow: hidden;
+  background-image: linear-gradient(135deg, #4c6fe0 0%, #3a5ecf 40%, #0b1f5c 100%);
+}
+.card-brand::after {
+  content: "";
+  position: absolute;
+  inset: -40% -20% auto auto;
+  width: 60%;
+  height: 120%;
+  background: radial-gradient(closest-side, rgb(255 255 255 / 0.18), transparent);
+  animation: drift 9s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.card-brand::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: var(--brand-red, #e60012);
+}
+@keyframes drift {
+  from { transform: translate(0, 0) rotate(0deg); }
+  to { transform: translate(-30%, 25%) rotate(12deg); }
+}
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-page-in { animation: page-in 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes rise {
+  from { opacity: 0; transform: translateY(8px) scale(0.99); }
+  to { opacity: 1; transform: none; }
+}
+.animate-rise { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+.animate-float { animation: float 5s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-page-in, .animate-rise, .animate-float, .card-brand::after, .lift, .press { animation: none !important; transition: none !important; }
 }
 
 @theme inline {

@@ -55,12 +55,12 @@ Say: *"This is Li's bank. Next to her current account, the bank gives her AI age
 
 (Scene 1 of the plan. The KYC and the wallet creation were done in Account setup; they can be replayed there for the video.)
 
-## 2. A seller joins the network (Doubloon, :3000), about 45 s
+## 2. A seller joins the network (Doubloon by WeBank, :3000), about 45 s
 
-1. Home: the Velstrand Research URL is filled in, **Register**. The scan runs; "Internal notes" is already private. *"Agents only see titles, never a number before they pay."*
-2. Prices in plain words, **Create prices**, then **Looks good**.
-3. **Connect your WeBank account**: the payout wallet comes from Velstrand's business account at the bank, nothing to paste. **Go live**, then **Go to your dashboard**.
-4. **Pricing policy**: one price per size; agents negotiate inside the range that follows from it.
+1. Home: **Register with WeBank Business**, then **Continue with WeBank Business**: Velstrand's business account is connected; sales will be paid there.
+2. Website: the Velstrand Research URL is filled in, **Scan**. "Internal notes" is already private. *"Agents only see titles, never a number before they pay."*
+3. Prices in plain words, **Create prices**, then **Looks good**.
+4. **Go live**, then **Go to your dashboard**. **Pricing policy**: one price per size. **Account**: the WeBank business account where sales arrive.
 
 ## 3. The agent buys (AI assistant + live view, :3002), about 2 min, live
 

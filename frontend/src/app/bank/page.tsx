@@ -137,7 +137,7 @@ export default function BankHome() {
       )}
 
       <div className="grid gap-5 md:grid-cols-2">
-        <section className="rounded-2xl bg-gradient-to-br from-accent to-[#2c4bb0] p-7 text-white shadow-sm">
+        <section className="card-brand shadow-glow rounded-2xl p-7 text-white">
           <div className="text-lg">Current account</div>
           <div className="mt-10 text-4xl font-semibold">
             <AnimatedBalance value={account?.balance ?? null} storageKey="bank.account" />
@@ -145,11 +145,11 @@ export default function BankHome() {
           <div className="text-white/80">USD</div>
         </section>
 
-        <section className="rounded-2xl border border-border bg-surface p-7 shadow-sm">
+        <section className="rounded-2xl border border-border bg-surface p-7 shadow-soft lift">
           {id.ready && !id.agentId ? (
             <div className="flex h-full flex-col items-start justify-between gap-6">
               <div className="text-lg">Agent Wallet</div>
-              <Link href="/bank/agent" className="rounded-xl bg-accent px-6 py-3 font-medium text-white hover:brightness-110">
+              <Link href="/bank/agent" className="btn-brand press rounded-xl bg-accent px-6 py-3 font-medium text-white">
                 Create an agent wallet
               </Link>
             </div>
@@ -168,7 +168,7 @@ export default function BankHome() {
               <div className="mt-3 h-1.5 rounded-full bg-surface-2">
                 <div className="h-full rounded-full bg-accent transition-all duration-700" style={{ width: `${pct}%` }} />
               </div>
-              <button onClick={() => setRecharge(true)} className="mt-6 rounded-xl bg-accent px-6 py-3 font-medium text-white hover:brightness-110">
+              <button onClick={() => setRecharge(true)} className="mt-6 btn-brand press rounded-xl bg-accent px-6 py-3 font-medium text-white">
                 Recharge
               </button>
             </>
@@ -178,14 +178,14 @@ export default function BankHome() {
 
       {recharge && id.customerId && id.agentId && <RechargePanel customerId={id.customerId} agentId={id.agentId} available={account?.balance} onDone={load} onClose={() => setRecharge(false)} />}
 
-      <section className="rounded-2xl border border-border bg-surface shadow-sm">
+      <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Activity</div>
         {!activity.length ? (
           <p className="px-7 py-12 text-center text-muted">Nothing yet.</p>
         ) : (
           <ul className="divide-y divide-border/70">
-            {activity.map((a) => (
-              <li key={a.key} className={`flex items-center gap-4 px-7 py-4 ${since && a.ts > since ? "animate-highlight" : ""}`}>
+            {activity.map((a, i) => (
+              <li key={a.key} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50 ${since && a.ts > since ? "animate-highlight" : ""}`}>
                 <span className={`grid size-10 shrink-0 place-items-center rounded-full ${a.agent ? "bg-accent/10" : "bg-surface-2"}`}>{a.agent ? "🤖" : a.amount >= 0 ? "↓" : "↗"}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{a.title}</span>

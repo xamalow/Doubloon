@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CoinMark } from "@/components/Logo";
-import { APP, BANK_LABEL, DEMO_SITE_URL } from "@/lib/config";
+import { BankCrest } from "@/components/shells";
+import { APP, BANK_LABEL } from "@/lib/config";
 import { DEMO_MISSION } from "@/lib/networkMocks";
 
 const roles = [
@@ -78,27 +79,25 @@ function NetworkHome() {
   );
 }
 
-// Doubloon for sellers (seller app): one thing to do, register your website.
+// Doubloon for sellers, a WeBank service: registration starts with the seller's WeBank business account.
 function SellerHome() {
   return (
-    <div className="flex min-h-[70vh] flex-col items-center justify-center text-center">
-      <CoinMark size={56} />
-      <h1 className="mt-8 text-5xl font-semibold tracking-tight sm:text-6xl">
+    <div className="relative flex min-h-[72vh] flex-col items-center justify-center overflow-hidden text-center">
+      <div className="pointer-events-none absolute -top-24 left-1/2 size-[520px] -translate-x-1/2 rounded-full bg-accent/10 blur-3xl" />
+      <div className="animate-float">
+        <BankCrest size={64} />
+      </div>
+      <div className="animate-rise mt-6 flex items-center gap-2 text-muted" style={{ animationDelay: "80ms" }}>
+        <CoinMark size={18} /> <span className="font-medium text-foreground">Doubloon</span> · by WeBank
+      </div>
+      <h1 className="animate-rise mt-5 text-5xl font-semibold tracking-tight sm:text-6xl" style={{ animationDelay: "160ms" }}>
         Sell your data
         <br />
-        <span className="text-accent">to AI agents.</span>
+        <span className="bg-gradient-to-r from-accent to-[var(--brand-navy,#0b1f5c)] bg-clip-text text-transparent">to AI agents.</span>
       </h1>
-      <form action="/onboarding" className="mt-12 flex w-full max-w-xl gap-3">
-        <input
-          name="url"
-          type="url"
-          required
-          defaultValue={DEMO_SITE_URL}
-          className="min-w-0 flex-1 rounded-2xl border border-border bg-surface px-5 py-4 text-lg shadow-sm outline-none focus:border-accent"
-          aria-label="Your website"
-        />
-        <button className="rounded-2xl bg-accent px-7 py-4 text-lg font-medium text-white shadow-sm transition hover:brightness-110">Register</button>
-      </form>
+      <Link href="/onboarding" className="animate-rise btn-brand press mt-12 rounded-2xl bg-accent px-8 py-4 text-lg font-medium text-white" style={{ animationDelay: "240ms" }}>
+        Register with WeBank Business
+      </Link>
     </div>
   );
 }

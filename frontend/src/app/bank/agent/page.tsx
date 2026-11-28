@@ -89,18 +89,18 @@ export default function AgentWalletPage() {
       ))}
 
       <div className="grid gap-5 md:grid-cols-2">
-        <section className="rounded-2xl bg-gradient-to-br from-accent to-[#2c4bb0] p-7 text-white shadow-sm">
+        <section className="card-brand shadow-glow rounded-2xl p-7 text-white">
           <div className="text-lg">Balance</div>
           <div className="mt-8 text-4xl font-semibold">
             <AnimatedBalance value={wallet?.balances.usdc_base ?? null} storageKey="bank.wallet" />
           </div>
           <div className="text-white/80">USDC</div>
-          <button onClick={() => setRecharge(true)} className="mt-6 rounded-xl bg-white px-6 py-3 font-medium text-accent hover:bg-white/90">
+          <button onClick={() => setRecharge(true)} className="mt-6 press rounded-xl bg-white px-6 py-3 font-medium text-accent shadow-soft">
             Recharge
           </button>
         </section>
 
-        <section className="rounded-2xl border border-border bg-surface p-7 shadow-sm">
+        <section className="rounded-2xl border border-border bg-surface p-7 shadow-soft lift">
           <div className="text-lg">Today</div>
           {wallet && m && (
             <>
@@ -123,7 +123,7 @@ export default function AgentWalletPage() {
 
       <McpKeyCard key={newKey?.token ?? "key"} agentId={id.agentId} initial={newKey} />
 
-      <section className="rounded-2xl border border-border bg-surface shadow-sm">
+      <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Purchases</div>
         {!spending.length ? (
           <p className="px-7 py-12 text-center text-muted">Nothing yet.</p>
@@ -132,7 +132,7 @@ export default function AgentWalletPage() {
             {[...spending]
               .sort((a, b) => (a.ts < b.ts ? 1 : -1))
               .map((s) => (
-                <li key={s.payment_id} className="animate-fade-in flex items-center gap-4 px-7 py-4">
+                <li key={s.payment_id} className="animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50">
                   <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/10">🤖</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium">{sellers[s.seller_id] ?? s.seller_id}</span>
