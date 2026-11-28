@@ -28,6 +28,7 @@ OPTIONAL_ROUTERS = [
     "payments.router",                 # P3: /query, /receipt, /transactions, /balance, /publisher/stats
     "payments.buyer_router",           # P3: legacy /buyer/* handlers (gateway.routers.buyer, mounted first, delegates)
     "bank.router",                     # W3: /bank/* (Partner Bank, simulated institution)
+    "gateway.routers.buyer_missions",  # W3: /buyer/missions, missions delegated by an AI assistant (connector token)
     "gateway.routers.directory",       # W1: /directory/* (seller directory, public, no figures)
     "gateway.routers.events_ingest",   # W2: POST /events/ingest (remote components, EVENTS_INGEST_TOKEN)
     "gateway.routers.insights",        # W2: GET /s/{seller_id}/insights (seller owner)
