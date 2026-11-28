@@ -385,6 +385,61 @@ def topup(customer_id: str, body: TopupIn) -> dict:
             "new_balance": rails.balance(body.rail, agent["wallet_address"])}
 
 
+class WithdrawIn(BaseModel):
+    agent_id: str
+    amount: float = Field(gt=0, le=1_000)
+    rail: Literal["usdc_base", "dcny_base"] = "usdc_base"
+
+
+@router.post("/customers/{customer_id}/withdraw", dependencies=[Depends(bank_owner)])
+def withdraw(customer_id: str, body: WithdrawIn) -> dict:
+    """Back from the agent wallet to the current account: dCNY is burned (deposit redeemed), USDC returns to the
+    bank treasury. Both on-chain, gas paid by the relayer."""
+    get_customer(customer_id)
+    agent = get_agent(body.agent_id)
+    if agent["customer_id"] != customer_id:
+        raise HTTPException(403, "agent belongs to another customer")
+    atomic = int(round(body.amount * 1_000_000))
+    try:
+        if body.rail == "dcny_base":
+            tx = chain.send("DCNYToken", "burn", agent["wallet_address"], atomic, purpose=f"withdraw dcny {body.agent_id}")
+        else:
+            treasury = wallets.operating_account("treasury")
+            if treasury is None:
+                raise HTTPException(503, "BANK_TREASURY_PRIVATE_KEY is not configured")
+            tx = rails.transfer_from_custody(agent["wallet_address"], "usdc_base", treasury.address, atomic,
+                                            purpose=f"withdraw usdc {body.agent_id}")
+    except chain.ChainError as e:
+        raise HTTPException(502, str(e))
+    amount_usdc = body.amount if body.rail == "usdc_base" else round(body.amount / rails.fx_cny_per_usdc(), 6)
+    bdb.run("INSERT INTO bank_accounts (customer_id, ts, kind, amount, rail, agent_id, tx_hash, note) "
+            "VALUES (?,?,?,?,?,?,?,?)", (customer_id, db.now_iso(), "withdraw", amount_usdc, body.rail, body.agent_id,
+                                         tx, f"from agent wallet {agent['wallet_address']}"))
+    log_event(None, "bank", "withdraw_done", f"Withdrawal of {body.amount:.2f} from {body.agent_id}",
+              {"agent_id": body.agent_id, "amount": body.amount, "rail": body.rail, "tx_hash": tx,
+               "chain": chain.network()})
+    return {"tx_hash": tx, "explorer": chain.explorer_tx(tx), "account_balance": account_balance(customer_id)}
+
+
+@router.post("/audit/anchor", dependencies=[Depends(bank_owner)])
+def anchor_audit() -> dict:
+    """Writes the head of the SHA-256 audit chain to the AuditAnchor contract."""
+    from shared import audit_chain
+    with db.connect() as conn:
+        result = audit_chain.verify(conn)
+    if not result["ok"]:
+        raise HTTPException(409, f"audit chain is broken, not anchoring: {result['problems'][:3]}")
+    head = result["head"].removeprefix("0x")
+    try:
+        tx = chain.send("AuditAnchor", "anchor", bytes.fromhex(head.rjust(64, "0")[:64]), result["checked"],
+                        purpose=f"anchor audit {result['checked']}")
+    except (chain.ChainError, KeyError) as e:
+        raise HTTPException(503, f"anchoring unavailable: {e}")
+    log_event(None, "bank", "audit_anchored", f"Audit chain head anchored on-chain ({result['checked']} events)",
+              {"head": result["head"], "length": result["checked"], "tx_hash": tx, "chain": chain.network()})
+    return {"head": result["head"], "length": result["checked"], "tx_hash": tx, "explorer": chain.explorer_tx(tx)}
+
+
 # ---------------------------------------------------------------- payments
 
 class AuthorizeIn(BaseModel):
@@ -407,9 +462,55 @@ def _block(payment_id: str, reason_code: str, reason: str, checks: list, agent_i
             "checks": checks}
 
 
-def _sign(payment: dict[str, Any], agent: dict[str, Any], payment_required: Optional[str]) -> dict:
-    if payment["settlement"] != "x402":
-        raise HTTPException(501, "contract settlement arrives with the DoubloonSettlement contract (W3-13)")
+def split_amounts(payment: dict[str, Any], offer: dict[str, Any]) -> tuple[list[str], list[int]]:
+    """Payees and atomic amounts of a contract settlement: the offer's split, else the seller's split at the bank,
+    else everything to payTo. Rounding leftovers go to the first payee, so the sum is exact."""
+    parties = [p for p in (offer.get("split") or []) if p.get("address")]
+    if not parties and payment.get("seller_id"):
+        row = bdb.one("SELECT parties_json FROM bank_seller_splits WHERE seller_id = ?", (payment["seller_id"],))
+        parties = row["parties"] if row else []
+    if not parties:
+        parties = [{"party": "seller", "address": payment["pay_to"], "pct": 100}]
+    total = int(round(float(payment["amount"]) * 1_000_000))
+    amounts = [total * float(p["pct"]) // 100 for p in parties]
+    amounts = [int(a) for a in amounts]
+    amounts[0] += total - sum(amounts)
+    return [p["address"] for p in parties], amounts
+
+
+def _settle_contract(payment: dict[str, Any], agent: dict[str, Any], offer: dict[str, Any]) -> dict:
+    if not chain.deployed("DoubloonSettlement") or (payment["rail"] == "dcny_base" and not chain.deployed("DCNYToken")):
+        return _block(payment["payment_id"], "rail_unavailable",
+                      f"the settlement contract is not deployed on {chain.network()} yet", [], agent["agent_id"],
+                      payment["offer_id"])
+    payees, amounts = split_amounts(payment, offer)
+    log_event(None, "bank", "settlement_submitted",
+              f"Bank relayer settles {payment['amount']:.2f} {'dCNY' if payment['rail'] == 'dcny_base' else 'USDC'} "
+              f"for {payment['offer_id']} to {len(payees)} payee(s) in one transaction",
+              {"payment_id": payment["payment_id"], "offer_id": payment["offer_id"], "rail": payment["rail"],
+               "payees": payees, "amounts": [a / 1_000_000 for a in amounts]})
+    try:
+        tx = rails.settle_through_contract(agent["wallet_address"], payment["rail"], payees, amounts, payment["offer_id"])
+    except chain.ChainError as e:
+        bdb.run("UPDATE bank_payments SET status = 'failed', reason = ? WHERE payment_id = ?",
+                (str(e)[:300], payment["payment_id"]))
+        raise HTTPException(502, f"settlement failed: {e}")
+    bdb.run("UPDATE bank_payments SET status = 'settled', tx_hash = ? WHERE payment_id = ?", (tx, payment["payment_id"]))
+    log_event(None, "bank", "settlement_confirmed", f"Payment {payment['payment_id']} settled on-chain, split paid",
+              {"payment_id": payment["payment_id"], "offer_id": payment["offer_id"], "rail": payment["rail"],
+               "tx_hash": tx, "chain": chain.network(), "payees": payees,
+               "amounts": [a / 1_000_000 for a in amounts]})
+    return {"status": "settled", "payment_id": payment["payment_id"], "tx_hash": tx, "explorer": chain.explorer_tx(tx),
+            "payees": payees, "amounts": [a / 1_000_000 for a in amounts]}
+
+
+def _sign(payment: dict[str, Any], agent: dict[str, Any], payment_required: Optional[str],
+          offer: Optional[dict[str, Any]] = None) -> dict:
+    if payment["settlement"] == "contract":
+        if offer is None:
+            approval = approvals.get(payment["approval_id"]) if payment.get("approval_id") else None
+            offer = approval["offer"] if approval else {}
+        return _settle_contract(payment, agent, offer)
     required, problems = rails.check_x402_terms(payment_required or "", payment["amount_usdc"], payment["pay_to"])
     if problems:
         return _block(payment["payment_id"], "payment_terms", "; ".join(problems), [], agent["agent_id"],
@@ -429,6 +530,11 @@ def authorize(body: AuthorizeIn, who: Caller = Depends(caller)) -> dict:
     agent = get_agent(body.agent_id)
     customer = get_customer(agent["customer_id"])
     offer = body.offer
+    split_parties = [p for p in (offer.get("split") or []) if p.get("address")]
+    if body.rail == "dcny_base" or (len(split_parties) > 1 and chain.deployed("DoubloonSettlement")):
+        # dCNY always settles through DoubloonSettlement; a USDC split does when the contract is deployed, and
+        # otherwise pays the seller directly through x402 (the split is then done by the seller's treasury).
+        body.settlement = "contract"
     offer_id = str(offer.get("offer_id") or "")
     if not offer_id:
         raise HTTPException(422, "offer.offer_id is required")
@@ -449,7 +555,7 @@ def authorize(body: AuthorizeIn, who: Caller = Depends(caller)) -> dict:
             return {"status": "approval_required", "approval_id": approval["approval_id"],
                     "requires_passkey": approval["requires_passkey"]}
         if approval and approval["status"] == "approved":
-            return _sign(existing, agent, body.payment_required)
+            return _sign(existing, agent, body.payment_required, approval["offer"])
     if existing:
         bdb.run("DELETE FROM bank_payments WHERE payment_id = ?", (existing["payment_id"],))
 
@@ -491,7 +597,7 @@ def authorize(body: AuthorizeIn, who: Caller = Depends(caller)) -> dict:
                 (approval["approval_id"], payment_id))
         return {"status": "approval_required", "approval_id": approval["approval_id"],
                 "requires_passkey": verdict.requires_passkey, "reason": verdict.reason}
-    return _sign(payment, agent, body.payment_required)
+    return _sign(payment, agent, body.payment_required, {**offer, "pay_to": pay_to})
 
 
 @router.post("/payments/{payment_id}/settled")
@@ -547,8 +653,8 @@ def read_approval(approval_id: str, payment_required: Optional[str] = None, who:
            "created_at": approval["created_at"], "expires_at": approval["expires_at"]}
     if approval["status"] == "approved":
         payment = bdb.one("SELECT * FROM bank_payments WHERE payment_id = ?", (approval["payment_id"],))
-        if payment and payment["status"] == "approval_required" and payment_required:
-            out["payment"] = _sign(payment, get_agent(approval["agent_id"]), payment_required)
+        if payment and payment["status"] == "approval_required" and (payment_required or payment["settlement"] == "contract"):
+            out["payment"] = _sign(payment, get_agent(approval["agent_id"]), payment_required, approval["offer"])
         elif payment and payment["status"] in ("signed", "settled"):
             out["payment"] = {"status": payment["status"], "payment_id": payment["payment_id"],
                               "payment_signature": payment.get("signature"), "tx_hash": payment.get("tx_hash")}
@@ -676,6 +782,39 @@ def statement(customer_id: str, month: Optional[str] = None) -> dict:
               {"customer_id": customer_id, "month": month, "total_usdc": total})
     return {"customer_id": customer_id, "name": customer["name"], "month": month, "lines": rows, "total_usdc": total,
             "note": "every purchase was settled when it was made; this statement is a summary"}
+
+
+class PayoutIn(BaseModel):
+    amount: float = Field(gt=0, le=10_000)
+    rail: Literal["usdc_base", "dcny_base"] = "dcny_base"
+    to_address: Optional[str] = Field(default=None, pattern=r"^0x[0-9a-fA-F]{40}$")
+
+
+@router.post("/sellers/{seller_id}/payout", dependencies=[Depends(bank_owner)])
+def payout(seller_id: str, body: PayoutIn) -> dict:
+    """Pays the seller out of its custodial wallet: dCNY is redeemed into its current account (burn), USDC goes
+    to the address it gives. On-chain, gas paid by the relayer."""
+    wallet = bdb.one("SELECT address FROM bank_wallets WHERE owner_kind = 'seller' AND owner_id = ?", (seller_id,))
+    if not wallet:
+        raise HTTPException(404, "unknown seller")
+    atomic = int(round(body.amount * 1_000_000))
+    try:
+        if body.rail == "dcny_base":
+            tx = chain.send("DCNYToken", "burn", wallet["address"], atomic, purpose=f"payout dcny {seller_id}")
+            to = "current account (dCNY redeemed)"
+        else:
+            if not body.to_address:
+                raise HTTPException(422, "to_address is required for a USDC payout")
+            tx = rails.transfer_from_custody(wallet["address"], "usdc_base", body.to_address, atomic,
+                                            purpose=f"payout usdc {seller_id}")
+            to = body.to_address
+    except chain.ChainError as e:
+        raise HTTPException(502, str(e))
+    bdb.run("INSERT INTO bank_payouts (seller_id, amount, rail, to_address, tx_hash, ts) VALUES (?,?,?,?,?,?)",
+            (seller_id, body.amount, body.rail, to, tx, db.now_iso()))
+    log_event(None, "bank", "payout_done", f"Payout of {body.amount:.2f} to {seller_id}",
+              {"seller_id": seller_id, "amount": body.amount, "rail": body.rail, "tx_hash": tx, "chain": chain.network()})
+    return {"seller_id": seller_id, "tx_hash": tx, "explorer": chain.explorer_tx(tx), "to": to}
 
 
 # ---------------------------------------------------------------- overview

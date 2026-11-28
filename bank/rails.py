@@ -90,3 +90,65 @@ def sign_x402(agent_wallet: str, required: Any, cap_usdc: float) -> tuple[str, d
     summary = {"from": auth.get("from"), "to": auth.get("to"), "value": auth.get("value"),
                "validBefore": auth.get("validBefore"), "nonce": auth.get("nonce")}
     return encode_payment_signature_header(payload), summary
+
+
+# ---------------------------------------------------------------- EIP-3009 with the custodial key (both tokens)
+
+def token_domain(rail: str) -> dict:
+    """EIP-712 domain of the token the agent signs for."""
+    w3 = chain.web3()
+    if rail == "dcny_base":
+        return {"name": "dCNY Test Token", "version": "1", "chainId": w3.eth.chain_id,
+                "verifyingContract": w3.to_checksum_address(chain.addresses()["DCNYToken"])}
+    from payments.x402_server import token_domain as usdc_domain
+    return {**usdc_domain(), "chainId": w3.eth.chain_id, "verifyingContract": w3.to_checksum_address(config.USDC_ADDRESS)}
+
+
+def sign_authorization(holder: str, rail: str, kind: str, to: str, atomic: int, valid_seconds: int = 300) -> dict:
+    """EIP-3009 TransferWithAuthorization or ReceiveWithAuthorization signed by a custodial wallet."""
+    import secrets
+    import time
+
+    from eth_account.messages import encode_typed_data
+
+    w3 = chain.web3()
+    primary = "ReceiveWithAuthorization" if kind == "receive" else "TransferWithAuthorization"
+    fields = [{"name": "from", "type": "address"}, {"name": "to", "type": "address"},
+              {"name": "value", "type": "uint256"}, {"name": "validAfter", "type": "uint256"},
+              {"name": "validBefore", "type": "uint256"}, {"name": "nonce", "type": "bytes32"}]
+    message = {"from": w3.to_checksum_address(holder), "to": w3.to_checksum_address(to), "value": atomic,
+               "validAfter": 0, "validBefore": int(time.time()) + valid_seconds, "nonce": secrets.token_bytes(32)}
+    signable = encode_typed_data(full_message={
+        "types": {"EIP712Domain": [{"name": "name", "type": "string"}, {"name": "version", "type": "string"},
+                                   {"name": "chainId", "type": "uint256"},
+                                   {"name": "verifyingContract", "type": "address"}], primary: fields},
+        "primaryType": primary, "domain": token_domain(rail), "message": message})
+    signed = wallets.signer_for(holder).sign_message(signable)
+    return {**message, "v": signed.v, "r": signed.r.to_bytes(32, "big"), "s": signed.s.to_bytes(32, "big")}
+
+
+def settle_through_contract(holder: str, rail: str, payees: list[str], amounts_atomic: list[int],
+                            offer_id: str) -> str:
+    """One transaction: the agent's authorization for the total goes to DoubloonSettlement, which pays every payee.
+    The bank relayer submits it and pays the gas. Returns the tx hash."""
+    from eth_utils import keccak
+
+    w3 = chain.web3()
+    total = sum(amounts_atomic)
+    auth = sign_authorization(holder, rail, "receive", chain.addresses()["DoubloonSettlement"], total)
+    token = token_address(rail)
+    return chain.send("DoubloonSettlement", "settle", w3.to_checksum_address(token),
+                      (auth["from"], total, auth["validAfter"], auth["validBefore"], auth["nonce"], auth["v"],
+                       auth["r"], auth["s"]),
+                      [w3.to_checksum_address(p) for p in payees], amounts_atomic, keccak(text=offer_id),
+                      purpose=f"settle {offer_id}")
+
+
+def transfer_from_custody(holder: str, rail: str, to: str, atomic: int, purpose: str) -> str:
+    """Moves tokens out of a custodial wallet (withdrawal, payout): signed by its key, gas paid by the relayer."""
+    w3 = chain.web3()
+    auth = sign_authorization(holder, rail, "transfer", to, atomic)
+    name = "DCNYToken" if rail == "dcny_base" else "USDC"
+    return chain.send(name, "transferWithAuthorization", auth["from"], auth["to"], atomic, auth["validAfter"],
+                      auth["validBefore"], auth["nonce"], auth["v"], auth["r"], auth["s"], purpose=purpose,
+                      address=None if name == "DCNYToken" else w3.to_checksum_address(config.USDC_ADDRESS))

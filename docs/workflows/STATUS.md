@@ -43,14 +43,14 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W2-10** (P0) Negotiation state: rounds, counters, final offer after `MAX_NEGOTIATION_ROUNDS`; offer statuses of 4.4
 - [x] **W2-11** (P0) `offer/accept` with `rail` and `settlement` (4.5); `x402` returns W3's pay-by-offer URL, `contract` returns the data needed by `/bank/payments/authorize`
 - [x] **W2-12** (P0) Autonomous buyer agent as a tool loop (`buyer-agent/`), using `run_tool_loop`. Tools: `search_sellers`, `seller_details`, `open_session(seller_id)` (badge from the bank), `ask_seller`, `counter_offer`, `check_mandate`, `buy(seller_id, offer_id, rail, justification)` (calls `/bank/payments/authorize`, then pays), `wait_for_approval`, `verify_content`, `record_fact`, `finish(answer)`. Keep the existing pure checks (`check_payment_required`, receipt and manifest checks) inside `buy`
-- [ ] **W2-13** (P0) Buyer agent prompt and behaviour: plan the facts, allocate the budget, compare sellers on price, freshness and coverage, counter when above reference, stop when enough, justify approvals, check delivered content, build a cited answer; `plan_made`, `sellers_compared`, `agent_thought`, `answer_ready` events
-- [ ] **W2-14** (P0) `/buyer/run` takes `{mission, agent_id, rail}` and uses the bank (no `.env` key); `/buyer/approve` becomes a thin proxy to the bank approval status for backward compatibility
-- [ ] **W2-15** (P1) Personalisation: compose a custom offer from facts (bundle of the exact facts asked), choose granularity, propose upsell (methodology) when relevant
+- [x] **W2-13** (P0) Buyer agent prompt and behaviour: plan the facts, allocate the budget, compare sellers on price, freshness and coverage, counter when above reference, stop when enough, justify approvals, check delivered content, build a cited answer; `plan_made`, `sellers_compared`, `agent_thought`, `answer_ready` events
+- [x] **W2-14** (P0) `/buyer/run` takes `{mission, agent_id, rail}` and uses the bank (no `.env` key); `/buyer/approve` becomes a thin proxy to the bank approval status for backward compatibility
+- [x] **W2-15** (P1) Personalisation: compose a custom offer from facts (bundle of the exact facts asked), choose granularity, propose upsell (methodology) when relevant
 - [x] **W2-16** (P1) Signed manifest per seller (adds `seller_id`, rails, price ranges, directory URL, contract addresses)
-- [ ] **W2-17** (P1) CI: `.github/workflows/ci.yml` running pytest, `forge test` (Foundry action), `tsc` and lint on every push and pull request; badge in README (W4)
-- [ ] **W2-18** (P1) Cost controls: `LLM_ROUTING`, `max_tokens` per call, prompt caching order, `llm_usage` events, per-wallet daily cap on negotiation messages; a cost-per-sale figure for the deck
-- [ ] **W2-19** (P2) `POST /events/ingest` (authenticated with `EVENTS_INGEST_TOKEN`) for components that do not share the database (hosted middleware, remote MCP)
-- [ ] **W2-20** (P2) Seller insights endpoint `GET /s/{seller_id}/insights` (owner): unmet demand, conversion per item, suggested price changes
+- [x] **W2-17** (P1) CI: `.github/workflows/ci.yml` running pytest, `forge test` (Foundry action), `tsc` and lint on every push and pull request; badge in README (W4)
+- [x] **W2-18** (P1) Cost controls: `LLM_ROUTING`, `max_tokens` per call, prompt caching order, `llm_usage` events, per-wallet daily cap on negotiation messages; a cost-per-sale figure for the deck
+- [x] **W2-19** (P2) `POST /events/ingest` (authenticated with `EVENTS_INGEST_TOKEN`) for components that do not share the database (hosted middleware, remote MCP)
+- [x] **W2-20** (P2) Seller insights endpoint `GET /s/{seller_id}/insights` (owner): unmet demand, conversion per item, suggested price changes
 - [ ] **W2-21** (P1) Keep `gateway/README.md` and `/docs` accurate; update the "Sales agent guarantees" section; buyer agent README
 - [ ] **W2-22** (P2) Public hosting of the gateway (section 12.3): container, Postgres option behind `DATABASE_URL`, HTTPS, secrets
 
@@ -62,18 +62,18 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W3-04** (P0) Real wallets (`bank/wallets.py`): create a wallet per agent and per seller with `eth_account`, store it with the existing encrypted keystore mechanism (`shared/keys.py`, `scripts/encrypt_keys.py`), never return a key; bank treasury, bank admin and relayer wallets from `.env` keystores
 - [x] **W3-05** (P0) Credentials: ES256 key management, `POST /bank/credentials`, JWKS, `verify_badge` with on-chain registry check and cache
 - [x] **W3-06** (P0) KYC/KYB (`bank/kyc.py`): OFAC SDN name screening (`scripts/update_sdn.py` downloads the official list into a git-ignored cache; fuzzy match), GLEIF lookup, wallet screening, simulated documents for demo entities, `KycProvider` interface; `kyc_checked` event
-- [ ] **W3-07** (P0) Identity: customers, agents (registered on-chain via `AgentRegistry.register`), revocation (on-chain `revoke`), events with tx hashes
-- [ ] **W3-08** (P0) Chain access (`bank/chain.py`): web3 client, relayer nonce lock and retries, receipt waiting, gas estimation, `bank_chain_txs` table, every tx logged with its purpose
+- [x] **W3-07** (P0) Identity: customers, agents (registered on-chain via `AgentRegistry.register`), revocation (on-chain `revoke`), events with tx hashes
+- [x] **W3-08** (P0) Chain access (`bank/chain.py`): web3 client, relayer nonce lock and retries, receipt waiting, gas estimation, `bank_chain_txs` table, every tx logged with its purpose
 - [x] **W3-09** (P0) Mandates (`bank/mandates.py`): `PUT /bank/agents/{id}/mandate`, checks (cap, daily budget, category, rail, expiry), move `check_offer` / `check_velocity` from `buyer-agent/agent.py` here (keep the old imports working), mandate hash written to the registry
 - [x] **W3-10** (P0) Compliance engine (4.6.1)
-- [ ] **W3-11** (P0) Rails (4.6.2): `usdc_base` (custodial x402 signing with the existing x402 client code, EIP-3009 authorizations), `dcny_base` (EIP-3009 on DCNYToken)
+- [x] **W3-11** (P0) Rails (4.6.2): `usdc_base` (custodial x402 signing with the existing x402 client code, EIP-3009 authorizations), `dcny_base` (EIP-3009 on DCNYToken)
 - [x] **W3-12** (P0) Paid route by offer: `POST /pay/{offer_id}` (x402, price and `payTo` from the stored offer and the seller registry, not from a tier); keep `/query/{route}` for old flows; delivery after settlement, receipt, watermark as today
-- [ ] **W3-13** (P0) `POST /bank/payments/authorize` (4.6) with the ordered checks; `contract` settlement through `DoubloonSettlement.settle` by the relayer, then delivery through the gateway
+- [x] **W3-13** (P0) `POST /bank/payments/authorize` (4.6) with the ordered checks; `contract` settlement through `DoubloonSettlement.settle` by the relayer, then delivery through the gateway
 - [x] **W3-14** (P0) Approvals (4.6.3): two thresholds in the mandate, assistant channel (decision posted by the connector token, refused above `passkey_threshold_usdc`), approval link, passkeys (`webauthn` package: registration, challenge bound to the payment terms, verification), polling, timeout, channel recorded
 - [ ] **W3-15** (P0) Funding: current account ledger, top-up (`usdc_base`: real transfer from treasury; `dcny_base`: real mint), withdraw (burn or transfer back), `scripts/fund_demo.py` (checks treasury and relayer ETH/USDC, tops up demo agents and sellers, prints faucet links when low)
-- [ ] **W3-16** (P1) Seller side: seller wallets, split config, treasury, payouts
-- [ ] **W3-17** (P1) Spending ledger, monthly statement, `GET /bank/overview` (audit chain head, verification, last anchor)
-- [ ] **W3-18** (P1) Audit anchoring on-chain: `scripts/anchor_audit.py` uses `AuditAnchor`, runs after each settled payment batch or every N minutes (`AUDIT_ANCHOR_EVERY`), `audit_anchored` events
+- [x] **W3-16** (P1) Seller side: seller wallets, split config, treasury, payouts
+- [x] **W3-17** (P1) Spending ledger, monthly statement, `GET /bank/overview` (audit chain head, verification, last anchor)
+- [x] **W3-18** (P1) Audit anchoring on-chain: `scripts/anchor_audit.py` uses `AuditAnchor`, runs after each settled payment batch or every N minutes (`AUDIT_ANCHOR_EVERY`), `audit_anchored` events
 - [ ] **W3-19** (P1) Remove `.env` buyer keys from the default flow (custody replaces them); keep them only for legacy scripts; update `scripts/preflight.py` (bank keys, relayer gas, contract addresses, SDN cache age)
 - [ ] **W3-20** (P0 at M3) Execution evidence: real transactions of the new flows on Base Sepolia (registry, mint, x402 payment, contract settlement with split, anchor) and at least one mainnet USDC purchase through the bank flow; `scripts/onchain_evidence.py` extended; `payments/docs/ONCHAIN_EVIDENCE.md` updated
 - [ ] **W3-21** (P0 at M3) Security docs: update `docs/SECURITY_AND_COMPLIANCE.md` and `payments/docs/SECURITY_P3.md`: permission tiers (customer, agent, connector token, bank owner, relayer, seller owner, auditor, contract roles), new risks (badge theft, connector token theft, custodial key compromise, relayer key compromise, middleware bypass, LLM price manipulation, approval fatigue, contract bugs) with status

@@ -40,6 +40,30 @@ SELLER_RE = re.compile(r"^[a-z0-9_]{2,32}$")
 OFFER_RE = re.compile(r"^off_[0-9a-f]{8}$")
 APPROVAL_RE = re.compile(r"^apr_[0-9a-f]{8}$")
 UNTRUSTED_LIMIT = 2000
+COVERAGE = ("exact", "partial", "related")
+PLAN_SLACK = 1.25  # a purchase may take the mission 25% above what the plan allocated, then it must re-plan
+# A standalone number (not inside an id or a hex hash): "27.4", "1,250", "12" in "12%".
+NUMBER_RE = re.compile(r"(?<![\w.,])\d[\d,]*(?:\.\d+)?(?![\w])")
+PAID = "[paid figure]"
+
+
+def numbers_in(text: Any) -> set[str]:
+    """Numbers of a text, normalised ("1,250" -> "1250"), without single digits and years: they say nothing."""
+    out = set()
+    for raw in NUMBER_RE.findall(str(text)):
+        n = raw.replace(",", "").rstrip(".")
+        if not n or (len(n) == 1) or (n.isdigit() and len(n) == 4 and 1900 <= int(n) <= 2100):
+            continue
+        out.add(n)
+    return out
+
+
+def _leaves(value: Any) -> list[Any]:
+    if isinstance(value, dict):
+        return [x for v in value.values() for x in _leaves(v)]
+    if isinstance(value, list):
+        return [x for v in value for x in _leaves(v)]
+    return [value]
 
 
 class BankError(RuntimeError):
@@ -113,8 +137,13 @@ class BuyerContext:
     facts: list[dict[str, Any]] = field(default_factory=list)
     plan: Optional[dict[str, Any]] = None
     answer: Optional[str] = None
+    missing: list[str] = field(default_factory=list)
     thoughts: list[str] = field(default_factory=list)
     wallet_address: Optional[str] = None
+    listings: dict[tuple[str, str], dict[str, Any]] = field(default_factory=dict)   # what the directory showed
+    choices: list[dict[str, Any]] = field(default_factory=list)                   # sellers_compared decisions
+    countered: set[tuple[str, str]] = field(default_factory=set)
+    paid_numbers: set[str] = field(default_factory=set)                           # figures delivered after payment
 
     # ------------------------------------------------------------------ bookkeeping
 
@@ -128,14 +157,36 @@ class BuyerContext:
     def remaining_usdc(self) -> float:
         return round(max(0.0, self.budget_usdc - self.spent_usdc), 2)
 
+    @property
+    def allocated_usdc(self) -> Optional[float]:
+        return round(sum(self.plan["allocation"].values()), 2) if self.plan else None
+
     def session_id_of(self, seller_id: Optional[str]) -> str:
         return (self.sessions.get(seller_id or "") or {}).get("session_id") or self.run_id
+
+    def learn_paid(self, content: Any) -> None:
+        """Remember the figures a delivery holds, so they never reach an event or a log."""
+        self.paid_numbers |= numbers_in(content if isinstance(content, str) else
+                                        " ".join(str(v) for v in _leaves(content)))
+
+    def redact(self, value: Any) -> Any:
+        """Model-written text with every purchased figure masked (events are public to the live view)."""
+        if not self.paid_numbers:
+            return value
+        if isinstance(value, str):
+            return NUMBER_RE.sub(lambda m: PAID if m.group(0).replace(",", "").rstrip(".") in self.paid_numbers
+                                 else m.group(0), value)
+        if isinstance(value, list):
+            return [self.redact(v) for v in value]
+        if isinstance(value, dict):
+            return {k: self.redact(v) for k, v in value.items()}
+        return value
 
     def emit(self, type: str, summary: str, payload: Optional[dict[str, Any]] = None,
              seller_id: Optional[str] = None) -> None:
         if self.log_event:
-            self.log_event(self.session_id_of(seller_id), "buyer", type, summary,
-                           {"agent_id": self.agent_id, "run_id": self.run_id, **(payload or {})})
+            self.log_event(self.session_id_of(seller_id), "buyer", type, self.redact(summary),
+                           self.redact({"agent_id": self.agent_id, "run_id": self.run_id, **(payload or {})}))
 
     # ------------------------------------------------------------------ HTTP
 
@@ -227,11 +278,22 @@ def _reply_view(ctx: BuyerContext, seller_id: str, reply: dict) -> dict:
         "license_untrusted": untrusted(offer.get("license"), 200),
         "adjustments_untrusted": untrusted(offer.get("adjustments") or [])}
     price = float(offer.get("price_usdc") or 0)
+    reference = offer.get("reference_usdc")
+    above_reference = reference is not None and price > float(reference) + 0.005
     out["within_mission_budget"] = price <= ctx.remaining_usdc
-    ctx.emit("offer_evaluated", f"Offer {offer_id} from {seller_id}: {price:.2f} USDC "
-             f"({'within' if out['within_mission_budget'] else 'above'} the mission budget)",
-             {"seller_id": seller_id, "offer_id": offer_id, "price_usdc": price,
-              "remaining_usdc": ctx.remaining_usdc}, seller_id)
+    out["above_reference"] = above_reference
+    out["mission_remaining_usdc"] = ctx.remaining_usdc
+    if ctx.plan:
+        out["plan_allocated_usdc"], out["plan_committed_usdc"] = ctx.allocated_usdc, ctx.spent_usdc
+    if above_reference and offer.get("kind") != "final":
+        out["hint"] = ("The price is above the item's reference price. Counter with a short reason (volume, bundle, "
+                       "loyalty) before buying, unless the premium is worth it (for example fresher data).")
+    verdict = "above its reference" if above_reference else "at or below its reference"
+    ctx.emit("offer_evaluated", f"Offer {offer_id} from {seller_id}: {price:.2f} USDC, {verdict}, "
+             f"{'within' if out['within_mission_budget'] else 'above'} the mission budget",
+             {"seller_id": seller_id, "offer_id": offer_id, "price_usdc": price, "reference_usdc": reference,
+              "above_reference": above_reference, "kind": offer.get("kind"),
+              "within_mission_budget": out["within_mission_budget"], "remaining_usdc": ctx.remaining_usdc}, seller_id)
     return out
 
 
@@ -239,17 +301,31 @@ def _reply_view(ctx: BuyerContext, seller_id: str, reply: dict) -> dict:
 
 
 def make_plan(ctx: BuyerContext, args: dict) -> dict:
-    facts = [str(f)[:200] for f in args["facts"]][:12]
-    allocation = {str(a["fact"])[:200]: round(float(a["budget_usdc"]), 2) for a in args["allocation"]}
+    facts = [str(f).strip()[:200] for f in args["facts"] if str(f).strip()][:12]
     if not facts:
         raise ToolRefused("list at least one fact to buy")
+    allocation = {f: 0.0 for f in facts}
+    for a in args["allocation"]:
+        fact = str(a["fact"]).strip()[:200]
+        if fact not in allocation:
+            raise ToolRefused(f"allocation names \"{fact[:60]}\", which is not one of your facts: repeat a fact exactly")
+        if float(a["budget_usdc"]) < 0:
+            raise ToolRefused("a fact's budget cannot be negative")
+        allocation[fact] = round(allocation[fact] + float(a["budget_usdc"]), 2)
     total = round(sum(allocation.values()), 2)
     if total > ctx.budget_usdc + 0.005:
         raise ToolRefused(f"the allocation totals {total:.2f} USDC, above the mission budget {ctx.budget_usdc:.2f}")
-    ctx.plan = {"facts": facts, "allocation": allocation, "budget": ctx.budget_usdc}
-    ctx.emit("plan_made", f"Plan: {len(facts)} fact(s), {total:.2f} of {ctx.budget_usdc:.2f} USDC allocated",
-             {"facts": facts, "budget": ctx.budget_usdc, "allocation": allocation, "reason": str(args["reason"])[:300]})
-    return {"ok": True, "facts": len(facts), "allocated_usdc": total, "budget_usdc": ctx.budget_usdc}
+    if total < ctx.spent_usdc - 0.005:
+        raise ToolRefused(f"you already committed {ctx.spent_usdc:.2f} USDC; allocate at least that much")
+    revision = (ctx.plan or {}).get("revision", 0) + 1
+    ctx.plan = {"facts": facts, "allocation": allocation, "budget": ctx.budget_usdc, "revision": revision}
+    head = "Plan" if revision == 1 else f"Revised plan ({revision})"
+    ctx.emit("plan_made", f"{head}: {len(facts)} fact(s) to buy, {total:.2f} of {ctx.budget_usdc:.2f} USDC allocated",
+             {"facts": facts, "budget": ctx.budget_usdc, "allocation": allocation, "allocated": total,
+              "reserve": round(ctx.budget_usdc - total, 2), "revision": revision, "reason": str(args["reason"])[:300]})
+    return {"ok": True, "facts": len(facts), "allocated_usdc": total, "budget_usdc": ctx.budget_usdc,
+            "note": f"Purchases may take the mission up to {PLAN_SLACK:.2f} x the allocated total; call make_plan "
+                    "again to re-allocate if the market differs from your plan."}
 
 
 def search_sellers(ctx: BuyerContext, args: dict) -> dict:
@@ -262,7 +338,14 @@ def search_sellers(ctx: BuyerContext, args: dict) -> dict:
                 "period": untrusted(x.get("period"), 40), "as_of": x.get("as_of"),
                 "price_range": x.get("price_range"), "score": x.get("score")}
                for x in (r.json().get("results") or [])[:20]]
-    return {"results": results, "note": "Metadata only; figures are sold by the sellers."}
+    for x in results:
+        if x["seller_id"] and x["content_id"]:
+            ctx.listings[(str(x["seller_id"]), str(x["content_id"]))] = x
+    out: dict[str, Any] = {"results": results, "note": "Metadata only; figures are sold by the sellers."}
+    if not results:
+        out["note"] = ("No seller lists this. Try other words once or twice; if nothing fits, finish and say plainly "
+                       "which facts are not for sale in the network.")
+    return out
 
 
 def seller_details(ctx: BuyerContext, args: dict) -> dict:
@@ -280,14 +363,31 @@ def seller_details(ctx: BuyerContext, args: dict) -> dict:
 
 
 def compare_sellers(ctx: BuyerContext, args: dict) -> dict:
-    candidates = [{"seller_id": str(c["seller_id"])[:32], "content_id": str(c["content_id"])[:120],
-                   "price_range": c.get("price_range"), "as_of": c.get("as_of")} for c in args["candidates"]][:10]
-    if args["choice"] not in {c["seller_id"] for c in candidates}:
+    """Price range and as_of come from what the directory showed, not from the model's memory of it."""
+    candidates = []
+    for c in args["candidates"][:10]:
+        seller_id, content_id = str(c["seller_id"])[:32], str(c["content_id"])[:120]
+        listed = ctx.listings.get((seller_id, content_id))
+        coverage = c.get("coverage") if c.get("coverage") in COVERAGE else "related"
+        candidates.append({"seller_id": seller_id, "content_id": content_id,
+                           "price_range": (listed or {}).get("price_range", c.get("price_range")),
+                           "as_of": (listed or {}).get("as_of", c.get("as_of")),
+                           "granularity": (listed or {}).get("granularity"), "coverage": coverage,
+                           "listed": listed is not None})
+    if not candidates:
+        raise ToolRefused("list the candidates you compared (from search_sellers)")
+    choice = str(args["choice"])
+    chosen = [c for c in candidates if c["seller_id"] == choice]
+    if not chosen:
         raise ToolRefused("choice must be the seller_id of one of the candidates")
-    ctx.emit("sellers_compared", f"Chose {args['choice']} among {len(candidates)} candidate(s): "
-             f"{str(args['reason'])[:120]}", {"candidates": candidates, "choice": args["choice"],
-                                              "reason": str(args["reason"])[:300], "fact": str(args["fact"])[:200]})
-    return {"ok": True}
+    fact, reason = str(args["fact"])[:200], str(args["reason"])[:300]
+    others = sorted({c["seller_id"] for c in candidates} - {choice})
+    versus = f" over {', '.join(others)}" if others else " (only candidate)"
+    decision = {"fact": fact, "choice": choice, "choice_content_id": chosen[0]["content_id"], "reason": reason}
+    ctx.choices.append(decision)
+    ctx.emit("sellers_compared", f"For \"{fact[:60]}\": chose {choice}{versus}. {reason[:140]}",
+             {"candidates": candidates, **decision})
+    return {"ok": True, "chosen": chosen[0], "next_step": f"ask {choice} for exactly this fact with ask_seller"}
 
 
 def open_session(ctx: BuyerContext, args: dict) -> dict:
@@ -312,15 +412,23 @@ def counter_offer(ctx: BuyerContext, args: dict) -> dict:
     offer = ctx.offers.get((seller_id, offer_id))
     if offer is None:
         raise ToolRefused("you can only counter an offer this seller made to you")
+    if offer.get("kind") == "final":
+        raise ToolRefused("this is the seller's final offer: buy it, or look elsewhere")
     proposed = args.get("proposed_usdc")
     message = str(args["message"])[:1000]
+    offered = float(offer.get("price_usdc") or 0)
     if proposed is not None:
         proposed = round(float(proposed), 2)
         if proposed <= 0:
             raise ToolRefused("a counter price must be positive")
+        if proposed >= offered - 1e-9:
+            raise ToolRefused(f"a counter must be below the offered {offered:.2f} USDC")
         message = f"{message} (we propose {proposed:.2f} USDC)"
-    ctx.emit("counter_sent", f"Counter to {seller_id} on {offer_id}" + (f": {proposed:.2f} USDC" if proposed else ""),
-             {"seller_id": seller_id, "offer_id": offer_id, "proposed_usdc": proposed, "message": message}, seller_id)
+    ctx.countered.add((seller_id, offer_id))
+    ctx.emit("counter_sent", f"Countered {seller_id}: {offered:.2f} USDC offered"
+             + (f", {proposed:.2f} proposed" if proposed else "") + f". {message[:120]}",
+             {"seller_id": seller_id, "offer_id": offer_id, "proposed_usdc": proposed, "message": message,
+              "offered_usdc": offered, "reference_usdc": offer.get("reference_usdc")}, seller_id)
     r = ctx.seller_post(seller_id, f"/s/{seller_id}/session/message", {"message": message, "offer_id": offer_id})
     if r.status_code != 200:
         raise ToolRefused(f"seller {seller_id} answered {r.status_code}: {_detail(r)}")
@@ -427,6 +535,7 @@ def _deliver(ctx: BuyerContext, p: Purchase) -> dict:
                  "amount": p.price, "amount_usdc": p.price_usdc, "rail": p.rail, "settlement": p.settlement,
                  "tx_hash": tx, "explorer": explorer, "approval_id": p.approval_id}
     p.content = body.get("content") or {}
+    ctx.learn_paid(p.content)
     p.status = "paid"
     ctx.emit("data_received", f"Data from {p.seller_id} received, tx {str(tx)[:10]}...", p.receipt, p.seller_id)
     return {"status": "paid", "receipt": p.receipt, "license_untrusted": untrusted(body.get("license"), 300),
@@ -463,6 +572,10 @@ def buy(ctx: BuyerContext, args: dict) -> dict:
     if price_usdc > ctx.remaining_usdc + 1e-9:
         raise ToolRefused(f"{price_usdc:.2f} USDC is above what is left of the mission budget "
                           f"({ctx.remaining_usdc:.2f} of {ctx.budget_usdc:.2f}); counter, choose a cheaper item or stop")
+    if ctx.plan and ctx.spent_usdc + price_usdc > ctx.allocated_usdc * PLAN_SLACK + 0.005:
+        raise ToolRefused(f"this purchase would commit {ctx.spent_usdc + price_usdc:.2f} USDC, well above the "
+                          f"{ctx.allocated_usdc:.2f} your plan allocated; counter, choose a cheaper item, or call "
+                          "make_plan again to re-allocate (and say why)")
 
     r = ctx.seller_post(seller_id, f"/s/{seller_id}/offer/accept", {"offer_id": offer_id, "rail": rail})
     if r.status_code != 200:
@@ -541,17 +654,32 @@ def verify_content(ctx: BuyerContext, args: dict) -> dict:
     if p is None or p.status != "paid":
         raise ToolRefused("only delivered purchases can be checked")
     p.checked = bool(args["answers_question"])
-    ctx.emit("content_checked", f"Delivery of {offer_id} {'answers' if p.checked else 'does not answer'} the question",
-             {"offer_id": offer_id, "answers_question": p.checked, "note": str(args["note"])[:300]}, p.seller_id)
-    return {"ok": True}
+    note = str(args["note"])[:300]
+    ctx.emit("content_checked", f"Delivery from {p.seller_id} {'answers' if p.checked else 'does not answer'} "
+             f"the question. {note[:120]}", {"offer_id": offer_id, "seller_id": p.seller_id,
+                                             "answers_question": p.checked, "note": note}, p.seller_id)
+    if not p.checked:
+        return {"ok": True, "next_step": "do not cite it; ask the seller about it or buy the fact elsewhere"}
+    return {"ok": True, "next_step": "record each figure you will cite with record_fact"}
 
 
 def record_fact(ctx: BuyerContext, args: dict) -> dict:
+    """A cited figure must come from a checked delivery and appear in it: the agent cannot invent one."""
     offer_id = str(args["offer_id"])
     p = ctx.purchases.get(offer_id)
     if p is None or p.status != "paid":
         raise ToolRefused("a fact must come from a delivered purchase of this mission")
-    fact = {"label": str(args["label"])[:200], "value": str(args["value"])[:300], "seller_id": p.seller_id,
+    if p.checked is None:
+        raise ToolRefused("check the delivery with verify_content first")
+    if p.checked is False:
+        raise ToolRefused("you found this delivery does not answer the question; do not cite it")
+    value = str(args["value"])[:300]
+    delivered = numbers_in(" ".join(str(v) for v in _leaves(p.content)))
+    unknown = numbers_in(value) - delivered
+    if unknown:
+        raise ToolRefused(f"{', '.join(sorted(unknown))} is not in the data this seller delivered; quote the delivered "
+                          "figure exactly")
+    fact = {"label": str(args["label"])[:200], "value": value, "seller_id": p.seller_id,
             "offer_id": offer_id, "rail": p.rail, "tx_hash": (p.receipt or {}).get("tx_hash"),
             "explorer": (p.receipt or {}).get("explorer")}
     ctx.facts.append(fact)
@@ -559,11 +687,19 @@ def record_fact(ctx: BuyerContext, args: dict) -> dict:
 
 
 def finish(ctx: BuyerContext, args: dict) -> dict:
+    """The answer (with its figures) goes back to the owner only; the event carries citations, never values."""
     ctx.answer = str(args["answer"])[:6000]
-    facts = [{k: f[k] for k in ("label", "seller_id", "offer_id", "rail", "tx_hash")} for f in ctx.facts]
-    ctx.emit("answer_ready", f"Answer ready: {len(facts)} fact(s), {ctx.spent_usdc:.2f} of {ctx.budget_usdc:.2f} "
-             "USDC spent", {"facts": facts, "spent": ctx.spent_usdc, "remaining": ctx.remaining_usdc})
-    return {"answer": ctx.answer, "facts": ctx.facts}
+    ctx.missing = [str(m)[:200] for m in (args.get("missing_facts") or [])][:12]
+    facts = [{k: f[k] for k in ("label", "seller_id", "offer_id", "rail", "tx_hash")} | {"explorer": f.get("explorer")}
+             for f in ctx.facts]
+    sellers = sorted({f["seller_id"] for f in facts})
+    summary = (f"Answer ready: {len(facts)} cited fact(s) from {len(sellers)} seller(s), "
+               f"{ctx.spent_usdc:.2f} of {ctx.budget_usdc:.2f} USDC spent")
+    if ctx.missing:
+        summary += f", {len(ctx.missing)} fact(s) not found"
+    ctx.emit("answer_ready", summary, {"facts": facts, "spent": ctx.spent_usdc, "remaining": ctx.remaining_usdc,
+                                       "budget": ctx.budget_usdc, "sellers": sellers, "missing": ctx.missing})
+    return {"answer": ctx.answer, "facts": ctx.facts, "missing_facts": ctx.missing}
 
 
 # ---------------------------------------------------------------------- tool list
@@ -591,14 +727,17 @@ def build_tools(ctx: BuyerContext) -> list[Tool]:
              _obj({"question": _S}), bind(search_sellers)),
         Tool("seller_details", "Card and catalog of one seller from the directory.", _obj({"seller_id": _S}),
              bind(seller_details)),
-        Tool("compare_sellers", "Record which seller you chose for one fact, among which candidates, and why.",
+        Tool("compare_sellers", "Record, for one fact, which listings you compared (price range, freshness as_of, "
+                                "coverage of the fact), which seller you chose and why in one plain sentence.",
              _obj({"fact": _S, "candidates": {"type": "array", "items": {
                  "type": "object", "properties": {"seller_id": _S, "content_id": _S, "as_of": {"type": ["string", "null"]},
                                                   "price_range": {"type": ["object", "null"], "properties": {
                                                       "min": _N, "reference": _N, "max": _N},
                                                       "required": ["min", "reference", "max"],
-                                                      "additionalProperties": False}},
-                 "required": ["seller_id", "content_id", "as_of", "price_range"], "additionalProperties": False}},
+                                                      "additionalProperties": False},
+                                                  "coverage": {"type": "string", "enum": list(COVERAGE)}},
+                 "required": ["seller_id", "content_id", "as_of", "price_range", "coverage"],
+                 "additionalProperties": False}},
                    "choice": _S, "reason": _S}), bind(compare_sellers)),
         Tool("open_session", "Open a session with a seller using the bank's KYA badge (ask_seller opens one if needed).",
              _obj({"seller_id": _S}), bind(open_session)),
@@ -616,8 +755,10 @@ def build_tools(ctx: BuyerContext) -> list[Tool]:
              _obj({"approval_id": _S, "max_wait_s": {"type": ["number", "null"]}}), bind(wait_for_approval)),
         Tool("verify_content", "Record whether a delivery answers the fact it was bought for.",
              _obj({"offer_id": _S, "answers_question": {"type": "boolean"}, "note": _S}), bind(verify_content)),
-        Tool("record_fact", "Record one figure you bought, for the cited answer.",
+        Tool("record_fact", "Record one figure you bought, for the cited answer. The value must quote the delivered "
+                            "data exactly; the label names the fact without its figure.",
              _obj({"label": _S, "value": _S, "offer_id": _S}), bind(record_fact)),
-        Tool("finish", "End the mission with the cited answer (figures with seller and transaction).",
-             _obj({"answer": _S}), bind(finish), terminal=True),
+        Tool("finish", "End the mission with the cited answer (figures with seller and transaction) and the facts "
+                       "you could not get (empty list if none).",
+             _obj({"answer": _S, "missing_facts": {"type": "array", "items": _S}}), bind(finish), terminal=True),
     ]

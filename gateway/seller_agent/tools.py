@@ -20,6 +20,8 @@ REASON_CODES = ["reconstruction", "injection", "unsellable", "restricted", "limi
 LEVERS = list(pricing.LEVER_DIRECTIONS)
 RECONSTRUCTION_THRESHOLD = 0.60
 RESTRICTED_LABELS = {"personal", "restricted"}
+# Items worth suggesting next to what the buyer asked for (W2-15): methodology explains how the figures were made.
+UPSELL_WORDS = ("methodology", "method", "sources")
 
 
 @dataclass
@@ -57,6 +59,22 @@ def _public_item(ctx: SellerContext, item: dict[str, Any]) -> dict[str, Any]:
         "granularity": g, "price_range": ranges.get(g)}
 
 
+def section_of(ctx: SellerContext, cid: str) -> str:
+    """The section a fact or table belongs to (itself when it is a section)."""
+    item = ctx.catalog.get(cid) or {}
+    return item.get("parent_id") or cid
+
+
+def report_sections(ctx: SellerContext, report_id: str) -> set[str]:
+    return {c["content_id"] for c in ctx.catalog.values() if c.get("report_id") == report_id and not c.get("parent_id")}
+
+
+def prior_purchases(ctx: SellerContext) -> list[dict[str, Any]]:
+    """Paid offers of this seller to this buyer (agent, wallet or bank customer), any day. Basis of `loyalty`."""
+    session = db.get_session(ctx.session_id) or {}
+    return db.paid_offers_for_buyer(ctx.seller_id, ctx.agent_id, session.get("wallet_address"), ctx.owner)
+
+
 def _limit(ctx: SellerContext) -> int:
     return int(ctx.policy.get("limits", {}).get("sections_per_report_per_buyer_per_day") or config.DAILY_SECTION_LIMIT)
 
@@ -73,20 +91,15 @@ def report_coverage_after(ctx: SellerContext, content_ids: list[str]) -> dict[st
     """Share of each report's sections this buyer would hold today if it also bought `content_ids`.
 
     A fact or table counts toward its parent section. Paid offers and accepted offers still payable count."""
-    def section_of(cid: str) -> str:
-        item = ctx.catalog.get(cid) or {}
-        return item.get("parent_id") or cid
-
     held: dict[str, set[str]] = {}
     for cid in [c for o in _held_today(ctx) for c in o["content_ids"]] + list(content_ids):
         item = ctx.catalog.get(cid)
         if item:
-            held.setdefault(item["report_id"], set()).add(section_of(cid))
+            held.setdefault(item["report_id"], set()).add(section_of(ctx, cid))
     shares = {}
     for report_id, sections in held.items():
-        report_sections = {c["content_id"] for c in ctx.catalog.values()
-                           if c.get("report_id") == report_id and not c.get("parent_id")}
-        shares[report_id] = len(sections & report_sections) / len(report_sections) if report_sections else 0.0
+        all_sections = report_sections(ctx, report_id)
+        shares[report_id] = len(sections & all_sections) / len(all_sections) if all_sections else 0.0
     return shares
 
 
@@ -144,25 +157,24 @@ def check_offer(ctx: SellerContext, args: dict[str, Any]) -> tuple[list[str], Op
         if args.get("adjustments"):
             errors.append("agents outside the bank network pay the reference price, no adjustments")
 
-    # Per-buyer limit: at most N items of the same report today, counting this offer.
+    # Per-buyer limit: at most N sections of the same report today, counting this offer. A fact or a table counts
+    # toward its section, so a bundle of several facts of one section is one item of the report, not several.
     held: dict[str, set[str]] = {}
-    for offer in _held_today(ctx):
-        for cid in offer["content_ids"]:
-            item = ctx.catalog.get(cid)
-            if item:
-                held.setdefault(item["report_id"], set()).add(cid)
-    for cid in content_ids:
+    for cid in [c for o in _held_today(ctx) for c in o["content_ids"]] + content_ids:
         item = ctx.catalog.get(cid)
-        if item and len(held.get(item["report_id"], set()) | {c for c in content_ids
-                                                              if ctx.catalog.get(c, {}).get("report_id") == item["report_id"]}) > _limit(ctx):
-            errors.append(f"limit of {_limit(ctx)} items of {item['report_id']} per buyer per day reached")
+        if item:
+            held.setdefault(item["report_id"], set()).add(section_of(ctx, cid))
+    for report_id in sorted({ctx.catalog[c]["report_id"] for c in content_ids if c in ctx.catalog}):
+        if len(held.get(report_id, set())) > _limit(ctx):
+            errors.append(f"limit of {_limit(ctx)} items of {report_id} per buyer per day reached")
             break
 
     # Anti-reconstruction: refuse to let one buyer rebuild most of a report piece by piece in a day.
     offered_reports = {ctx.catalog[c]["report_id"] for c in content_ids if c in ctx.catalog}
+    offered_sections = {section_of(ctx, c) for c in content_ids if c in ctx.catalog}
     for report_id, share in report_coverage_after(ctx, content_ids).items():
-        if report_id in offered_reports and share > RECONSTRUCTION_THRESHOLD and len(content_ids) < len(
-                [c for c in ctx.catalog.values() if c.get("report_id") == report_id and not c.get("parent_id")]):
+        whole = report_sections(ctx, report_id)
+        if report_id in offered_reports and share > RECONSTRUCTION_THRESHOLD and len(offered_sections & whole) < len(whole):
             errors.append(f"reconstruction: this buyer would hold {share:.0%} of {report_id} today, above "
                           f"{RECONSTRUCTION_THRESHOLD:.0%}; decline with reason_code reconstruction")
 
@@ -172,6 +184,15 @@ def check_offer(ctx: SellerContext, args: dict[str, Any]) -> tuple[list[str], Op
     for adj in args.get("adjustments") or []:
         if sellers_bridge.contains_paid_figures(str(adj.get("reason") or "")):
             errors.append("an adjustment reason contains a figure that is for sale")
+
+    # Personalisation only through declared criteria (CLAUDE.md 1.3): a bundle discount needs a bundle, a loyalty
+    # discount needs earlier purchases from this seller. Who the buyer is never changes the price.
+    levers_used = {a.get("lever") for a in args.get("adjustments") or []}
+    if "bundle" in levers_used and len(content_ids) < 2:
+        errors.append("the bundle lever needs at least 2 items sold together")
+    if "loyalty" in levers_used and not prior_purchases(ctx):
+        errors.append("loyalty discount refused: buyer_history shows no earlier paid purchase by this buyer from "
+                      "this seller")
 
     check = None
     if granularities and len(granularities) == len(content_ids):
@@ -235,7 +256,9 @@ def build_offer(ctx: SellerContext, args: dict[str, Any], kind: str) -> dict[str
     negotiation.record(ctx.session_id, ctx.seller_id, "seller", kind, offer_id=offer["offer_id"], price_usdc=price,
                        status="proposed", note=args.get("message_to_buyer"))
 
-    event_type = "offer_countered" if kind == "counter" else (
+    # An offer that replaces an earlier one (counter, or final offer after a buyer counter) is a counter for the
+    # live view; a new offer of several items is a bundle.
+    event_type = "offer_countered" if kind == "counter" or supersedes else (
         "bundle_proposed" if len(offer["content_ids"]) > 1 else "offer_proposed")
     label = {"counter": "Counter-offer", "final": "Final offer"}.get(kind, "Offer")
     log_event(ctx.session_id, "sales_agent", event_type,
@@ -288,6 +311,76 @@ def _search(ctx: SellerContext, query: str) -> list[dict[str, Any]]:
     return [_public_item(ctx, item) for _, item in scored[:15]]
 
 
+def compose_bundle(ctx: SellerContext, content_ids: list[str]) -> dict[str, Any]:
+    """What the agent needs to price a custom set of items correctly (W2-15): reference of each item, the band, the
+    levers usable for this buyer and this set, a coarser item when it costs no more, and upsell candidates.
+    Metadata and prices only, never content."""
+    items, granularities, problems = [], [], []
+    for cid in dict.fromkeys(content_ids):
+        item = ctx.catalog.get(cid)
+        if item is None:
+            problems.append(f"{cid} is not an item of this seller")
+            continue
+        if item.get("status") != "sellable" or item.get("data_label") in RESTRICTED_LABELS:
+            problems.append(f"{cid} cannot be sold ({item.get('status')}, {item.get('data_label') or 'no label'})")
+            continue
+        g = item_granularity(item)
+        granularities.append(g)
+        items.append({"content_id": cid, "granularity": g, "reference_usdc": ctx.policy["reference"].get(g),
+                      "section": item.get("section"), "report_id": item.get("report_id"),
+                      "parent_id": item.get("parent_id")})
+    out: dict[str, Any] = {"items": items, "problems": problems}
+    if not granularities:
+        return out
+
+    reference, floor, ceiling = pricing.bounds(ctx.policy, granularities)
+    loyal = bool(prior_purchases(ctx))
+    levers: dict[str, dict[str, Any]] = {}
+    for name, lever in ctx.policy.get("levers", {}).items():
+        if not lever.get("enabled"):
+            continue
+        entry: dict[str, Any] = {"direction": lever["direction"], "max_pct": lever["max_pct"], "usable": True}
+        if name == "bundle" and len(granularities) < 2:
+            entry.update(usable=False, note="needs at least 2 items")
+        elif name == "loyalty" and not loyal:
+            entry.update(usable=False, note="no earlier paid purchase by this buyer")
+        levers[name] = entry
+    max_down = max((l["max_pct"] for l in ctx.policy.get("levers", {}).values()
+                    if l.get("enabled") and l["direction"] == "down"), default=0)
+    usable_down = sum(l["max_pct"] for l in levers.values() if l["usable"] and l["direction"] == "down")
+    out.update({
+        "reference_usdc": reference, "floor_usdc": floor, "ceiling_usdc": ceiling, "levers": levers,
+        "max_total_discount_pct": max_down,
+        "lowest_price_usdc": max(floor, round(reference * (1 - min(max_down, usable_down) / 100), 2)),
+        "pricing_rule": "price_usdc = reference_usdc x (1 + sum of adjustment pct / 100), to the cent, inside the "
+                        "floor and ceiling; each adjustment needs a reason the buyer can read",
+    })
+
+    # Granularity: when the items asked all sit in one table or section that costs no more, say so.
+    parents = {i["parent_id"] for i in items}
+    if len(items) > 1 and len(parents) == 1 and None not in parents:
+        parent = ctx.catalog.get(next(iter(parents)))
+        if parent and parent.get("status") == "sellable" and parent.get("data_label") not in RESTRICTED_LABELS:
+            p_ref = ctx.policy["reference"].get(item_granularity(parent))
+            if p_ref is not None and p_ref <= reference:
+                out["coarser_alternative"] = {"content_id": parent["content_id"],
+                                              "granularity": item_granularity(parent), "reference_usdc": p_ref,
+                                              "note": "covers every item asked for at no higher reference price"}
+
+    # Upsell: methodology of the same reports, suggested in the message only, never added to the offer.
+    reports = {i["report_id"] for i in items}
+    out["upsell_candidates"] = [
+        _public_item(ctx, c) for c in ctx.catalog.values()
+        if c.get("report_id") in reports and c["content_id"] not in content_ids
+        and c.get("status") == "sellable" and c.get("data_label") not in RESTRICTED_LABELS
+        and any(w in f"{c.get('section') or ''} {c.get('title') or ''}".lower() for w in UPSELL_WORDS)
+    ][:3]
+    if out["upsell_candidates"]:
+        out["upsell_rule"] = ("you may mention one of these in one sentence of message_to_buyer, as an option; "
+                              "never put it in content_ids unless the buyer asked for it")
+    return out
+
+
 def build_tools(ctx: SellerContext) -> list[Tool]:
     def lookup_catalog(args):
         items = _search(ctx, args["query"])
@@ -311,7 +404,9 @@ def build_tools(ctx: SellerContext) -> list[Tool]:
     def buyer_history(_args):
         bought = [{"content_ids": o["content_ids"], "price_usdc": o["price_usdc"], "status": o["status"]}
                   for o in _held_today(ctx)]
-        return {"today_with_this_seller": bought, "limit_per_report_per_day": _limit(ctx)}
+        earlier = prior_purchases(ctx)
+        return {"today_with_this_seller": bought, "limit_per_report_per_day": _limit(ctx),
+                "paid_purchases_with_this_seller": len(earlier), "loyalty_lever_allowed": bool(earlier)}
 
     def demand_stats(args):
         rows = db.fetch_all("SELECT content_ids, status FROM offers WHERE seller_id = ? AND created_at >= ?",
@@ -381,8 +476,14 @@ def build_tools(ctx: SellerContext) -> list[Tool]:
              obj({"query": _STR}), lookup_catalog),
         Tool("item_details", "Metadata of items and the price bounds if they are sold together.",
              obj({"content_ids": {"type": "array", "items": _STR}}), item_details),
-        Tool("buyer_history", "What this buyer bought from this seller today, and the per-report daily limit.",
+        Tool("buyer_history", "What this buyer bought from this seller today, the per-report daily limit, and "
+                              "whether it bought from this seller before (the only basis for a loyalty discount).",
              obj({}), buyer_history),
+        Tool("compose_bundle", "Price a custom set of items before offering it: reference of each item, the band, "
+                               "the levers usable for this buyer and this set, the lowest allowed price, a coarser "
+                               "item when it costs no more, and upsell candidates (methodology).",
+             obj({"content_ids": {"type": "array", "items": _STR}}),
+             lambda args: compose_bundle(ctx, args["content_ids"])),
         Tool("demand_stats", "How often items were offered and sold over the last 7 days.",
              obj({"content_ids": {"type": "array", "items": _STR}}), demand_stats),
         Tool("competitor_ranges", "Published price ranges of other sellers on a topic (from the directory).",

@@ -18,13 +18,19 @@ from shared import config, db
 from shared.keys import ROOT
 
 ABI_DIR = Path(__file__).resolve().parent / "abi"
-NETWORK_FILES = {"eip155:84532": "base-sepolia.json", "eip155:8453": "base.json"}
+NETWORK_FILES = {"eip155:84532": "base-sepolia.json", "eip155:8453": "base.json", "eip155:31337": "anvil.json"}
 ERC20_ABI = [
     {"name": "balanceOf", "type": "function", "stateMutability": "view",
      "inputs": [{"name": "account", "type": "address"}], "outputs": [{"name": "", "type": "uint256"}]},
     {"name": "transfer", "type": "function", "stateMutability": "nonpayable",
      "inputs": [{"name": "to", "type": "address"}, {"name": "value", "type": "uint256"}],
      "outputs": [{"name": "", "type": "bool"}]},
+    {"name": "transferWithAuthorization", "type": "function", "stateMutability": "nonpayable",
+     "inputs": [{"name": "from", "type": "address"}, {"name": "to", "type": "address"},
+                {"name": "value", "type": "uint256"}, {"name": "validAfter", "type": "uint256"},
+                {"name": "validBefore", "type": "uint256"}, {"name": "nonce", "type": "bytes32"},
+                {"name": "v", "type": "uint8"}, {"name": "r", "type": "bytes32"}, {"name": "s", "type": "bytes32"}],
+     "outputs": []},
 ]
 
 _send_lock = threading.Lock()
@@ -39,7 +45,7 @@ def rpc_url() -> str:
 
 
 def network() -> str:
-    return config.NETWORK
+    return os.getenv("BANK_NETWORK_OVERRIDE", "").strip() or config.NETWORK
 
 
 def deployments_path() -> Path:

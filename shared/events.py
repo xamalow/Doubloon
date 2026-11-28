@@ -84,13 +84,18 @@ SECRET_KEYS = ("private_key", "secret", "api_key", "apikey", "password", "author
 MASK = "***masked***"
 
 
+def _is_secret(key: Any, value: Any) -> bool:
+    name = str(key).lower()
+    if not any(s in name for s in SECRET_KEYS):
+        return False
+    # LLM token counts (`input_tokens`, `cache_read_tokens`...) are numbers, not credentials: keep them visible.
+    return not (name.endswith("_tokens") and isinstance(value, int) and not isinstance(value, bool))
+
+
 def mask_secrets(value: Any) -> Any:
     """Recursively mask values whose key looks like a secret."""
     if isinstance(value, dict):
-        return {
-            k: (MASK if any(s in str(k).lower() for s in SECRET_KEYS) else mask_secrets(v))
-            for k, v in value.items()
-        }
+        return {k: (MASK if _is_secret(k, v) else mask_secrets(v)) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [mask_secrets(v) for v in value]
     return value
