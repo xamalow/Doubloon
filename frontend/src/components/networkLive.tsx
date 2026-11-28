@@ -796,7 +796,7 @@ export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelec
 function Node({ x, y, title, line, hub = false }: { x: number; y: number; title: string; line?: string; hub?: boolean }) {
   return (
     <div className="absolute -translate-x-1/2 -translate-y-1/2 text-center" style={{ left: `${x}%`, top: `${y}%` }}>
-      <div className={hub ? "btn-brand rounded-2xl px-6 py-4 text-white shadow-glow" : "rounded-xl border border-border bg-surface px-4 py-2.5 shadow-soft"}>
+      <div className={hub ? "btn-brand rounded-2xl px-7 py-4 text-white shadow-glow" : "rounded-2xl border border-border/80 bg-surface/95 px-4 py-2.5 shadow-[0_10px_30px_-12px_rgba(16,26,51,0.25)] backdrop-blur-sm"}>
         <div className={`whitespace-nowrap font-semibold ${hub ? "text-lg" : ""}`}>{title}</div>
         {line && <div className={`whitespace-nowrap text-xs ${hub ? "text-white/80" : "text-muted"}`}>{line}</div>}
       </div>
@@ -804,43 +804,59 @@ function Node({ x, y, title, line, hub = false }: { x: number; y: number; title:
   );
 }
 
-// The network as a map, not a page: the AI assistant and its bank on one side, the verified sellers on the other,
-// Doubloon in the middle, every payment recorded on the blockchain. Still: the missions below show what happens.
+// The network as a map, not a page: the AI assistant and its bank on one side, the seller on the other, Doubloon in
+// the middle, every payment recorded on the blockchain. Soft curved links with a light travelling along each one.
+const MAP = {
+  assistant: { x: 120, y: 150 },
+  bank: { x: 340, y: 70 },
+  chain: { x: 340, y: 236 },
+  hub: { x: 590, y: 150 },
+  seller: { x: 870, y: 150 },
+};
+const MAP_LINKS = [
+  "M120 150 Q 355 172 590 150",
+  "M120 150 Q 190 78 340 70",
+  "M340 70 Q 490 66 590 150",
+  "M340 70 Q 300 153 340 236",
+  "M340 236 Q 490 240 590 150",
+  "M590 150 Q 730 128 870 150",
+];
+
 export function NetworkMap({ sellerNames }: { sellerNames: Record<string, string> }) {
-  const sellers = Object.values(sellerNames).length ? Object.values(sellerNames).slice(0, 3) : ["Velstrand Research", "Qiaolin Trade Data", "Northmere Industrial Insights"];
-  const hub = { x: 52, y: 50 };
-  const nodes = {
-    assistant: { x: 11, y: 50 },
-    bank: { x: 30, y: 20 },
-    chain: { x: 30, y: 82 },
-  };
-  const sellerPos = [
-    { x: 86, y: 18 },
-    { x: 89, y: 50 },
-    { x: 86, y: 82 },
-  ];
-  const links: [{ x: number; y: number }, { x: number; y: number }][] = [
-    [nodes.assistant, nodes.bank],
-    [nodes.assistant, hub],
-    [nodes.bank, hub],
-    [nodes.bank, nodes.chain],
-    [nodes.chain, hub],
-    ...sellerPos.map((p) => [hub, p] as [{ x: number; y: number }, { x: number; y: number }]),
-  ];
+  const seller = sellerNames.velstrand ?? "Velstrand Research";
+  const at = (p: { x: number; y: number }) => ({ x: p.x / 10, y: p.y / 3 });
   return (
-    <div className="relative h-[300px] w-full">
-      <svg className="absolute inset-0 size-full" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        {links.map(([a, b], i) => (
-          <line key={i} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="var(--accent)" strokeOpacity="0.35" strokeWidth="1.5" strokeDasharray="4 5" vectorEffect="non-scaling-stroke" className="animate-flow-slow" />
+    <div className="relative mx-auto h-[300px] w-full max-w-5xl">
+      <svg className="absolute inset-0 size-full" viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="map-link" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stopColor="var(--accent)" stopOpacity="0.18" />
+            <stop offset="0.5" stopColor="var(--accent)" stopOpacity="0.45" />
+            <stop offset="1" stopColor="var(--accent)" stopOpacity="0.18" />
+          </linearGradient>
+          <filter id="map-glow" x="-50%" y="-50%" width="200%" height="200%">
+            <feGaussianBlur stdDeviation="2.2" />
+          </filter>
+        </defs>
+        {MAP_LINKS.map((d) => (
+          <path key={d} d={d} fill="none" stroke="url(#map-link)" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        ))}
+        {MAP_LINKS.map((d, i) => (
+          <g key={`dot-${d}`}>
+            <circle r="5" fill="var(--accent)" opacity="0.25" filter="url(#map-glow)">
+              <animateMotion dur={`${3.2 + (i % 3) * 0.6}s`} begin={`${i * 0.5}s`} repeatCount="indefinite" path={d} />
+            </circle>
+            <circle r="2.4" fill="var(--accent)" opacity="0.75">
+              <animateMotion dur={`${3.2 + (i % 3) * 0.6}s`} begin={`${i * 0.5}s`} repeatCount="indefinite" path={d} />
+            </circle>
+          </g>
         ))}
       </svg>
-      <Node {...nodes.assistant} title="AI assistant" line="asks for data" />
-      <Node {...nodes.bank} title="WeBank" line="checks the limits, pays" />
-      <Node {...nodes.chain} title="Blockchain" line="records every payment" />
-      <Node {...hub} title="Doubloon" line="verified agents only" hub />
-      {sellerPos.map((p, i) => (
-        <Node key={i} {...p} title={sellers[i] ?? "Seller"} line="sells data" />
-      ))}
+      <Node {...at(MAP.assistant)} title="AI assistant" line="asks for data" />
+      <Node {...at(MAP.bank)} title="WeBank" line="checks the limits, pays" />
+      <Node {...at(MAP.chain)} title="Blockchain" line="records every payment" />
+      <Node {...at(MAP.hub)} title="Doubloon" line="verified agents only" hub />
+      <Node {...at(MAP.seller)} title={seller} line="sells its data" />
     </div>
   );
 }
