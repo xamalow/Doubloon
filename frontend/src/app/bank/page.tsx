@@ -10,6 +10,7 @@ import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import { DEMO_PERSON } from "@/lib/config";
 import type { AgentWallet, ApprovalRequest, BankAgent, CustomerAccount, SpendingEntry } from "@/lib/types";
+import { movementTitle } from "@/lib/movements";
 import { isPaused } from "@/lib/pause";
 import { useBankIdentity } from "@/lib/useBankIdentity";
 import { useEventStream } from "@/lib/useEventStream";
@@ -95,7 +96,7 @@ export default function BankHome() {
     const moves: Activity[] = (account?.movements ?? []).map((m, i) => ({
       key: `m${i}`,
       ts: m.ts,
-      title: m.kind === "topup" ? `Recharge · ${agent?.label ?? "agent wallet"}` : m.kind === "withdraw" ? "From your agent wallet" : m.note || "Deposit",
+      title: movementTitle(m, agent?.label),
       amount: m.kind === "topup" ? -Math.abs(m.amount) : m.amount,
       unit: m.kind === "topup" || m.kind === "withdraw" ? "USDC" : "USD",
       tx: m.tx_hash,
