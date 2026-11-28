@@ -10,6 +10,7 @@ in step.
 from __future__ import annotations
 
 import re
+from datetime import date
 from typing import Any, Optional
 
 DEFAULT_SELLER_ID = "velstrand"
@@ -30,9 +31,12 @@ def unprefixed(content_id: str, seller_id: str = DEFAULT_SELLER_ID) -> str:
 
 
 def as_of_from_period(period: Optional[str]) -> Optional[str]:
-    """The data is valid up to the end of the last year of its period ("2021-2025" -> 2025-12-31)."""
+    """The data is valid up to the end of the last year of its period ("2021-2025" -> 2025-12-31), never
+    later than today: a forecast period ("2025-2030") does not make the data valid in 2030."""
     years = re.findall(r"\b(?:19|20)\d{2}\b", period or "")
-    return f"{max(years)}-12-31" if years else None
+    if not years:
+        return None
+    return min(f"{max(years)}-12-31", date.today().isoformat())
 
 
 def to_v2(item: dict[str, Any], source_url: Optional[str] = None,

@@ -23,7 +23,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W1-13** (P1) Middleware events (actor `middleware`) visible in the live view
 - [x] **W1-14** (P1) Anti-reconstruction signal: `sellers.registry.coverage(...)` from paid offers
   - registry side done (legacy offers and offers_v2, facts count as a share of their section); exposed by `gateway/sellers_bridge.coverage`, to be called by the seller agent's `decline` (W2-06/W2-09)
-- [ ] **W1-15** (P1) Docs: `ingestion/README.md` and `sellers/README.md` (data model, demo sellers, middleware behaviour)
+- [x] **W1-15** (P1) Docs: `ingestion/README.md` and `sellers/README.md` (data model, demo sellers, middleware behaviour)
 - [ ] **W1-16** (P2) Semantic search option in the directory (LLM rerank via `shared/llm.py`), behind `DIRECTORY_SEMANTIC=on`
 - [ ] **W1-17** (P2) Hosted middleware variant (Vercel edge middleware for the Vercel sites, or Cloudflare Worker), events through `POST /events/ingest`
 - [x] **W1-18** (P1) Web Bot Auth verification (RFC 9421 signatures, key directory of the signing operator) in the middleware
