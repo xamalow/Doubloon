@@ -116,7 +116,7 @@ def get_item(seller_id: str, content_id: str) -> Optional[dict[str, Any]]:
 
 def get_content(seller_id: str, content_ids: list[str]) -> dict[str, str]:
     """Raw text of purchased items, for delivery after settlement only. The whole request is refused
-    when one id is unknown, excluded or belongs to another seller."""
+    when one id is unknown, excluded (itself or its parent section) or belongs to another seller."""
     ids = list(dict.fromkeys(content_ids))
     if not ids:
         return {}
@@ -130,7 +130,7 @@ def get_content(seller_id: str, content_ids: list[str]) -> dict[str, str]:
     else:
         ids_v2 = ids
     found = sdb.content_rows(seller_id, ids_v2)
-    excluded = [c for c in ids_v2 if c in found and found[c]["status"] == "excluded"]
+    excluded = [c for c in ids_v2 if c in found and "excluded" in (found[c]["status"], found[c]["parent_status"])]
     if excluded:
         raise ContentNotAvailable(f"excluded content cannot be delivered: {excluded}")
     missing = [c for c in ids_v2 if c not in found or found[c]["raw_text"] is None]

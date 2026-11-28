@@ -68,3 +68,11 @@ def test_every_truth_figure_is_caught_when_slipped_into_a_sentence():
     # Row labels that are years are public by design, everything else must be caught.
     assert [f for f in missed if not f.isdigit()] == []
     assert not any(contains_paid_figures(a, index) for a in articles)
+
+
+def test_iso_dates_are_not_figures_but_figures_next_to_them_are():
+    index = build_index(["Data as of 2025-12-31: output 12.5 GWh in 2026-03, plant 31 at 77%."])
+    assert not contains_paid_figures("valid until 2025-12-31, updated 2026-03", index)
+    assert contains_paid_figures("2025-12-31 output 12.5", index)
+    assert contains_paid_figures("plant 31", index)
+    assert contains_paid_figures("2025-13-31", index)  # not a date: 31 is still a paid figure

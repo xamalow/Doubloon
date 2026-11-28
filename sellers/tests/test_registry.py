@@ -73,7 +73,7 @@ def test_new_seller_needs_name_and_kind_and_known_fields():
 # ---------- catalog ----------
 
 def test_legacy_catalog_reads_as_velstrand_with_network_fields(legacy_catalog):
-    catalog = registry.get_catalog("velstrand")
+    catalog = [i for i in registry.get_catalog("velstrand") if not i["parent_id"]]
     assert len(catalog) == len(legacy_catalog["catalog"])
     item = next(i for i in catalog if i["content_id"] == "velstrand_rpt_battery_2025#s2")
     assert item["seller_id"] == "velstrand" and item["granularity"] == "table"

@@ -10,7 +10,7 @@ const links = [
   { href: "/buyer", label: "Agent wallet", match: (p: string) => p.startsWith("/buyer") },
   { href: "/live", label: "Live", match: (p: string) => p.startsWith("/live") },
   { href: "/directory", label: "Directory", match: (p: string) => p.startsWith("/directory") },
-  { href: "/dashboard", label: "Seller", match: (p: string) => p.startsWith("/dashboard") || p.startsWith("/onboarding") || p.startsWith("/seller") },
+  { href: "/seller", label: "Seller", match: (p: string) => p.startsWith("/seller") || p.startsWith("/dashboard") || p.startsWith("/onboarding") },
   { href: "/audit", label: "Audit", match: (p: string) => p.startsWith("/audit") },
 ];
 
