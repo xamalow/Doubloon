@@ -26,7 +26,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [ ] **W1-16** (P2) Semantic search option in the directory (LLM rerank via `shared/llm.py`), behind `DIRECTORY_SEMANTIC=on`
 - [ ] **W1-17** (P2) Hosted middleware variant (Vercel edge middleware for the Vercel sites, or Cloudflare Worker), events through `POST /events/ingest`
 - [ ] **W1-18** (P1) Web Bot Auth verification (RFC 9421 signatures, key directory of the signing operator) in the middleware
-- [ ] **W1-19** (P2) One seller dataset built from real open data whose licence allows redistribution (licence noted in the catalog)
+- [ ] **W1-19** (P2) One seller dataset built from real open data whose licence allows redistribution (licence noted in the catalog) — deferred 2026-11-28: all demo data stays fictional for now, real data maybe later
 
 ## W2: Gateway, agents and CI (Maximilien, P2)
 
