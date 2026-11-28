@@ -43,8 +43,16 @@ export function useBankIdentity() {
       if (cur.agentId) await api.getAgent(cur.agentId).catch(() => (cur = { ...cur, agentId: null }));
       try {
         if (!cur.customerId) {
+          // Sellers are bank customers too: prefer the customer who already has an agent wallet (the buyer).
           const customers = await api.listCustomers();
-          cur = { customerId: customers[0]?.customer_id ?? null, agentId: null };
+          let chosen = customers[0]?.customer_id ?? null;
+          for (const c of customers) {
+            if ((await api.listAgents(c.customer_id).catch(() => [])).length) {
+              chosen = c.customer_id;
+              break;
+            }
+          }
+          cur = { customerId: chosen, agentId: null };
         }
         if (cur.customerId && !cur.agentId) {
           const agents = await api.listAgents(cur.customerId);
