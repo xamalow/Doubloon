@@ -50,6 +50,7 @@ CREATE TABLE IF NOT EXISTS catalog_v2 (
     exclusive       INTEGER NOT NULL DEFAULT 0,
     parent_id       TEXT,
     source_url      TEXT,
+    origin          TEXT NOT NULL DEFAULT 'crawl',
     updated_at      TEXT NOT NULL
 );
 
@@ -99,6 +100,7 @@ def _catalog_row(row: dict[str, Any]) -> dict[str, Any]:
         row["data_types"] = json.loads(row["data_types"] or "[]")
     row["exclusive"] = bool(row.get("exclusive"))
     row.pop("updated_at", None)
+    row.pop("origin", None)
     return row
 
 
@@ -148,17 +150,21 @@ def has_catalog(seller_id: str) -> bool:
     return db.fetch_one("SELECT 1 AS x FROM catalog_v2 WHERE seller_id = ? LIMIT 1", (seller_id,)) is not None
 
 
-def replace_seller_catalog(seller_id: str, items: Iterable[dict[str, Any]], contents: dict[str, str]) -> None:
-    """Store a seller's fresh catalog. A status the seller already set on a content_id that still
-    exists is kept (a rescan never re-exposes an item the seller excluded); internal items stay excluded."""
+def replace_seller_catalog(seller_id: str, items: Iterable[dict[str, Any]], contents: dict[str, str],
+                           origin: str = "crawl") -> None:
+    """Store a fresh batch of a seller's catalog, replacing the previous batch of the same origin
+    ("crawl" for the website, "upload:<report_id>" for one uploaded file, "seed" for demo data).
+    A status the seller already set on a content_id that still exists is kept (a rescan never
+    re-exposes an item the seller excluded); internal items stay excluded."""
     now = db.now_iso()
     with db.connect() as conn:
         previous = {r["content_id"]: r["status"] for r in conn.execute(
-            "SELECT content_id, status FROM catalog_v2 WHERE seller_id = ?", (seller_id,))}
-        conn.execute("DELETE FROM catalog_v2 WHERE seller_id = ?", (seller_id,))
-        conn.execute("DELETE FROM content_v2 WHERE seller_id = ?", (seller_id,))
+            "SELECT content_id, status FROM catalog_v2 WHERE seller_id = ? AND origin = ?", (seller_id, origin))}
+        conn.execute("DELETE FROM content_v2 WHERE content_id IN "
+                     "(SELECT content_id FROM catalog_v2 WHERE seller_id = ? AND origin = ?)", (seller_id, origin))
+        conn.execute("DELETE FROM catalog_v2 WHERE seller_id = ? AND origin = ?", (seller_id, origin))
         for item in items:
-            row = dict(item, seller_id=seller_id)
+            row = dict(item, seller_id=seller_id, origin=origin)
             if row["content_id"] in previous and row.get("status") != "excluded":
                 row["status"] = previous[row["content_id"]]
             row["data_types"] = json.dumps(row.get("data_types") or [])
@@ -166,10 +172,10 @@ def replace_seller_catalog(seller_id: str, items: Iterable[dict[str, Any]], cont
             row.setdefault("sensitivity", "proprietary")
             row.setdefault("status", "sellable")
             row.setdefault("data_label", "proprietary")
-            cols = [*CATALOG_FIELDS, "updated_at"]
+            cols = [*CATALOG_FIELDS, "origin", "updated_at"]
             conn.execute(
                 f"INSERT INTO catalog_v2 ({', '.join(cols)}) VALUES ({', '.join('?' * len(cols))})",
-                [row.get(f) for f in CATALOG_FIELDS] + [now],
+                [row.get(f) for f in CATALOG_FIELDS] + [origin, now],
             )
         conn.executemany(
             "INSERT INTO content_v2 (content_id, seller_id, raw_text) VALUES (?, ?, ?)",
@@ -178,11 +184,14 @@ def replace_seller_catalog(seller_id: str, items: Iterable[dict[str, Any]], cont
     _invalidate_leak_index()
 
 
-def catalog_rows(seller_id: str, status: Optional[str] = None) -> list[dict[str, Any]]:
+def catalog_rows(seller_id: str, status: Optional[str] = None, origin: Optional[str] = None) -> list[dict[str, Any]]:
     sql, args = "SELECT * FROM catalog_v2 WHERE seller_id = ?", [seller_id]
     if status:
         sql += " AND status = ?"
         args.append(status)
+    if origin:
+        sql += " AND origin = ?"
+        args.append(origin)
     return [_catalog_row(r) for r in db.fetch_all(sql + " ORDER BY content_id", tuple(args))]
 
 
