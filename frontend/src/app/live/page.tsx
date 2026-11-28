@@ -422,8 +422,10 @@ export default function LiveView() {
 
       {error && <p className="animate-fade-in rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
 
-      <div className="grid items-stretch gap-3 md:grid-cols-[1fr_200px_200px]">
-        <NowBanner latest={latest} outcome={latest && threads[0] && latest.ts <= threads[0].lastTs ? outcome : null} />
+      <div className="grid items-stretch gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_200px_200px]">
+        <div className="min-w-0 sm:col-span-2 xl:col-span-1">
+          <NowBanner latest={latest} outcome={latest && threads[0] && latest.ts <= threads[0].lastTs ? outcome : null} />
+        </div>
         <div>
           <CounterTile label="Your wallet" value={walletBalance} unit="USDC" right={publisherWallet ? <AddressLink address={publisherWallet} /> : null} />
         </div>

@@ -41,8 +41,8 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W2-08** (P0) Seller agent prompt: objective of the seller, levers, fairness rule (only declared criteria), anti-manipulation, explain every adjustment in plain words; `agent_thought` events through `on_step`
 - [x] **W2-09** (P0) Refusals: `decline` on reconstruction (coverage above 60% of a report today), on injection, on unsellable or restricted items; `offer_declined` event
 - [x] **W2-10** (P0) Negotiation state: rounds, counters, final offer after `MAX_NEGOTIATION_ROUNDS`; offer statuses of 4.4
-- [ ] **W2-11** (P0) `offer/accept` with `rail` and `settlement` (4.5); `x402` returns W3's pay-by-offer URL, `contract` returns the data needed by `/bank/payments/authorize`
-- [ ] **W2-12** (P0) Autonomous buyer agent as a tool loop (`buyer-agent/`), using `run_tool_loop`. Tools: `search_sellers`, `seller_details`, `open_session(seller_id)` (badge from the bank), `ask_seller`, `counter_offer`, `check_mandate`, `buy(seller_id, offer_id, rail, justification)` (calls `/bank/payments/authorize`, then pays), `wait_for_approval`, `verify_content`, `record_fact`, `finish(answer)`. Keep the existing pure checks (`check_payment_required`, receipt and manifest checks) inside `buy`
+- [x] **W2-11** (P0) `offer/accept` with `rail` and `settlement` (4.5); `x402` returns W3's pay-by-offer URL, `contract` returns the data needed by `/bank/payments/authorize`
+- [x] **W2-12** (P0) Autonomous buyer agent as a tool loop (`buyer-agent/`), using `run_tool_loop`. Tools: `search_sellers`, `seller_details`, `open_session(seller_id)` (badge from the bank), `ask_seller`, `counter_offer`, `check_mandate`, `buy(seller_id, offer_id, rail, justification)` (calls `/bank/payments/authorize`, then pays), `wait_for_approval`, `verify_content`, `record_fact`, `finish(answer)`. Keep the existing pure checks (`check_payment_required`, receipt and manifest checks) inside `buy`
 - [ ] **W2-13** (P0) Buyer agent prompt and behaviour: plan the facts, allocate the budget, compare sellers on price, freshness and coverage, counter when above reference, stop when enough, justify approvals, check delivered content, build a cited answer; `plan_made`, `sellers_compared`, `agent_thought`, `answer_ready` events
 - [ ] **W2-14** (P0) `/buyer/run` takes `{mission, agent_id, rail}` and uses the bank (no `.env` key); `/buyer/approve` becomes a thin proxy to the bank approval status for backward compatibility
 - [ ] **W2-15** (P1) Personalisation: compose a custom offer from facts (bundle of the exact facts asked), choose granularity, propose upsell (methodology) when relevant
@@ -101,8 +101,9 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
   - draft for the 12 scenes done on 2026-11-28; blocked by the first end-to-end rehearsal on the real backend (W2 agents, W1 middleware and sellers, W3 contracts)
 - [ ] **W4-16** (P0 at M3) `README.md`: new positioning, architecture diagram (section 2), real vs simulated table (0.5), local run (section 12), test commands and counts, contract addresses, evidence links, CI badge
   - matches the code on 2026-11-28; final pass at M3 for contract addresses, bank-flow evidence and the CI badge (W3-03, W3-20, W2-17)
-- [ ] **W4-17** (P1) Landing page `/` and metadata: new positioning, links to each screen
-- [ ] **W4-18** (P1) "Real vs simulated" panel on every screen (from 0.5)
+- [x] **W4-17** (P1) Landing page `/` and metadata: new positioning, links to each screen
+- [x] **W4-18** (P1) "Real vs simulated" panel on every screen (from 0.5)
 - [ ] **W4-19** (P1) Visual polish: responsive at 1280 px and phone width, no layout shift during the live view, short animations; screenshots for the deck in `docs/img/`
+  - responsive done on 2026-11-28: no horizontal overflow on any screen at 390 px and 1280 px (measured in headless Chrome, live view checked during the full demo); deck screenshots in docs/img/ wait for the real backend run
 - [ ] **W4-20** (P0 at M3) Backup recordings: a short video per scene once it works (stored outside the repo), list in `DEMO.md`
 - [ ] **W4-21** (P2) Optional extra: approval on a real phone through an HTTPS tunnel to the local frontend (section 12.2), since WebAuthn needs a secure context. Not part of the main demo: approvals happen in the AI assistant

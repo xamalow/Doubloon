@@ -205,6 +205,8 @@ _COLUMN_MIGRATIONS: list[tuple[str, str, str]] = [
     ("offers", "split", "TEXT"),
     ("offers", "kind", "TEXT"),          # proposed | counter | final
     ("offers", "supersedes", "TEXT"),    # offer_id this counter-offer replaces
+    ("offers", "rail", "TEXT"),          # chosen at accept: usdc_base | dcny_base
+    ("offers", "settlement", "TEXT"),    # chosen at accept: x402 | contract
 ]
 
 

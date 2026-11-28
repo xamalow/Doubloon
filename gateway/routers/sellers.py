@@ -12,12 +12,15 @@ Two ways to open a session:
 
 from __future__ import annotations
 
+import hashlib
 import secrets
 import time
 from datetime import datetime, timezone
 from typing import Any, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
 
 from gateway import pricing, sales_agent, seller_agent, sellers_bridge
 from gateway.auth import (AgentIdentity, SellerSession, agent_identity, issue_token, log_request,
@@ -185,6 +188,89 @@ def seller_offer_accept(seller_id: str, body: OfferAcceptIn, request: Request,
                         session: SellerSession = Depends(require_seller_session)) -> OfferAcceptOut:
     log_request(request, AgentIdentity(session.agent_id, session.wallet), session.session_id)
     return session_router.accept_offer(body, session.session_id, session.agent_id, seller_id, session.mode)
+
+
+class DeliverIn(BaseModel):
+    payment_id: str
+    tx_hash: str
+    offer_id: Optional[str] = None   # the MCP connector also sends it; the path is authoritative
+
+
+def _bank_payment(payment_id: str) -> Optional[dict[str, Any]]:
+    try:
+        from bank import db as bank_db
+    except ModuleNotFoundError:  # pragma: no cover - the bank module ships with the gateway
+        return None
+    bank_db.ensure_schema()
+    return bank_db.one("SELECT * FROM bank_payments WHERE payment_id = ?", (payment_id,))
+
+
+@router.post("/offer/{offer_id}/deliver")
+def seller_offer_deliver(seller_id: str, offer_id: str, body: DeliverIn, request: Request,
+                         seller: dict = Depends(known_seller),
+                         session: SellerSession = Depends(require_seller_session)) -> JSONResponse:
+    """Delivery after a contract settlement (CLAUDE.md 4.5, `settlement: contract`). The bank relayer settled the
+    payment on-chain through DoubloonSettlement; the content leaves only if the bank records that exact payment as
+    settled, for this offer, this agent and this transaction. Re-delivery of the same payment is allowed."""
+    log_request(request, AgentIdentity(session.agent_id, session.wallet), session.session_id)
+    sid = session.session_id
+    offer = db.get_offer(offer_id)
+    if not offer or offer["session_id"] != sid or offer.get("seller_id") != seller_id:
+        raise HTTPException(status_code=404, detail="Offer not found in this session")
+    if offer.get("settlement") != "contract":
+        raise HTTPException(status_code=409, detail="This offer is not settled through the contract, use its pay_url")
+    if offer["status"] not in ("accepted", "paid"):
+        raise HTTPException(status_code=409, detail=f"Offer is {offer['status']}")
+    payment = _bank_payment(body.payment_id)
+    problem = None
+    if not payment or payment["offer_id"] != offer_id or payment["agent_id"] != session.agent_id:
+        problem = "no bank payment for this offer and agent"
+    elif payment["status"] != "settled" or not payment.get("tx_hash"):
+        problem = f"bank payment is {payment['status']}, not settled"
+    elif payment["tx_hash"].lower() != body.tx_hash.lower():
+        problem = "transaction does not match the bank's settlement"
+    elif payment.get("rail") != offer.get("rail"):
+        problem = "payment rail does not match the accepted offer"
+    if problem:
+        log_event(sid, "gateway", "payment_rejected", f"Delivery of {offer_id} refused: {problem}",
+                  {"offer_id": offer_id, "seller_id": seller_id, "payment_id": body.payment_id})
+        raise HTTPException(status_code=402, detail=f"Payment not confirmed: {problem}")
+
+    from gateway import integration
+    from payments import watermark
+    try:
+        content = integration.get_content(offer["content_ids"])
+    except Exception:
+        content = {}
+    if not content or any(not content.get(cid) for cid in offer["content_ids"]):
+        raise HTTPException(status_code=410, detail="Paid content is no longer available")
+
+    first = offer["status"] == "accepted"
+    if first:
+        db.update_offer_status(offer_id, "paid", expected_status="accepted")
+    payer = session.wallet or session.agent_id
+    content, wid = watermark.apply(content, offer_id, payer, offer["license"])
+    explorer = f"{config.EXPLORER_URL}/tx/{payment['tx_hash']}"
+    license_receipt = signing.sign_receipt({
+        "offer_id": offer_id, "seller_id": seller_id, "tx_hash": payment["tx_hash"], "network": config.NETWORK,
+        "rail": payment["rail"], "settlement": "contract", "payment_id": body.payment_id, "payer": payer.lower(),
+        "amount": payment["amount"], "amount_usdc": payment["amount_usdc"], "scope": offer.get("scope"),
+        "license": offer["license"], "content_ids": offer["content_ids"],
+        "content_sha256": hashlib.sha256(signing.canonical(content).encode()).hexdigest(),
+        "watermark_id": wid, "issued_at": payment["ts"],
+    })
+    if first:
+        log_event(sid, "gateway", "content_delivered", f"Delivered {len(content)} item(s) for {offer_id} "
+                  f"after contract settlement", {"offer_id": offer_id, "seller_id": seller_id,
+                                                 "content_ids": offer["content_ids"], "watermark_id": wid,
+                                                 "tx_hash": payment["tx_hash"], "chain": config.NETWORK})
+    return JSONResponse({
+        "offer_id": offer_id, "license": offer["license"], "content": content,
+        "receipt": {"tx_hash": payment["tx_hash"], "explorer": explorer, "payment_id": body.payment_id,
+                    "rail": payment["rail"], "amount": payment["amount"], "amount_usdc": payment["amount_usdc"],
+                    "settlement": "contract", "network": config.NETWORK},
+        "license_receipt": license_receipt,
+    }, headers={"Cache-Control": "no-store"})
 
 
 # ---------------------------------------------------------------------------
