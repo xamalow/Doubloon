@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 
 from gateway import sales_agent
@@ -27,6 +29,12 @@ def session_message(body: SessionMessageIn, request: Request,
 def offer_accept(body: OfferAcceptIn, request: Request,
                  session: AgentSession = Depends(require_session)) -> OfferAcceptOut:
     log_request(request, AgentIdentity(session.agent_id, session.wallet), session.session_id)
+    return accept_offer(body, session.session_id, session.agent_id, "velstrand")
+
+
+def accept_offer(body: OfferAcceptIn, session_id: str, agent_id: str, seller_id: str) -> OfferAcceptOut:
+    """Lock a proposed offer of this session for its payment window."""
+    session = SimpleNamespace(session_id=session_id, agent_id=agent_id)
     offer = db.get_offer(body.offer_id)
     if not offer or offer["session_id"] != session.session_id:
         raise HTTPException(status_code=404, detail="Offer not found in this session")
@@ -36,7 +44,7 @@ def offer_accept(body: OfferAcceptIn, request: Request,
         db.update_offer_status(offer["offer_id"], "expired", expected_status="proposed")
         raise HTTPException(status_code=409, detail="Offer expired, ask the Sales agent again")
 
-    limit = sales_agent.daily_limit_errors(session.agent_id, offer["content_ids"], sales_agent._sellable_catalog(),
+    limit = sales_agent.daily_limit_errors(session.agent_id, offer["content_ids"], sales_agent._sellable_catalog(seller_id),
                                            exclude_offer=offer["offer_id"])
     if limit:
         db.update_offer_status(offer["offer_id"], "rejected", expected_status="proposed")
@@ -56,8 +64,8 @@ def offer_accept(body: OfferAcceptIn, request: Request,
     route = tier["route"]
     log_event(session.session_id, "gateway", "offer_accepted",
               f"Offer {offer['offer_id']} accepted, pay {offer['price_usdc']:.2f} USDC on /query/{route}",
-              {"offer_id": offer["offer_id"], "route": route, "price_usdc": offer["price_usdc"],
-               "expires_in_s": config.OFFER_TTL_SECONDS})
+              {"offer_id": offer["offer_id"], "seller_id": seller_id, "route": route,
+               "price_usdc": offer["price_usdc"], "expires_in_s": config.OFFER_TTL_SECONDS})
     return OfferAcceptOut(offer_id=offer["offer_id"], status="accepted", tier=offer["tier"],
                           price_usdc=offer["price_usdc"], route=route, pay_url=f"/query/{route}",
                           expires_in_s=config.OFFER_TTL_SECONDS)
