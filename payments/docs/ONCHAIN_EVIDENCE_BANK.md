@@ -28,3 +28,25 @@ Operating roles (mint, registry writes, settlement, anchoring) belong to the ban
 
 Rerun: `.venv/bin/python bank/e2e_base_sepolia.py` (needs the bank wallets of `scripts/create_bank_wallets.py`, a
 little test ETH on the relayer, and the deployed contracts).
+
+## Second run, with the USDC rail (28 November 2026)
+
+| Step | What happened | Transaction |
+|---|---|---|
+| Agent registered on-chain | New custodial agent wallet `0x9c496dEA1684916d2632Dfbad806e4Bf7AE0C496` | [0xfe33fd73…](https://sepolia.basescan.org/tx/0xfe33fd731f9db00525dcf4936ac5c079b126eff01634bace341bbc7abd470312) |
+| Mandate on-chain | Hash of the new mandate written to the AgentRegistry | [0xaa6cf80d…](https://sepolia.basescan.org/tx/0xaa6cf80dd545033056af6122f9784526c2ac0cdeae785e78aae77c9170c6c58f) |
+| dCNY top-up | 20 dCNY minted | [0x821cd320…](https://sepolia.basescan.org/tx/0x821cd32036de03ab3574e34849244f05b40bf7a93c68c2b47defae188b44b06b) |
+| dCNY purchase, split | 3.06 / 0.36 / 0.18 dCNY in one transaction | [0x9150df6a…](https://sepolia.basescan.org/tx/0x9150df6aa2c96bfdab2412faa1b31b428fa0d781db46ce78464e8fc19bfbadbd) |
+| Purchase after approval | Approved in the AI assistant, then settled | [0x1094fc00…](https://sepolia.basescan.org/tx/0x1094fc001946e652ec2e7ac9b9e361615357af11c1cddae1ffe3ba37c7a2d4ea) |
+| USDC top-up | 1 USDC from the bank treasury to the agent wallet | [0x1ba62b20…](https://sepolia.basescan.org/tx/0x1ba62b20e9ae2ebc275cd6cf142efb70a173537db3fb979e2f37531c1266b717) |
+| USDC purchase, split | 0.425 / 0.05 / 0.025 USDC in one transaction through DoubloonSettlement | [0xc78228e0…](https://sepolia.basescan.org/tx/0xc78228e0268a46814746683bb87fd026f2e0efad2af0b559dec63494d5ebfed0) |
+| USDC withdrawal | 0.20 USDC back to the treasury, signed by the custodial key, gas paid by the bank relayer | [0x5ebe6d07…](https://sepolia.basescan.org/tx/0x5ebe6d075b5d414921a79bc24d51802f44c5e6c6fc4fa8c9aebb72bc939bb441) |
+| Audit anchored | Head of the audit chain written to AuditAnchor | [0x08d44a50…](https://sepolia.basescan.org/tx/0x08d44a504304d4f5d028b7a365ee9ada253178573370cd428f2bc7e6b1f0bfcc) |
+
+## Demo agent funded (scripts/fund_demo.py)
+
+Li's demo agent `agt_78889759`, wallet `0xa9681A47d630b29D3494064b37AEcE7676E6f169`:
+3 USDC from the treasury ([0x96ba2bf5…](https://sepolia.basescan.org/tx/0x96ba2bf5d784088d865115fac96e81e728d8a9b3fbf5b378917a44516595735f)),
+50 dCNY minted ([0xd4ee7153…](https://sepolia.basescan.org/tx/0xd4ee71531041325e0fbc3c3ba1564c2c2ac8e2b8341d7927efdf844ead82d0a1)).
+
+Not done yet: a mainnet run (real USDC), which needs the team's explicit go-ahead.
