@@ -1,0 +1,43 @@
+{
+  "_about": "User-agent tokens the seller-site middleware (site-demo/middleware.py) treats as an agent signal. Matched case-insensitively as substrings of the User-Agent header. A user agent is only a hint: the bank badge decides whether an agent may negotiate (CLAUDE.md section 4.8).",
+  "ai_agents": [
+    {"token": "GPTBot", "operator": "OpenAI", "note": "crawler collecting training data"},
+    {"token": "ChatGPT-User", "operator": "OpenAI", "note": "fetches a page a ChatGPT user asked about"},
+    {"token": "OAI-SearchBot", "operator": "OpenAI", "note": "indexes pages for ChatGPT search"},
+    {"token": "ClaudeBot", "operator": "Anthropic", "note": "crawler collecting training data"},
+    {"token": "Claude-User", "operator": "Anthropic", "note": "fetches a page a user asked the assistant about"},
+    {"token": "Claude-SearchBot", "operator": "Anthropic", "note": "indexes pages for search answers"},
+    {"token": "Claude-Web", "operator": "Anthropic", "note": "older token for user-triggered fetches"},
+    {"token": "anthropic-ai", "operator": "Anthropic", "note": "older generic token"},
+    {"token": "PerplexityBot", "operator": "Perplexity", "note": "indexes pages for Perplexity answers"},
+    {"token": "Perplexity-User", "operator": "Perplexity", "note": "fetches a page a Perplexity user asked about"},
+    {"token": "Google-CloudVertexBot", "operator": "Google", "note": "fetches pages for agents built on Vertex AI"},
+    {"token": "Meta-ExternalAgent", "operator": "Meta", "note": "crawler for AI training and products"},
+    {"token": "Meta-ExternalFetcher", "operator": "Meta", "note": "fetches a page a Meta AI user asked about"},
+    {"token": "MistralAI-User", "operator": "Mistral AI", "note": "fetches a page a Le Chat user asked about"},
+    {"token": "cohere-ai", "operator": "Cohere", "note": "fetches pages for Cohere assistants"},
+    {"token": "cohere-training-data-crawler", "operator": "Cohere", "note": "crawler collecting training data"},
+    {"token": "DuckAssistBot", "operator": "DuckDuckGo", "note": "fetches pages for DuckAssist answers"},
+    {"token": "YouBot", "operator": "You.com", "note": "indexes pages for AI search answers"},
+    {"token": "Amazonbot", "operator": "Amazon", "note": "crawler used for Alexa and AI answers"},
+    {"token": "Bytespider", "operator": "ByteDance", "note": "crawler collecting training data"},
+    {"token": "AI2Bot", "operator": "Allen Institute for AI", "note": "crawler collecting training data"},
+    {"token": "CCBot", "operator": "Common Crawl", "note": "open crawl widely used to train AI models"},
+    {"token": "Diffbot", "operator": "Diffbot", "note": "extracts structured data for AI knowledge graphs"}
+  ],
+  "automated_clients": [
+    {"token": "curl/", "note": "command-line HTTP client, a plain script"},
+    {"token": "Wget/", "note": "command-line HTTP client, a plain script"},
+    {"token": "python-requests/", "note": "Python script"},
+    {"token": "python-httpx/", "note": "Python script"},
+    {"token": "Python-urllib/", "note": "Python script"},
+    {"token": "aiohttp/", "note": "Python script"},
+    {"token": "Scrapy/", "note": "Python scraping framework"},
+    {"token": "Go-http-client/", "note": "Go program"},
+    {"token": "node-fetch", "note": "Node.js script"},
+    {"token": "axios/", "note": "Node.js script"},
+    {"token": "undici", "note": "Node.js script"},
+    {"token": "okhttp/", "note": "Java or Kotlin program"},
+    {"token": "HeadlessChrome", "note": "browser driven by a program (Puppeteer, Playwright, browser agents)"}
+  ]
+}

@@ -15,9 +15,9 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [ ] **W1-08** (P0) Pricing policies of the 3 demo sellers (4.3 JSON) with different references, levers and splits, stored through W2's pricing API (or seeded directly until W2-05 is merged)
 - [ ] **W1-09** (P0) `sellers/seed.py`: `seed_demo_sellers()` idempotent: seller customers created through the bank API (W3), seller wallets from the bank, catalogs, policies, status active
 - [x] **W1-10** (P0) Directory router `gateway/routers/directory.py` (4.2), registered in `OPTIONAL_ROUTERS`; keyword search with scoring over title, section, topic, region, period, data types; `directory_searched` event
-- [ ] **W1-11** (P0) Middleware `site-demo/middleware.py` + integration in `serve.py` (4.8), `agents.json` list of AI user agents
-- [ ] **W1-12** (P1) `/join` page on the seller sites (human explanation, fictional)
-- [ ] **W1-13** (P1) Middleware events (actor `middleware`) visible in the live view
+- [x] **W1-11** (P0) Middleware `site-demo/middleware.py` + integration in `serve.py` (4.8), `agents.json` list of AI user agents
+- [x] **W1-12** (P1) `/join` page on the seller sites (human explanation, fictional)
+- [x] **W1-13** (P1) Middleware events (actor `middleware`) visible in the live view
 - [ ] **W1-14** (P1) Anti-reconstruction signal: `sellers.registry.coverage(...)` from paid offers
 - [ ] **W1-15** (P1) Docs: `ingestion/README.md` and `sellers/README.md` (data model, demo sellers, middleware behaviour)
 - [ ] **W1-16** (P2) Semantic search option in the directory (LLM rerank via `shared/llm.py`), behind `DIRECTORY_SEMANTIC=on`
