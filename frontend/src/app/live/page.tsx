@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CoinMark } from "@/components/Logo";
 import { CounterTile, clock, sameDay, usdcIn, when } from "@/components/payments";
-import { BankActivity, MissionCard, buildMissions } from "@/components/networkLive";
+import { BankActivity, MissionCard, NetworkMap, buildMissions } from "@/components/networkLive";
 import { AddressLink, Button, Card, TxLink, atomicToUsdc, shortHex, toDate } from "@/components/ui";
 import * as api from "@/lib/client";
 import { APP, USE_MOCKS } from "@/lib/config";
@@ -402,6 +402,9 @@ export default function LiveView() {
 
   return (
     <div className="space-y-4">
+      {LIGHT && <NetworkMap events={visible} sellerNames={sellerNames} />}
+
+      {!LIGHT && (
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="flex items-center gap-2.5 text-xl font-semibold tracking-tight">
@@ -421,6 +424,8 @@ export default function LiveView() {
           </div>
         )}
       </div>
+
+      )}
 
       <MissionLauncher onError={setError} />
 
@@ -475,7 +480,7 @@ export default function LiveView() {
       <BankActivity events={network.bankActivity} onSelect={setSelected} />
 
       {LIGHT && !network.missions.length && (
-        <p className="rounded-2xl border border-dashed border-border py-16 text-center text-muted">Waiting for an agent. Ask your AI assistant a question that needs paid information.</p>
+        <p className="rounded-2xl border border-dashed border-border py-16 text-center font-mono text-sm text-muted">no mission yet</p>
       )}
 
       {!LIGHT && (

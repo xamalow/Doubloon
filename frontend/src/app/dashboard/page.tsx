@@ -36,33 +36,27 @@ export default function Dashboard() {
   };
 
   const sales = [...txs].sort((a, b) => Number(b.ts) - Number(a.ts));
-  const conversion = stats && stats.requests ? Math.round((100 * stats.paid_requests) / stats.requests) : null;
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Sales</h1>
-          <p className="text-muted">Every sale your sales agent made, with its full audit trail.</p>
+          <h1 className="text-3xl font-semibold tracking-tight">Sales</h1>
         </div>
-        <span className="flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1 text-xs text-muted">
-          <span className={`size-1.5 rounded-full ${error ? "bg-bad" : "animate-pulse bg-ok"}`} />
-          {error ? "Gateway not reachable" : "Live · refreshed every 5 s"}
-        </span>
       </div>
       {error && <p className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Kpi icon="💰" label="Revenue" value={stats?.revenue_usdc ?? null} unit="USDC" hint="Paid to your wallet, on-chain" accent />
+            <Kpi icon="💰" label="Revenue" value={stats?.revenue_usdc ?? null} unit="USDC" hint="" accent />
             <Kpi
               icon="🧾"
               label="Sales"
               value={stats?.paid_requests ?? null}
               digits={0}
-              hint={stats ? `out of ${stats.requests} requests${conversion !== null ? ` · ${conversion}% paid` : ""}` : ""}
+              hint=""
             />
-            <Kpi icon="⚖️" label="Average sale" value={stats?.average_usdc ?? null} unit="USDC" hint="Price set by what the agent asks for" />
-            <Kpi icon="🤖" label="Agent requests" value={stats?.requests ?? null} digits={0} hint="Every call an agent made to a paid route" />
+            <Kpi icon="⚖️" label="Average sale" value={stats?.average_usdc ?? null} unit="USDC" hint="" />
+            <Kpi icon="🤖" label="Agent requests" value={stats?.requests ?? null} digits={0} hint="" />
           </div>
 
           <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">

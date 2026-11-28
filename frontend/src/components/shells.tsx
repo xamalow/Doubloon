@@ -1,20 +1,12 @@
 "use client";
 
 // Headers of the demo apps (NEXT_PUBLIC_APP): Partner Bank (personal), Partner Bank Business (the seller's
-// company), Doubloon for sellers, and the network live view. Simulated parts carry a small "Simulated" pill
-// (CLAUDE.md 0.5); the bank uses the intended operator's palette, never its name or logo (0.6).
+// company), Doubloon for sellers, and the network live view. The bank uses the intended operator's palette,
+// never its name or logo (CLAUDE.md 0.6). What is simulated is stated in the README, not on these screens.
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { CoinMark, Logo } from "@/components/Logo";
-import { DEMO_PERSON, DEMO_SELLER, USE_MOCKS } from "@/lib/config";
-
-export function SimulatedPill({ title = "A simulated institution: no banking licence, no real customer money. Its ledger, wallets and on-chain actions are real (Base Sepolia)." }: { title?: string }) {
-  return (
-    <span title={title} className="rounded-full border border-border px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted">
-      Simulated
-    </span>
-  );
-}
+import { DEMO_PERSON, DEMO_SELLER } from "@/lib/config";
 
 function NavLinks({ links }: { links: { href: string; label: string; match: (p: string) => boolean }[] }) {
   const path = usePathname();
@@ -52,7 +44,6 @@ function BankShell({ title, links, who, home }: { title: string; links: { href: 
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
         <Link href={home} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
           <BankMark /> {title}
-          <SimulatedPill />
         </Link>
         <NavLinks links={links} />
         <span className="ml-auto flex items-center gap-2.5 text-muted">
@@ -97,7 +88,6 @@ export function SellerHeader() {
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
         <Link href="/" className="flex items-center gap-2.5">
           <Logo />
-          {USE_MOCKS && <SimulatedPill title="Demo data: the seller and its figures are fictional" />}
         </Link>
         {inAccount && (
           <NavLinks
@@ -125,15 +115,15 @@ export function SellerHeader() {
   );
 }
 
+// The live view is the network itself, not a website: a console status bar instead of a site header.
 export function LiveHeader() {
   return (
-    <header className="border-b border-border bg-surface/80 backdrop-blur">
-      <div className="mx-auto flex max-w-[1400px] items-center gap-3 px-4 py-4 sm:px-6">
-        <span className="flex items-center gap-2 text-lg font-semibold tracking-[-0.035em]">
-          <CoinMark size={22} /> Doubloon network
-        </span>
-        <span className="rounded-full bg-accent/10 px-2.5 py-0.5 text-xs font-medium text-accent">Live</span>
-        {USE_MOCKS && <SimulatedPill title="Demo data: scripted events, fake transaction hashes" />}
+    <header className="border-b border-border bg-background">
+      <div className="flex items-center gap-3 px-5 py-2.5 font-mono text-xs tracking-wide text-muted uppercase">
+        <span className="size-2 animate-pulse rounded-full bg-ok" />
+        <CoinMark size={16} />
+        <span className="text-foreground">Doubloon network</span>
+        <span>· live</span>
       </div>
     </header>
   );

@@ -1,4 +1,4 @@
-import { addressUrl, txUrl } from "@/lib/config";
+import { APP, addressUrl, txUrl } from "@/lib/config";
 
 export function Card({
   title,
@@ -19,7 +19,8 @@ export function Card({
         <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-2.5">
           <div>
             <h2 className="text-sm font-semibold">{title}</h2>
-            {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
+            {/* The demo apps keep cards to their title; explanations show in development only. */}
+            {subtitle && APP === "all" && <p className="text-xs text-muted">{subtitle}</p>}
           </div>
           {right}
         </div>

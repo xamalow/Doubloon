@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { APP, BANK_LABEL, LIVE_APP_URL } from "@/lib/config";
+import { CoinMark } from "@/components/Logo";
+import { APP, BANK_LABEL, DEMO_SITE_URL } from "@/lib/config";
 import { DEMO_MISSION } from "@/lib/networkMocks";
 
 const roles = [
@@ -77,40 +78,27 @@ function NetworkHome() {
   );
 }
 
-// Doubloon for sellers (seller app): the original product page.
-const sellerSteps = [
-  { href: "/onboarding", title: "1. Activate your site", text: "Paste a URL, review the catalog, set prices in plain language, connect a wallet.", external: false },
-  { href: `${LIVE_APP_URL}/live`, title: "2. Watch an agent buy", text: "Verified agents find your data, negotiate with your sales agent and pay before anything is delivered.", external: true },
-  { href: "/dashboard", title: "3. Get paid", text: "Revenue, your pricing policy, the treasury with its revenue split, and a full audit trail per sale.", external: false },
-];
-
+// Doubloon for sellers (seller app): one thing to do, register your website.
 function SellerHome() {
   return (
-    <div className="mx-auto max-w-4xl py-16">
-      <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-        Any website. Any AI agent.
+    <div className="flex min-h-[70vh] flex-col items-center justify-center text-center">
+      <CoinMark size={56} />
+      <h1 className="mt-8 text-5xl font-semibold tracking-tight sm:text-6xl">
+        Sell your data
         <br />
-        <span className="text-accent">Any piece of information. One payment.</span>
+        <span className="text-accent">to AI agents.</span>
       </h1>
-      <p className="mt-6 max-w-2xl text-lg text-muted">
-        Turn your proprietary content into data that verified AI agents can discover, negotiate and pay for, in about 60 seconds, with no code. You publish a price range; your sales agent does the rest.
-      </p>
-      <div className="mt-12 grid gap-4 sm:grid-cols-3">
-        {sellerSteps.map((s) =>
-          s.external ? (
-            <a key={s.title} href={s.href} target="_blank" rel="noreferrer" className="rounded-xl border border-border bg-surface p-5 transition hover:border-accent">
-              <div className="font-medium">{s.title} ↗</div>
-              <p className="mt-2 text-sm text-muted">{s.text}</p>
-            </a>
-          ) : (
-            <Link key={s.title} href={s.href} className="rounded-xl border border-border bg-surface p-5 transition hover:border-accent">
-              <div className="font-medium">{s.title}</div>
-              <p className="mt-2 text-sm text-muted">{s.text}</p>
-            </Link>
-          ),
-        )}
-      </div>
-      <p className="mt-10 text-xs text-muted">The demo seller, Velstrand Research, and its figures are fictional.</p>
+      <form action="/onboarding" className="mt-12 flex w-full max-w-xl gap-3">
+        <input
+          name="url"
+          type="url"
+          required
+          defaultValue={DEMO_SITE_URL}
+          className="min-w-0 flex-1 rounded-2xl border border-border bg-surface px-5 py-4 text-lg shadow-sm outline-none focus:border-accent"
+          aria-label="Your website"
+        />
+        <button className="rounded-2xl bg-accent px-7 py-4 text-lg font-medium text-white shadow-sm transition hover:brightness-110">Register</button>
+      </form>
     </div>
   );
 }

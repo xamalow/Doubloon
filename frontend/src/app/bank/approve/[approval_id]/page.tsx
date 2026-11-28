@@ -8,7 +8,7 @@ import { use, useCallback, useEffect, useState } from "react";
 import { PriceBand, RailAmount, RailBadge } from "@/components/network";
 import { Button, Card } from "@/components/ui";
 import * as api from "@/lib/client";
-import { APP, BANK_LABEL, USE_MOCKS } from "@/lib/config";
+import { APP, USE_MOCKS } from "@/lib/config";
 import type { ApprovalChannel, ApprovalRequest, NetworkOffer } from "@/lib/types";
 import { useEventStream } from "@/lib/useEventStream";
 
@@ -68,12 +68,7 @@ export default function ApprovePage({ params }: { params: Promise<{ approval_id:
 
   return (
     <div className="mx-auto max-w-xl space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold tracking-tight">Approve a purchase</h1>
-        <p className="text-sm text-muted">
-          {BANK_LABEL}: your AI agent asks to buy data above the amount it may spend alone. Approve only if you asked for it.
-        </p>
-      </div>
+      <h1 className="text-2xl font-semibold tracking-tight">Approve a purchase</h1>
       {error && <p className="rounded-lg bg-bad/10 px-3 py-2 text-sm break-all text-bad">{error}</p>}
 
       {!a ? (
@@ -83,7 +78,6 @@ export default function ApprovePage({ params }: { params: Promise<{ approval_id:
       ) : (
         <Card
           title={a.seller_name ?? a.seller_id}
-          subtitle={`${a.approval_id} · agent ${a.agent_id}`}
           right={<StatusPill a={a} />}
         >
           <div className="space-y-4">
@@ -109,23 +103,17 @@ export default function ApprovePage({ params }: { params: Promise<{ approval_id:
                   <dd>{offer.license.replace(/_/g, " ")}</dd>
                 </>
               )}
-              {offer?.content_ids && (
-                <>
-                  <dt className="text-muted">Content</dt>
-                  <dd className="font-mono text-xs break-all">{offer.content_ids.join(", ")}</dd>
-                </>
-              )}
             </dl>
 
             {hasBand && (
               <div>
-                <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Price within the seller&apos;s published range</div>
+                <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Price range</div>
                 <PriceBand offer={offer as NetworkOffer} />
               </div>
             )}
 
             <div className="rounded-lg border border-border bg-surface-2/60 p-3">
-              <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Why the agent wants it</div>
+              <div className="mb-1 text-xs font-medium uppercase tracking-wide text-muted">Why</div>
               <p className="text-sm">{a.justification || "No justification given."}</p>
             </div>
 
@@ -153,7 +141,6 @@ export default function ApprovePage({ params }: { params: Promise<{ approval_id:
           </div>
         </Card>
       )}
-      <p className="text-center text-xs text-muted">The agent cannot approve by itself. The bank signs the payment only after your decision.</p>
       <p className="text-center text-xs">
         <Link href={APP === "bank" ? "/bank/agent" : "/live"} className="text-accent hover:underline">
           {APP === "bank" ? "← Back to your AI agent" : "← Back to the live view"}
@@ -179,9 +166,9 @@ function Decided({ a }: { a: ApprovalRequest }) {
   if (a.status === "approved")
     return (
       <p className="animate-pop rounded-lg bg-ok/10 px-3 py-3 text-center text-sm text-ok">
-        ✓ Approved {where}. The bank signs the payment; the data is delivered after settlement.
+        ✓ Approved {where}
       </p>
     );
-  if (a.status === "rejected") return <p className="animate-pop rounded-lg bg-bad/10 px-3 py-3 text-center text-sm text-bad">✕ Rejected {where}. Nothing was paid.</p>;
+  if (a.status === "rejected") return <p className="animate-pop rounded-lg bg-bad/10 px-3 py-3 text-center text-sm text-bad">✕ Rejected {where}</p>;
   return <p className="rounded-lg bg-surface-2 px-3 py-3 text-center text-sm text-muted">This request expired. The agent must ask again.</p>;
 }

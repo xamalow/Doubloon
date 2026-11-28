@@ -13,6 +13,39 @@
   --bad: #dc2626;
 }
 
+/* Doubloon network live view: a dark operations console, so it reads as the network, not a website. */
+.theme-live {
+  --background: #050b1a;
+  --surface: #0b1530;
+  --surface-2: #12204a;
+  --border: #1d2b52;
+  --foreground: #e6ecff;
+  --muted: #8a98c2;
+  --accent: #5b7cff;
+  --ok: #34d399;
+  --warn: #fbbf24;
+  --bad: #f87171;
+  color-scheme: dark;
+}
+
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 55%, transparent); }
+  100% { box-shadow: 0 0 0 14px transparent; }
+}
+.animate-pulse-ring { animation: pulse-ring 1.4s ease-out infinite; }
+
+@keyframes flow {
+  from { background-position: 0 0; }
+  to { background-position: 24px 0; }
+}
+.animate-flow { animation: flow 0.8s linear infinite; }
+
+@keyframes highlight {
+  0% { background-color: color-mix(in srgb, var(--accent) 14%, transparent); }
+  100% { background-color: transparent; }
+}
+.animate-highlight { animation: highlight 2.4s ease-out both; }
+
 /* Partner Bank (simulated): palette of the intended operator's website (webank.com stylesheet):
    blue #3A5ECF, navy #03091B, light backgrounds; no name or logo (CLAUDE.md 0.6). */
 .theme-bank {

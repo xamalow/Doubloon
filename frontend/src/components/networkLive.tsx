@@ -812,3 +812,74 @@ export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelec
     </div>
   );
 }
+
+// ---------------------------------------------------------------- network map
+
+type NodeKey = "agent" | "bank" | "chain" | string;
+
+// Who acts now: the node of the latest event lights up, so the screen reads as a network, not a website.
+function activeNode(e: AppEvent | undefined): NodeKey | null {
+  if (!e) return null;
+  if (e.actor === "bank") return e.type.startsWith("settlement") ? "chain" : "bank";
+  if (e.actor === "chain" || e.actor === "facilitator") return "chain";
+  if (e.actor === "buyer") return "agent";
+  const s = typeof e.payload.seller_id === "string" ? e.payload.seller_id : null;
+  if (e.actor === "sales_agent" || e.actor === "middleware") return s;
+  if (e.actor === "gateway") return e.type === "payment_settled" || e.type === "content_delivered" ? "chain" : s ?? "agent";
+  return null;
+}
+
+function Node({ label, icon, on, sub }: { label: string; icon: string; on: boolean; sub?: string }) {
+  return (
+    <div className={`flex min-w-[140px] items-center gap-3 rounded-2xl border px-4 py-3 transition-all duration-500 ${on ? "animate-pulse-ring border-accent bg-accent/15" : "border-border bg-surface"}`}>
+      <span className={`grid size-10 place-items-center rounded-xl text-lg ${on ? "bg-accent text-white" : "bg-surface-2"}`}>{icon}</span>
+      <span className="min-w-0">
+        <span className="block truncate font-medium">{label}</span>
+        {sub && <span className="block truncate font-mono text-[11px] text-muted uppercase">{sub}</span>}
+      </span>
+    </div>
+  );
+}
+
+function Link_({ on }: { on: boolean }) {
+  return (
+    <span
+      className={`hidden h-0.5 min-w-8 flex-1 rounded-full md:block ${on ? "animate-flow" : ""}`}
+      style={{ background: on ? "repeating-linear-gradient(90deg, var(--accent) 0 12px, transparent 12px 24px)" : "var(--border)", backgroundSize: "24px 2px" }}
+    />
+  );
+}
+
+export function NetworkMap({ events, sellerNames }: { events: AppEvent[]; sellerNames: Record<string, string> }) {
+  const last = events.at(-1);
+  const on = activeNode(last);
+  const sellers = Object.keys(sellerNames).length ? Object.entries(sellerNames) : [["velstrand", "Velstrand Research"], ["qiaolin", "Qiaolin Trade Data"], ["northmere", "Northmere Industrial Insights"]];
+  const sellerOn = sellers.some(([id]) => id === on);
+  return (
+    <div className="rounded-2xl border border-border bg-surface/60 p-5">
+      <div className="flex flex-col items-stretch gap-4 md:flex-row md:items-center">
+        <Node label="AI agent" icon="🤖" sub="buyer" on={on === "agent"} />
+        <Link_ on={on === "agent" || on === "bank"} />
+        <div className="flex flex-col gap-3">
+          <Node label="Partner Bank" icon="🏦" sub="checks · signs" on={on === "bank"} />
+          <Node label="Base" icon="⛓️" sub="settlement" on={on === "chain"} />
+        </div>
+        <Link_ on={sellerOn || on === "chain"} />
+        <div className="flex flex-col gap-3">
+          {sellers.map(([id, name]) => (
+            <Node key={id} label={name} icon="🏷️" sub="seller agent" on={on === id} />
+          ))}
+        </div>
+      </div>
+      <div className="mt-4 h-5 truncate font-mono text-xs text-muted">
+        {last ? (
+          <span key={String(last.event_id)} className="animate-fade-in">
+            <span className="text-accent">›</span> {labelFor(last.type, last.actor).title} · {clip(last.summary, 120)}
+          </span>
+        ) : (
+          <span>› waiting for an agent</span>
+        )}
+      </div>
+    </div>
+  );
+}
