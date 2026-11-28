@@ -17,15 +17,16 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Request
 
-from gateway import sales_agent, sellers_bridge
+from gateway import pricing, sales_agent, sellers_bridge
 from gateway.auth import (AgentIdentity, SellerSession, agent_identity, issue_token, log_request,
                           require_seller_session)
 from gateway.routers import discovery, kya, session as session_router
 from gateway.tiers import current_tiers
 from shared import config, db, signing
 from shared.events import log_event
+from shared.owner import publisher_only
 from shared.schemas import (DiscoverOut, KyaChallengeOut, KyaVerifyIn, KyaVerifyOut, OfferAcceptIn, OfferAcceptOut,
                             SessionMessageIn, SessionMessageOut)
 
@@ -179,3 +180,56 @@ def seller_offer_accept(seller_id: str, body: OfferAcceptIn, request: Request,
                         session: SellerSession = Depends(require_seller_session)) -> OfferAcceptOut:
     log_request(request, AgentIdentity(session.agent_id, session.wallet), session.session_id)
     return session_router.accept_offer(body, session.session_id, session.agent_id, seller_id, session.mode)
+
+
+# ---------------------------------------------------------------------------
+# Pricing policy (owner only): published bounds and levers of the seller agent (CLAUDE.md 4.3)
+# ---------------------------------------------------------------------------
+
+
+def _policy_view(seller_id: str) -> dict[str, Any]:
+    policy = pricing.get_policy(seller_id)
+    return {"seller_id": seller_id, "policy": policy, "published_ranges": pricing.published_ranges(policy),
+            "draft": pricing.latest_draft(seller_id)}
+
+
+@router.get("/pricing", dependencies=[Depends(publisher_only)])
+def get_pricing(seller_id: str, seller: dict = Depends(known_seller)) -> dict[str, Any]:
+    """The policy in force (version 0 = the default, not confirmed yet), its published ranges and any draft."""
+    return _policy_view(seller_id)
+
+
+@router.put("/pricing", dependencies=[Depends(publisher_only)])
+def put_pricing(seller_id: str, body: dict[str, Any] = Body(...), seller: dict = Depends(known_seller)) -> dict[str, Any]:
+    """A policy as JSON (section 4.3), or `{"raw_text": "..."}` in plain language. Stored as a draft to confirm."""
+    raw_text = body.get("raw_text") if set(body) == {"raw_text"} else None
+    try:
+        if raw_text is not None:
+            if not isinstance(raw_text, str) or not raw_text.strip() or len(raw_text) > 5000:
+                raise pricing.PolicyInvalid(["raw_text must be 1 to 5000 characters"])
+            policy, source = pricing.parse_rules(raw_text)
+        else:
+            policy, source = body, "json"
+        draft = pricing.save_draft(seller_id, policy, raw_text)
+    except pricing.PolicyInvalid as e:
+        raise HTTPException(status_code=422, detail=e.errors)
+    log_event(None, "publisher", "rules_parsed",
+              f"{seller['name']}: pricing policy v{draft['version']} drafted, references "
+              + ", ".join(f"{g} {p:.2f}" for g, p in draft["reference"].items()),
+              {"seller_id": seller_id, "source": source, "policy": draft, "raw_text": raw_text})
+    return {"seller_id": seller_id, "draft": draft, "source": source,
+            "published_ranges": pricing.published_ranges(draft)}
+
+
+@router.post("/pricing/confirm", dependencies=[Depends(publisher_only)])
+def confirm_pricing(seller_id: str, body: Optional[dict[str, Any]] = Body(default=None),
+                    seller: dict = Depends(known_seller)) -> dict[str, Any]:
+    """Put the latest draft (or `{"version": n}`) in force."""
+    version = (body or {}).get("version")
+    policy = pricing.confirm(seller_id, int(version) if version is not None else None)
+    if policy is None:
+        raise HTTPException(status_code=409, detail="No pricing draft to confirm, send PUT /pricing first")
+    log_event(None, "publisher", "rules_confirmed",
+              f"{seller['name']}: pricing policy v{policy['version']} in force",
+              {"seller_id": seller_id, "policy": policy, "published_ranges": pricing.published_ranges(policy)})
+    return _policy_view(seller_id)
