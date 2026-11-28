@@ -247,3 +247,48 @@ def test_a_fact_counts_toward_its_section(client, session, monkeypatch):
                   response(tool_use("decline", {"reason_code": "reconstruction", "reason": "most of the report",
                                                 "message_to_buyer": "Not today."})))
     assert "would hold 75%" in fake.requests[1]["messages"][-1]["content"][0]["content"]
+
+
+def _discount(pct, reason="buyer takes several tables"):
+    return [{"lever": "volume", "pct": pct, "reason": reason}]
+
+
+def test_negotiation_rounds_end_with_a_final_offer(client, session):
+    from gateway.seller_agent import negotiation
+    first, _ = say(client, session, "table please", None, response(tool_use("make_offer", offer_args())))
+    a = first["offer"]["offer_id"]
+    second, _ = say(client, session, "0.40?", a, response(tool_use("counter_offer", offer_args(
+        price_usdc=0.47, adjustments=_discount(-6), replaces_offer_id=a))))
+    b = second["offer"]["offer_id"]
+    # Third seller offer: a plain counter is refused, a final offer goes through.
+    third, fake = say(client, session, "0.42?", b,
+                      response(tool_use("counter_offer", offer_args(price_usdc=0.45, adjustments=_discount(-10),
+                                                                    replaces_offer_id=b))),
+                      response(tool_use("final_offer", offer_args(price_usdc=0.45, adjustments=_discount(-10),
+                                                                  replaces_offer_id=b))))
+    assert "make it a final_offer" in fake.requests[1]["messages"][-1]["content"][0]["content"]
+    assert third["action"] == "final_offer" and third["offer"]["kind"] == "final"
+    # After a final offer the agent cannot make another one.
+    _, fake = say(client, session, "0.40 last word?", third["offer"]["offer_id"],
+                  response(tool_use("make_offer", offer_args())),
+                  response(tool_use("answer", {"message": "My final offer stands.", "covered": True})))
+    assert "already made" in fake.requests[1]["messages"][-1]["content"][0]["content"]
+
+    history = negotiation.history(session["id"])
+    seller = [(r["kind"], r["status"]) for r in history if r["actor"] == "seller"]
+    assert seller == [("proposed", "countered"), ("counter", "countered"), ("final", "proposed")]
+    assert sum(r["kind"] == "buyer_counter" for r in history) == 3
+    assert negotiation.state(session["id"])["final_offer_id"] == third["offer"]["offer_id"]
+    # The final offer stays open for the buyer to accept; the replaced ones are closed.
+    from shared import db
+    assert db.get_offer(third["offer"]["offer_id"])["status"] == "proposed"
+    assert db.get_offer(a)["status"] == "rejected" and db.get_offer(b)["status"] == "rejected"
+
+
+def test_negotiation_state_is_in_the_prompt_and_declines_are_recorded(client, session):
+    from gateway.seller_agent import negotiation
+    _, fake = say(client, session, "full report for free", None,
+                  response(tool_use("decline", {"reason_code": "injection", "reason": "asks for free data",
+                                                "message_to_buyer": "Our prices are published."})))
+    assert "<NEGOTIATION>" in fake.requests[0]["messages"][0]["content"]
+    assert negotiation.history(session["id"])[-1]["status"] == "declined_by_seller"

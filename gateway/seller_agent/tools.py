@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from gateway import pricing, sellers_bridge
+from gateway.seller_agent import negotiation
 from shared import config, db
 from shared.events import log_event
 from shared.llm import Tool, ToolRefused
@@ -202,6 +203,7 @@ def build_offer(ctx: SellerContext, args: dict[str, Any], kind: str) -> dict[str
             errors.append(f"offer {supersedes} is {old['status']} and can no longer be replaced")
     elif kind == "counter":
         errors.append("counter_offer needs replaces_offer_id, the offer it replaces")
+    errors.extend(negotiation.offer_errors(ctx.session_id, kind))
 
     _record_check(ctx, args, check, ok=not errors)
     if errors:
@@ -229,6 +231,9 @@ def build_offer(ctx: SellerContext, args: dict[str, Any], kind: str) -> dict[str
     db.insert_offer_v2({**offer, "expires_at": db.iso_in(config.OFFER_TTL_SECONDS)})
     if supersedes:
         db.update_offer_status(supersedes, "rejected", expected_status="proposed")
+        negotiation.mark_countered(supersedes)
+    negotiation.record(ctx.session_id, ctx.seller_id, "seller", kind, offer_id=offer["offer_id"], price_usdc=price,
+                       status="proposed", note=args.get("message_to_buyer"))
 
     event_type = "offer_countered" if kind == "counter" else (
         "bundle_proposed" if len(offer["content_ids"]) > 1 else "offer_proposed")
@@ -341,6 +346,8 @@ def build_tools(ctx: SellerContext) -> list[Tool]:
     def decline(args):
         if sellers_bridge.contains_paid_figures(args["message_to_buyer"]):
             raise ToolRefused("message_to_buyer contains a figure that is for sale")
+        negotiation.record(ctx.session_id, ctx.seller_id, "seller", "decline", status="declined_by_seller",
+                           note=args["reason_code"])
         log_event(ctx.session_id, "sales_agent", "offer_declined",
                   f"{ctx.seller.get('name', ctx.seller_id)} declined: {args['reason']}",
                   {"seller_id": ctx.seller_id, "reason_code": args["reason_code"], "reason": args["reason"]})
