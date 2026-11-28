@@ -4,6 +4,7 @@
 import { BUYER_WALLET, FRONTEND_URL, GATEWAY_URL, MCP_HTTP_URL, USE_MOCKS } from "./config";
 import { emitMock, mockHistory, playScript, subscribeMock } from "./mockBus";
 import { missionScenes } from "./networkScripts";
+import type { PublicKeyCredentialCreationOptionsJSON, PublicKeyCredentialRequestOptionsJSON } from "@simplewebauthn/browser";
 import {
   MOCK_PUBLISHER_WALLET,
   mockAudit,
@@ -650,3 +651,14 @@ function recordMockSpend(agentId: string, entries: SpendingEntry[]) {
 }
 
 export const mockNetState = net;
+
+// Lists used to pick up an existing customer and agent (requested from W3 in REQUESTS.md).
+export async function listCustomers(): Promise<BankCustomer[]> {
+  if (USE_MOCKS) return [...net.customers.values()].map((c) => structuredClone(c));
+  return http("GET", "/bank/customers");
+}
+
+export async function listAgents(customerId: string): Promise<BankAgent[]> {
+  if (USE_MOCKS) return [...net.agents.values()].filter((a) => a.customer_id === customerId).map((a) => structuredClone(a));
+  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}/agents`);
+}
