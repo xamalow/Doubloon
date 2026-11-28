@@ -33,7 +33,8 @@ LICENSES = [
     ("Team", "Up to five users, PDF and data tables", "€3,900"),
     ("Enterprise", "Company-wide use and an analyst briefing", "€6,500"),
 ]
-TOPIC_LABELS = {"batteries": "Batteries", "lithium": "Lithium", "gigafactories": "Gigafactories", "sodium-ion": "Sodium-ion"}
+TOPIC_LABELS = {"batteries": "Batteries", "lithium": "Lithium", "gigafactories": "Gigafactories", "sodium-ion": "Sodium-ion",
+                "suppliers": "Battery suppliers"}
 COVERAGE_LABELS = {
     "Manufacturer": ("Manufacturers", "Company level"), "Producer": ("Producers", "Producer level"),
     "Country": ("Countries", "Country level"), "Site": ("Sites", "Site level"),
@@ -495,7 +496,8 @@ def build(base_url):
         rel = f"reports/{r['report_id']}.pdf"
         build_pdf(t["firm"], r, PUBLIC / rel)
         page_counts[r["report_id"]] = build_previews(r, PUBLIC / rel, PUBLIC / "reports" / "previews")
-        pdfs.append(rel)
+        if r.get("in_sitemap", True):
+            pdfs.append(rel)
 
     pages = {"index.html": build_index(t), "about.html": build_about(t)}
     for r in t["reports"]:
@@ -510,10 +512,13 @@ def build(base_url):
     # pages. The internal notes page is in it on purpose: the publisher exposed
     # it by mistake and the scan must flag it. The draft is listed too but
     # disallowed in robots.txt, so a polite crawler skips it.
+    # Reports marked "in_sitemap": false are on the site but left out of the legacy scan: they reach the
+    # network catalog from truth.json and by upload (sellers.onboarding), see site-demo/sellers/generate.py.
     today = date.today().isoformat()
+    unlisted = {f"articles/{r['article']['slug']}.html" for r in t["reports"] if not r.get("in_sitemap", True)}
     urls = "\n".join(
         f"  <url><loc>{base_url}/{rel}</loc><lastmod>{today}</lastmod></url>"
-        for rel in list(pages) + pdfs
+        for rel in list(pages) + pdfs if rel not in unlisted
     )
     (PUBLIC / "sitemap.xml").write_text(
         '<?xml version="1.0" encoding="UTF-8"?>\n'

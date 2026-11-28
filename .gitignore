@@ -42,3 +42,6 @@ Doubloon_*.pdf
 contracts/out/
 contracts/cache/
 contracts/broadcast/
+
+# W1 demo seller sites: paid /data/ pages are site content, not the SDN cache
+!site-demo/sellers/*/public/data/
