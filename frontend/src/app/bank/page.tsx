@@ -5,11 +5,12 @@
 // the last value seen, and what happened since the last visit is highlighted.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatedBalance, ProofLink, RechargePanel } from "@/components/bankWidgets";
+import { AnimatedBalance, ProofLink, PurchaseDrawer, RechargePanel } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import { DEMO_PERSON } from "@/lib/config";
 import type { AgentWallet, ApprovalRequest, BankAgent, CustomerAccount, SpendingEntry } from "@/lib/types";
+import { isPaused } from "@/lib/pause";
 import { useBankIdentity } from "@/lib/useBankIdentity";
 import { useEventStream } from "@/lib/useEventStream";
 
@@ -20,7 +21,7 @@ interface Activity {
   amount: number; // + in, - out
   unit: "USD" | "USDC";
   tx?: string | null;
-  agent: boolean;
+  entry?: SpendingEntry; // an agent purchase opens its details
 }
 
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -42,6 +43,7 @@ export default function BankHome() {
   const [approvals, setApprovals] = useState<ApprovalRequest[]>([]);
   const [sellers, setSellers] = useState<Record<string, string>>({});
   const [recharge, setRecharge] = useState(false);
+  const [open, setOpen] = useState<SpendingEntry | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Read once per visit (state survives React's development double mount); the visit is stamped on leaving.
   const [since] = useState<string | null>(() => (typeof window === "undefined" ? null : lastVisit()));
@@ -97,7 +99,6 @@ export default function BankHome() {
       amount: m.kind === "topup" ? -Math.abs(m.amount) : m.amount,
       unit: m.kind === "topup" || m.kind === "withdraw" ? "USDC" : "USD",
       tx: m.tx_hash,
-      agent: false,
     }));
     const buys: Activity[] = spending.map((s) => ({
       key: s.payment_id,
@@ -106,7 +107,7 @@ export default function BankHome() {
       amount: -(s.amount_usdc ?? s.amount),
       unit: "USDC",
       tx: s.tx_hash,
-      agent: true,
+      entry: s,
     }));
     return [...moves, ...buys].sort((a, b) => (a.ts < b.ts ? 1 : -1)).slice(0, 12);
   }, [account, spending, sellers, agent]);
@@ -161,7 +162,11 @@ export default function BankHome() {
                 <Link href="/bank/agent" className="text-lg hover:text-accent">
                   {agent?.label ?? "Agent Wallet"} ›
                 </Link>
-                <span className="text-sm text-muted">{wallet ? `${wallet.spent_today.toFixed(2)} / ${wallet.mandate.daily_budget_usdc.toFixed(2)} today` : ""}</span>
+                {isPaused(wallet?.mandate) ? (
+                  <span className="rounded-full bg-warn/10 px-3 py-0.5 text-sm font-medium text-warn">❚❚ Paused</span>
+                ) : (
+                  <span className="text-sm text-muted">{wallet ? `${wallet.spent_today.toFixed(2)} / ${wallet.mandate.daily_budget_usdc.toFixed(2)} today` : ""}</span>
+                )}
               </div>
               <div className="mt-8 text-4xl font-semibold">
                 <AnimatedBalance value={wallet?.balances.usdc_base ?? null} storageKey="bank.wallet" />
@@ -183,26 +188,42 @@ export default function BankHome() {
       <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Activity</div>
         {!activity.length ? (
-          <p className="px-7 py-12 text-center text-muted">Nothing yet.</p>
+          <p className="px-7 py-12 text-center text-muted">No activity yet.</p>
         ) : (
           <ul className="divide-y divide-border/70">
-            {activity.map((a, i) => (
-              <li key={a.key} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50 ${since && a.ts > since ? "animate-highlight" : ""}`}>
-                <span className={`grid size-10 shrink-0 place-items-center rounded-full ${a.agent ? "bg-accent/10" : "bg-surface-2"}`}>{a.agent ? "🤖" : a.amount >= 0 ? "↓" : "↗"}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{a.title}</span>
-                  <span className="block text-sm text-muted">{when(new Date(a.ts))}</span>
-                </span>
-                <span className={`shrink-0 font-medium tabular-nums ${a.amount >= 0 ? "text-ok" : ""}`}>
-                  {a.amount >= 0 ? "+" : "−"}
-                  {money(Math.abs(a.amount))} {a.unit}
-                </span>
-                <span className="w-4 shrink-0 text-center">{a.tx && <ProofLink hash={a.tx} />}</span>
-              </li>
-            ))}
+            {activity.map((a, i) => {
+              const row = (
+                <>
+                  <span className={`grid size-10 shrink-0 place-items-center rounded-full ${a.entry ? "bg-accent/10" : "bg-surface-2"}`}>{a.entry ? "🤖" : a.amount >= 0 ? "↓" : "↗"}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{a.title}</span>
+                    <span className="block text-sm text-muted">{when(new Date(a.ts))}</span>
+                  </span>
+                  <span className={`shrink-0 font-medium tabular-nums ${a.amount >= 0 ? "text-ok" : ""}`}>
+                    {a.amount >= 0 ? "+" : "−"}
+                    {money(Math.abs(a.amount))} {a.unit}
+                  </span>
+                  <span className="w-4 shrink-0 text-center">{a.entry ? <span className="text-muted">›</span> : a.tx && <ProofLink hash={a.tx} />}</span>
+                </>
+              );
+              const cls = "flex w-full items-center gap-4 px-7 py-4 text-left transition-colors hover:bg-surface-2/50";
+              return (
+                <li key={a.key} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className={`animate-rise ${since && a.ts > since ? "animate-highlight" : ""}`}>
+                  {a.entry ? (
+                    <button type="button" onClick={() => setOpen(a.entry!)} className={cls}>
+                      {row}
+                    </button>
+                  ) : (
+                    <div className={cls}>{row}</div>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         )}
       </section>
+
+      {open && <PurchaseDrawer entry={open} sellerName={sellers[open.seller_id] ?? open.seller_id} onClose={() => setOpen(null)} />}
     </div>
   );
 }

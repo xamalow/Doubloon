@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { AnimatedBalance, ProofLink } from "@/components/bankWidgets";
+import { useCallback, useEffect, useState } from "react";
+import { AnimatedBalance, ProofLink, TransferToBusiness } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import type { CustomerAccount, SellerTreasury } from "@/lib/types";
@@ -91,6 +91,12 @@ function SellerHome() {
   const [account, setAccount] = useState<CustomerAccount | null>(null);
   const [t, setT] = useState<SellerTreasury | null>(null);
   const [registered, setRegistered] = useState(false);
+  const [transfer, setTransfer] = useState(false);
+
+  const load = useCallback(() => {
+    api.getBusinessAccount(DEMO_SELLER.id).then(setAccount, () => setAccount(null));
+    api.getTreasury(DEMO_SELLER.id).then(setT, () => setT(null));
+  }, []);
 
   useEffect(() => {
     try {
@@ -98,18 +104,14 @@ function SellerHome() {
     } catch {
       // storage blocked: registration shows once the first sale arrives
     }
-    const load = () => {
-      api.getBusinessAccount(DEMO_SELLER.id).then(setAccount, () => setAccount(null));
-      api.getTreasury(DEMO_SELLER.id).then(setT, () => setT(null));
-    };
     load();
     const timer = setInterval(load, 4000);
     return () => clearInterval(timer);
-  }, []);
+  }, [load]);
 
   const isMember = registered || !!t?.sales?.length;
   const activity = [
-    ...(account?.movements ?? []).map((m, i) => ({ key: `m${i}`, ts: m.ts, title: m.note || m.kind, amount: m.amount, unit: "USD", tx: null as string | null, doubloon: false })),
+    ...(account?.movements ?? []).map((m, i) => ({ key: `m${i}`, ts: m.ts, title: m.note || m.kind, amount: m.amount, unit: "USD", tx: (m.tx_hash ?? null) as string | null, doubloon: m.note === "From Doubloon earnings" })),
     ...(t?.sales ?? []).map((x) => ({ key: x.payment_id, ts: x.ts, title: "Doubloon · data sale to an AI agent", amount: x.amount_usdc, unit: "USDC", tx: x.tx_hash, doubloon: true })),
   ].sort((a, b) => (a.ts < b.ts ? 1 : -1));
   const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -141,9 +143,16 @@ function SellerHome() {
               <AnimatedBalance value={t?.balances.usdc_base ?? null} storageKey="business.doubloon" />
             </div>
             <div className="text-muted">USDC earned from AI agents</div>
-            <Link href="/dashboard" className="btn-brand press mt-6 inline-block rounded-xl px-6 py-3 font-medium text-white">
-              Open Doubloon
-            </Link>
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link href="/dashboard" className="btn-brand press inline-block rounded-xl px-6 py-3 font-medium text-white">
+                Open Doubloon
+              </Link>
+              {account && (t?.balances.usdc_base ?? 0) > 0 && (
+                <button onClick={() => setTransfer(true)} className="press rounded-xl border border-border px-5 py-3 font-medium transition hover:border-accent hover:text-accent">
+                  Move to business account
+                </button>
+              )}
+            </div>
           </section>
         ) : (
           <section className="lift relative overflow-hidden rounded-2xl border border-border bg-surface p-7 shadow-soft">
@@ -158,6 +167,8 @@ function SellerHome() {
           </section>
         )}
       </div>
+
+      {transfer && t && <TransferToBusiness sellerId={DEMO_SELLER.id} available={t.balances.usdc_base} onDone={load} onClose={() => setTransfer(false)} />}
 
       <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Activity</div>

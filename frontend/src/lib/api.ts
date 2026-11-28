@@ -1,6 +1,7 @@
 // Client for the gateway endpoints (see gateway/README.md and the gateway's /docs).
 // Request and response bodies are not frozen yet; every assumption about a body
 // shape lives in this file so plugging the real gateway only touches here.
+import { isPaused } from "./pause";
 import { BANK_APP_URL, BUYER_WALLET, FRONTEND_URL, GATEWAY_URL, MCP_HTTP_URL, USE_MOCKS } from "./config";
 import { emitMock, mockHistory, playScript, subscribeMock } from "./mockBus";
 import { PASSKEY_THRESHOLD_VARIANT, PASSKEY_VARIANT, missionScenes, onboardingScene, webScene } from "./networkScripts";
@@ -288,6 +289,17 @@ const net = {
   drafts: new Map<string, PricingPolicy>(),
   splits: new Map<string, SplitShare[]>(),
   spending: [] as SpendingEntry[],
+  // The seller company's USD business account and the transfers from its Doubloon earnings into it.
+  business: {
+    customer_id: "cus_b7a1c9d2",
+    balance: 48210.75,
+    movements: [
+      { ts: "2026-11-27T16:20:00Z", kind: "deposit", amount: 12500, note: "Client payment · Harbor Energy report" },
+      { ts: "2026-11-26T09:05:00Z", kind: "withdraw", amount: -3840, note: "Payroll" },
+      { ts: "2026-11-24T14:40:00Z", kind: "deposit", amount: 7200, note: "Subscription renewals" },
+    ],
+  } as CustomerAccount,
+  payouts: new Map<string, { ts: string; amount: number; rail: Rail; tx_hash: string }[]>(),
 };
 
 // ---- Real bank responses -> the types of types.ts (bank/router.py, W3) ----------
@@ -681,15 +693,17 @@ export async function getTreasury(sellerId: string): Promise<SellerTreasury> {
     const today = new Date().toISOString().slice(0, 10);
     const sellerShare = (split.find((x) => x.party === "seller")?.pct ?? 100) / 100;
     const earned = (rail: Rail) => +sales.filter((x) => x.rail === rail).reduce((a, x) => a + x.amount * sellerShare, 0).toFixed(2);
+    const payouts = mockPayouts(sellerId);
+    const paidOut = payouts.filter((p) => p.rail === "usdc_base").reduce((a, p) => a + p.amount, 0);
     return {
       seller_id: sellerId,
       wallet_address: fakeAddress(`seller ${sellerId}`),
-      balances: { usdc_base: +(1.5 + earned("usdc_base")).toFixed(2), dcny_base: earned("dcny_base") },
+      balances: { usdc_base: +(3 + earned("usdc_base") - paidOut).toFixed(2), dcny_base: earned("dcny_base") },
       revenue_today: +sales.filter((x) => x.ts.startsWith(today)).reduce((a, x) => a + x.amount_usdc, 0).toFixed(2),
       revenue_total: +sales.reduce((a, x) => a + x.amount_usdc, 0).toFixed(2),
       sales,
       split,
-      payouts: [{ ts: "2026-11-27T18:00:00Z", amount: 1.5, rail: "usdc_base", tx_hash: fakeHash(`payout ${sellerId}`) }],
+      payouts: structuredClone(payouts),
     };
   }
   const r = await http<Raw>("GET", `/bank/sellers/${encodeURIComponent(sellerId)}/treasury`);
@@ -703,6 +717,11 @@ export async function getTreasury(sellerId: string): Promise<SellerTreasury> {
     split: r.split ?? [],
     payouts: (r.payouts ?? []).map((x: Raw) => ({ ts: x.ts, amount: num(x.amount), rail: x.rail, tx_hash: x.tx_hash })),
   };
+}
+
+function mockPayouts(sellerId: string) {
+  if (!net.payouts.has(sellerId)) net.payouts.set(sellerId, [{ ts: "2026-11-27T18:00:00Z", amount: 1.5, rail: "usdc_base", tx_hash: fakeHash(`payout ${sellerId}`) }]);
+  return net.payouts.get(sellerId)!;
 }
 
 export async function putSplit(sellerId: string, parties: SplitShare[]): Promise<SplitShare[]> {
@@ -760,6 +779,10 @@ export async function runMission(mission: string, agentId: string, rail: Rail): 
   if (!USE_MOCKS) return http("POST", "/buyer/run", { mission, agent_id: agentId, rail });
   const sessionId = `ses_${hex8()}`;
   const agent = net.agents.get(agentId);
+  if (agent && isPaused(agent.mandate)) {
+    void playScript([{ delay: 400, actor: "bank", type: "payment_blocked", summary: "Agent paused by its owner: no purchase until it is resumed", payload: { agent_id: agentId, reason_code: "agent_paused", reason: "The owner paused this agent in the bank" } }], sessionId);
+    return { run_id: sessionId, agent_id: agentId, session_id: sessionId };
+  }
   if (agent && PASSKEY_VARIANT.test(mission)) agent.mandate = { ...agent.mandate, passkey_threshold_usdc: PASSKEY_THRESHOLD_VARIANT };
   const scene = missionScenes({ sessionId, agentId, mission, rail, spentToday: net.spent.get(agentId) ?? 0 });
   if (scene.approval) {
@@ -789,15 +812,23 @@ export const mockNetState = net;
 export async function getBusinessAccount(sellerId: string): Promise<CustomerAccount | null> {
   if (!USE_MOCKS) return null;
   void sellerId;
-  return {
-    customer_id: "cus_b7a1c9d2",
-    balance: 48210.75,
-    movements: [
-      { ts: "2026-11-27T16:20:00Z", kind: "deposit", amount: 12500, note: "Client payment · Harbor Energy report" },
-      { ts: "2026-11-26T09:05:00Z", kind: "withdraw", amount: -3840, note: "Payroll" },
-      { ts: "2026-11-24T14:40:00Z", kind: "deposit", amount: 7200, note: "Subscription renewals" },
-    ],
-  };
+  return structuredClone(net.business);
+}
+
+// Moves Doubloon earnings (USDC in the seller's payout wallet) into the company's USD business account, at the
+// demo rate of 1 USDC = 1 USD. The bank has no route crediting a seller's fiat ledger yet (requested from W3).
+export async function transferToBusiness(sellerId: string, amount: number): Promise<ChainResult> {
+  if (!USE_MOCKS) throw notYet("Transfer to the business account");
+  const available = (await getTreasury(sellerId)).balances.usdc_base;
+  if (!(amount > 0) || amount > available + 1e-9) throw new Error(`Only ${available.toFixed(2)} USDC available`);
+  await sleep(900);
+  const ts = new Date().toISOString();
+  const tx_hash = fakeHash(`transfer ${sellerId} ${amount} ${ts}`);
+  mockPayouts(sellerId).unshift({ ts, amount: +amount.toFixed(2), rail: "usdc_base", tx_hash });
+  net.business.balance = +(net.business.balance + amount).toFixed(2);
+  net.business.movements.unshift({ ts, kind: "deposit", amount: +amount.toFixed(2), tx_hash, note: "From Doubloon earnings" });
+  bankEvent("payout_done", `${amount.toFixed(2)} USDC of Doubloon earnings moved to the business account`, { seller_id: sellerId, amount, rail: "usdc_base", tx_hash });
+  return { tx_hash, new_balance: net.business.balance };
 }
 
 // Lists used to pick up an existing customer and agent (requested from W3 in REQUESTS.md).

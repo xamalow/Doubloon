@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTween } from "@/components/payments";
 import * as api from "@/lib/client";
 import { GATEWAY_URL, txUrl } from "@/lib/config";
-import type { BankAgent, ConnectorToken } from "@/lib/types";
+import type { BankAgent, ConnectorToken, NetworkCatalogItem, PriceRange, SellerCard, SpendingEntry } from "@/lib/types";
 
 const field = "rounded-xl border border-border bg-surface px-4 py-3 outline-none focus:border-accent";
 const primary = "btn-brand press rounded-xl bg-accent px-6 py-3 font-medium text-white disabled:opacity-40";
@@ -93,12 +93,12 @@ export function RechargePanel({ customerId, agentId, available, onDone, onClose 
   );
 }
 
-function CopyBig({ text, label }: { text: string; label: string }) {
+function CopyBig({ text, label, onCopied }: { text: string; label: string; onCopied?: () => void }) {
   const [done, setDone] = useState(false);
   return (
     <button
       type="button"
-      onClick={() => void navigator.clipboard?.writeText(text).then(() => (setDone(true), setTimeout(() => setDone(false), 1500)))}
+      onClick={() => void navigator.clipboard?.writeText(text).then(() => (setDone(true), onCopied?.(), setTimeout(() => setDone(false), 1500)))}
       className="shrink-0 rounded-xl border border-border px-4 py-2 font-medium transition hover:border-accent hover:text-accent"
     >
       {done ? "Copied ✓" : label}
@@ -106,7 +106,28 @@ function CopyBig({ text, label }: { text: string; label: string }) {
   );
 }
 
-export function McpKeyCard({ agentId, initial }: { agentId: string; initial?: ConnectorToken | null }) {
+// The assistant counts as connected once its key was copied in this browser (or once the agent bought something).
+export function wasConnected(agentId: string): boolean {
+  try {
+    return localStorage.getItem(`bank.connected.${agentId}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markConnected(agentId: string) {
+  try {
+    localStorage.setItem(`bank.connected.${agentId}`, "1");
+  } catch {
+    // storage blocked: the step completes with the first purchase
+  }
+}
+
+export function McpKeyCard({ agentId, initial, onCopied }: { agentId: string; initial?: ConnectorToken | null; onCopied?: () => void }) {
+  const copied = () => {
+    markConnected(agentId);
+    onCopied?.();
+  };
   const [token, setToken] = useState<ConnectorToken | null>(initial ?? null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,7 +147,7 @@ export function McpKeyCard({ agentId, initial }: { agentId: string; initial?: Co
       )
     : "";
   return (
-    <section className="rounded-2xl border border-border bg-surface p-7 shadow-soft">
+    <section id="mcp-key" className="scroll-mt-24 rounded-2xl border border-border bg-surface p-7 shadow-soft">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-lg font-medium">MCP key</div>
         {!token && (
@@ -154,10 +175,20 @@ export function McpKeyCard({ agentId, initial }: { agentId: string; initial?: Co
         <div className="animate-fade-in mt-6 space-y-4">
           <div className="flex items-center gap-3 rounded-xl bg-surface-2 px-5 py-4">
             <code className="min-w-0 flex-1 truncate font-mono text-base">{token.token}</code>
-            <CopyBig text={token.token} label="Copy" />
+            <CopyBig text={token.token} label="Copy" onCopied={copied} />
           </div>
-          <div className="flex justify-end">
-            <CopyBig text={config} label="Copy MCP configuration" />
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <details className="group min-w-0 flex-1">
+              <summary className="cursor-pointer list-none py-2 text-accent hover:underline">
+                How to connect your assistant <span className="inline-block transition group-open:rotate-90">›</span>
+              </summary>
+              <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-muted">
+                <li>Copy the MCP configuration.</li>
+                <li>In your AI assistant, open the MCP servers settings (for example Claude Desktop: Settings › Developer › Edit config) and paste it.</li>
+                <li>Restart the assistant and ask it your question. It buys through this wallet, within your limits.</li>
+              </ol>
+            </details>
+            <CopyBig text={config} label="Copy MCP configuration" onCopied={copied} />
           </div>
         </div>
       )}
@@ -206,5 +237,218 @@ export function ProofLink({ hash }: { hash: string }) {
     <a href={txUrl(hash)} target="_blank" rel="noreferrer" title="View the transaction" className="text-muted hover:text-accent">
       ↗
     </a>
+  );
+}
+
+// Three steps from an empty wallet to an agent that can buy; hidden once all are done.
+export function SetupChecklist({ created, connected, funded, onConnect, onRecharge }: { created: boolean; connected: boolean; funded: boolean; onConnect: () => void; onRecharge: () => void }) {
+  const steps = [
+    { label: "Create the wallet", done: created, action: null },
+    { label: "Connect your AI assistant", done: connected, action: created ? onConnect : null },
+    { label: "Recharge", done: funded, action: created ? onRecharge : null },
+  ];
+  const count = steps.filter((x) => x.done).length;
+  const next = steps.findIndex((x) => !x.done);
+  return (
+    <section className="animate-fade-in rounded-2xl border border-border bg-surface p-6 shadow-soft">
+      <div className="flex items-center justify-between">
+        <span className="text-lg font-medium">Get your agent ready</span>
+        <span className="text-sm text-muted">
+          {count} of {steps.length}
+        </span>
+      </div>
+      <div className="mt-3 h-1.5 rounded-full bg-surface-2">
+        <div className="h-full rounded-full bg-accent transition-all duration-700" style={{ width: `${(count / steps.length) * 100}%` }} />
+      </div>
+      <ol className="mt-5 grid gap-3 sm:grid-cols-3">
+        {steps.map((x, i) => {
+          const current = i === next;
+          const body = (
+            <>
+              <span className={`grid size-8 shrink-0 place-items-center rounded-full text-sm font-semibold transition ${x.done ? "bg-ok text-white" : current ? "btn-brand text-white" : "bg-surface-2 text-muted"}`}>{x.done ? "✓" : i + 1}</span>
+              <span className={x.done ? "text-muted line-through decoration-muted/40" : "font-medium"}>{x.label}</span>
+              {current && x.action && <span className="ml-auto text-accent">›</span>}
+            </>
+          );
+          const cls = `flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left ${current ? "border-accent/40 bg-accent/5" : "border-border"}`;
+          return (
+            <li key={x.label}>
+              {current && x.action ? (
+                <button type="button" onClick={x.action} className={`${cls} press transition hover:border-accent`}>
+                  {body}
+                </button>
+              ) : (
+                <div className={cls}>{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function catalogFor(card: SellerCard | null, ids: string[]): NetworkCatalogItem[] {
+  if (!card) return [];
+  return ids.map((id) => card.catalog.find((c) => c.content_id === id) ?? card.catalog.find((c) => id.startsWith(c.content_id))).filter((c): c is NetworkCatalogItem => !!c);
+}
+
+const prettyId = (id: string) => id.split("#").pop()!.replace(/[._]/g, " ");
+
+// What one purchase was: the items, the price inside the seller's published range, and the proof on-chain.
+export function PurchaseDrawer({ entry, sellerName, onClose }: { entry: SpendingEntry; sellerName: string; onClose: () => void }) {
+  const [card, setCard] = useState<SellerCard | null>(null);
+  useEffect(() => {
+    api.getSellerCard(entry.seller_id).then(setCard, () => setCard(null));
+  }, [entry.seller_id]);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const items = catalogFor(card, entry.content_ids);
+  const amount = entry.amount_usdc ?? entry.amount;
+  const ranges = items.map((c) => card?.price_ranges[c.granularity]).filter((r): r is PriceRange => !!r);
+  const range = ranges.length === items.length && ranges.length ? ranges.reduce((a, r) => ({ min: a.min + r.min, reference: a.reference + r.reference, max: a.max + r.max }), { min: 0, reference: 0, max: 0 }) : null;
+  const at = (v: number) => (range ? Math.max(0, Math.min(100, ((v - range.min) / (range.max - range.min || 1)) * 100)) : 0);
+  const settled = !entry.status || entry.status === "settled" || entry.status === "signed";
+
+  return (
+    <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label="Purchase details">
+      <button aria-label="Close" onClick={onClose} className="animate-fade-in absolute inset-0 bg-[#0b1226]/30 backdrop-blur-[2px]" />
+      <aside className="animate-drawer-in absolute inset-y-0 right-0 flex w-full max-w-md flex-col overflow-y-auto bg-surface shadow-2xl">
+        <div className="flex items-start justify-between gap-4 border-b border-border px-7 py-6">
+          <div className="min-w-0">
+            <div className="truncate text-xl font-semibold">{sellerName}</div>
+            <div className="mt-0.5 text-muted">{new Date(entry.ts).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })}</div>
+          </div>
+          <button onClick={onClose} className="rounded-lg px-2 py-1 text-muted hover:bg-surface-2 hover:text-foreground" aria-label="Close">
+            ✕
+          </button>
+        </div>
+
+        <div className="space-y-7 px-7 py-6">
+          <div>
+            <div className="text-4xl font-semibold tabular-nums">−{money(amount)}</div>
+            <div className="mt-1 flex items-center gap-2 text-muted">
+              USDC
+              <span className={`rounded-full px-2.5 py-0.5 text-sm ${settled ? "bg-ok/10 text-ok" : "bg-warn/10 text-warn"}`}>{settled ? "Paid" : entry.status}</span>
+            </div>
+          </div>
+
+          <div>
+            <div className="text-sm font-medium uppercase tracking-wide text-muted">What your agent bought</div>
+            <ul className="mt-3 space-y-2">
+              {(items.length ? items.map((c) => ({ key: c.content_id, title: c.title, sub: [c.section, c.granularity].filter(Boolean).join(" · ") })) : entry.content_ids.map((id) => ({ key: id, title: prettyId(id), sub: "" }))).map((x) => (
+                <li key={x.key} className="rounded-xl bg-surface-2 px-4 py-3">
+                  <div className="font-medium">{x.title}</div>
+                  {x.sub && <div className="text-sm capitalize text-muted">{x.sub.replace("_", " ")}</div>}
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {range && (
+            <div>
+              <div className="text-sm font-medium uppercase tracking-wide text-muted">Price in the seller&apos;s published range</div>
+              <div className="relative mt-6 h-2 rounded-full bg-gradient-to-r from-ok/30 via-accent/25 to-warn/30">
+                <span className="absolute top-1/2 h-4 w-0.5 -translate-y-1/2 bg-muted/60" style={{ left: `${at(range.reference)}%` }} />
+                <span className="btn-brand absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full ring-4 ring-surface" style={{ left: `${at(amount)}%` }} />
+              </div>
+              <div className="mt-2 flex justify-between text-sm text-muted tabular-nums">
+                <span>{money(range.min)}</span>
+                <span>reference {money(range.reference)}</span>
+                <span>{money(range.max)}</span>
+              </div>
+            </div>
+          )}
+
+          <dl className="divide-y divide-border/70 rounded-xl border border-border">
+            {[
+              ["Paid with", "Agent Wallet · USDC"],
+              ["Checked by", "WeBank: limits and compliance"],
+              ["Payment", entry.payment_id],
+              ["Offer", entry.offer_id],
+            ].map(([k, v]) => (
+              <div key={k} className="flex justify-between gap-4 px-4 py-3">
+                <dt className="text-muted">{k}</dt>
+                <dd className="truncate text-right font-medium">{v}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div className="flex flex-wrap gap-3">
+            {entry.tx_hash && (
+              <a href={txUrl(entry.tx_hash)} target="_blank" rel="noreferrer" className="btn-brand press rounded-xl px-5 py-3 font-medium text-white">
+                View on Base ↗
+              </a>
+            )}
+            {entry.receipt_url && (
+              <a href={entry.receipt_url} target="_blank" rel="noreferrer" className="press rounded-xl border border-border px-5 py-3 font-medium hover:border-accent">
+                Licence receipt
+              </a>
+            )}
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+// Pause stops every purchase at the bank until the owner resumes; nothing else changes.
+export function PauseButton({ paused, busy, onToggle }: { paused: boolean; busy: boolean; onToggle: () => void }) {
+  return (
+    <button
+      onClick={onToggle}
+      disabled={busy}
+      className={`press rounded-xl px-5 py-2.5 font-medium transition disabled:opacity-50 ${paused ? "btn-brand text-white" : "border border-border bg-surface hover:border-warn hover:text-warn"}`}
+    >
+      {busy ? "…" : paused ? "▶ Resume" : "❚❚ Pause"}
+    </button>
+  );
+}
+
+// Doubloon earnings (USDC) moved into the company's USD business account, 1 USDC = 1 USD at the demo rate.
+export function TransferToBusiness({ sellerId, available, onDone, onClose }: { sellerId: string; available: number; onDone: () => void; onClose: () => void }) {
+  const [amount, setAmount] = useState(+available.toFixed(2));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <div className="animate-slide-in rounded-2xl border border-border bg-surface p-6 shadow-soft">
+      <div className="flex items-center justify-between">
+        <div className="text-lg font-medium">Transfer to the business account</div>
+        <button onClick={onClose} className="text-muted hover:text-foreground" aria-label="Close">
+          ✕
+        </button>
+      </div>
+      <form
+        className="mt-5 flex flex-wrap items-center gap-3"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          setError(null);
+          try {
+            await api.transferToBusiness(sellerId, amount);
+            onDone();
+            onClose();
+          } catch (err) {
+            setError(String(err));
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <button type="button" onClick={() => setAmount(+available.toFixed(2))} className={`rounded-full border px-5 py-2 ${amount === +available.toFixed(2) ? "border-accent bg-accent text-white" : "border-border hover:border-accent"}`}>
+          All · {money(available)} USDC
+        </button>
+        <input className={`${field} w-32 py-2`} type="number" min="0.01" step="0.01" max={available} value={amount} onChange={(e) => setAmount(Number(e.target.value))} aria-label="Amount in USDC" />
+        <span className="text-muted">→ {money(amount || 0)} USD</span>
+        <button className={`${primary} ml-auto`} disabled={busy || !(amount > 0) || amount > available + 1e-9}>
+          {busy ? "…" : "Transfer"}
+        </button>
+      </form>
+      {error && <p className="mt-3 text-sm break-all text-bad">{error}</p>}
+    </div>
   );
 }
