@@ -1,0 +1,16 @@
+[Unit]
+Description=Doubloon gateway (gateway, bank, directory, paid routes) - local only
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=doubloon
+WorkingDirectory=/opt/doubloon/app
+EnvironmentFile=/etc/doubloon/secrets.env
+EnvironmentFile=/etc/doubloon/public.env
+ExecStart=/opt/doubloon/app/.venv/bin/uvicorn gateway.main:app --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
