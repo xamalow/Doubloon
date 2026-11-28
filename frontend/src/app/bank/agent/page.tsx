@@ -5,7 +5,7 @@
 // every purchase. Titled with the name she gave it. USDC only.
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AnimatedBalance, CreateAgentWallet, McpKeyCard, ProofLink, RechargePanel } from "@/components/bankWidgets";
+import { AnimatedBalance, CardChip, CreateAgentWallet, McpKeyCard, ProofLink, RechargePanel } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import type { AgentWallet, ApprovalRequest, BankAgent, ConnectorToken, CustomerAccount, SpendingEntry } from "@/lib/types";
@@ -90,7 +90,10 @@ export default function AgentWalletPage() {
 
       <div className="grid gap-5 md:grid-cols-2">
         <section className="card-brand shadow-glow rounded-2xl p-7 text-white">
-          <div className="text-lg">Balance</div>
+          <div className="flex items-start justify-between">
+            <span className="text-lg">Balance</span>
+            <CardChip />
+          </div>
           <div className="mt-8 text-4xl font-semibold">
             <AnimatedBalance value={wallet?.balances.usdc_base ?? null} storageKey="bank.wallet" />
           </div>

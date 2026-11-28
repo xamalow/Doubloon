@@ -1,11 +1,11 @@
 "use client";
 
-// Doubloon by WeBank, the seller's account: its WeBank business account, where every sale is paid, shown right here
-// like a bank account (balance, revenue, transactions, split).
+// Doubloon earnings, inside the company's WeBank Business space: the payout wallet where every sale is paid,
+// revenue, the split, and each sale with its transaction.
 import { useCallback, useEffect, useState } from "react";
 import { AnimatedBalance, ProofLink } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
-import { WeBankLogo } from "@/components/shells";
+import { DoubloonTabs } from "@/components/shells";
 import * as api from "@/lib/client";
 import { DEMO_SELLER } from "@/lib/config";
 import type { SellerTreasury } from "@/lib/types";
@@ -31,24 +31,15 @@ export default function AccountPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-3xl font-semibold tracking-tight">Account</h1>
-        <span className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2.5 shadow-soft">
-          <WeBankLogo height={22} />
-          <span className="flex items-center gap-1.5 text-sm text-ok">
-            <span className="size-2 rounded-full bg-ok" /> Connected
-          </span>
-        </span>
-      </div>
+      <DoubloonTabs />
       {error && <p className="rounded-xl bg-bad/10 px-4 py-3 text-sm break-all text-bad">{error}</p>}
 
       <div className="grid gap-5 md:grid-cols-[3fr_2fr]">
         <section className="card-brand shadow-glow rounded-2xl p-7 text-white">
           <div className="flex items-center justify-between">
-            <span className="text-lg">{DEMO_SELLER.name} Ltd</span>
+            <span className="text-lg">Doubloon earnings</span>
             <span className="rounded-md bg-white/15 px-2.5 py-0.5 text-sm">WeBank Business</span>
           </div>
-          <div className="mt-1 text-sm text-white/70">•••• 7731</div>
           <div className="mt-10 text-5xl font-semibold">
             <AnimatedBalance value={t?.balances.usdc_base ?? null} storageKey="doubloon.account" />
           </div>

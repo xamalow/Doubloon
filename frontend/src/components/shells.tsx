@@ -102,35 +102,42 @@ export function BankHeader() {
   );
 }
 
+// The seller app is the company's WeBank Business space; Doubloon is one of its services.
 export function SellerHeader() {
-  const path = usePathname();
-  const inAccount = path.startsWith("/dashboard");
   return (
-    <header className="border-b border-border bg-surface/85 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
-        {/* Doubloon is a WeBank service: the bank's logo leads, the product name follows. */}
-        <Link href="/" className="flex items-center gap-3">
-          <WeBankLogo height={30} />
-          <span className="h-6 w-px bg-border" />
-          <span className="text-lg font-medium tracking-tight text-muted">Doubloon</span>
-        </Link>
-        {inAccount && (
-          <NavLinks
-            links={[
-              { href: "/dashboard", label: "Sales", match: (p) => p === "/dashboard" },
-              { href: "/dashboard/pricing", label: "Pricing policy", match: (p) => p.startsWith("/dashboard/pricing") },
-              { href: "/dashboard/account", label: "Account", match: (p) => p.startsWith("/dashboard/account") },
-            ]}
-          />
-        )}
-        {inAccount && (
-          <span className="ml-auto flex items-center gap-2.5 text-muted">
-            <span className="grid size-8 place-items-center rounded-full bg-accent/10 text-xs font-semibold text-accent">{initials(DEMO_SELLER.name)}</span>
-            <span className="hidden sm:inline">{DEMO_SELLER.name}</span>
-          </span>
-        )}
-      </div>
-    </header>
+    <BankShell
+      tag="Business"
+      home="/"
+      who={`${DEMO_SELLER.name} Ltd`}
+      links={[
+        { href: "/", label: "Accounts", match: (p) => p === "/" },
+        { href: "/dashboard", label: "Doubloon", match: (p) => p.startsWith("/dashboard") || p.startsWith("/onboarding") },
+      ]}
+    />
+  );
+}
+
+// Doubloon's own tabs, inside the business space.
+export function DoubloonTabs() {
+  const path = usePathname();
+  const tabs = [
+    { href: "/dashboard", label: "Sales", on: path === "/dashboard" },
+    { href: "/dashboard/pricing", label: "Pricing policy", on: path.startsWith("/dashboard/pricing") },
+    { href: "/dashboard/account", label: "Earnings", on: path.startsWith("/dashboard/account") },
+  ];
+  return (
+    <div className="flex flex-wrap items-center gap-4">
+      <span className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+        <CoinMark size={22} /> Doubloon
+      </span>
+      <nav className="flex gap-1 rounded-xl border border-border bg-surface p-1 shadow-soft">
+        {tabs.map((t) => (
+          <Link key={t.href} href={t.href} className={`rounded-lg px-3.5 py-1.5 text-sm transition ${t.on ? "btn-brand text-white" : "text-muted hover:text-foreground"}`}>
+            {t.label}
+          </Link>
+        ))}
+      </nav>
+    </div>
   );
 }
 

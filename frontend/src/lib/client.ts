@@ -64,6 +64,7 @@ export const RELAYED = {
   putSplit: impl.putSplit,
   payout: impl.payout,
   getOverview: impl.getOverview,
+  getBusinessAccount: impl.getBusinessAccount,
   runMission: impl.runMission,
   listCustomers: impl.listCustomers,
   listAgents: impl.listAgents,
@@ -117,6 +118,7 @@ export const getTreasury = wrap("getTreasury", impl.getTreasury);
 export const putSplit = wrap("putSplit", impl.putSplit);
 export const payout = wrap("payout", impl.payout);
 export const getOverview = wrap("getOverview", impl.getOverview);
+export const getBusinessAccount = wrap("getBusinessAccount", impl.getBusinessAccount);
 export const runMission = wrap("runMission", impl.runMission);
 export const listCustomers = wrap("listCustomers", impl.listCustomers);
 export const listAgents = wrap("listAgents", impl.listAgents);

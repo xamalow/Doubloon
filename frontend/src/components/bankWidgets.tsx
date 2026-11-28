@@ -208,3 +208,20 @@ export function ProofLink({ hash }: { hash: string }) {
     </a>
   );
 }
+
+// A payment card's chip, on the metallic account cards.
+export function CardChip() {
+  return (
+    <svg width="38" height="28" viewBox="0 0 38 28" aria-hidden="true" className="drop-shadow-[0_1px_1px_rgba(0,0,0,0.35)]">
+      <defs>
+        <linearGradient id="chip-g" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stopColor="#f3f5fa" />
+          <stop offset=".45" stopColor="#c3cad8" />
+          <stop offset="1" stopColor="#8e97ab" />
+        </linearGradient>
+      </defs>
+      <rect x="0.5" y="0.5" width="37" height="27" rx="5" fill="url(#chip-g)" stroke="rgba(255,255,255,0.6)" />
+      <path d="M12.5 1v26M25.5 1v26M1 9.5h11.5M25.5 9.5H37M1 18.5h11.5M25.5 18.5H37M12.5 14h13" stroke="#7d869b" strokeWidth="1" fill="none" />
+    </svg>
+  );
+}

@@ -784,6 +784,22 @@ function recordMockSpend(agentId: string, entries: SpendingEntry[]) {
 
 export const mockNetState = net;
 
+// The seller company's business current account (USD). The bank exposes no route for a seller's fiat ledger,
+// so the real mode answers null and the business home shows the payout wallet only.
+export async function getBusinessAccount(sellerId: string): Promise<CustomerAccount | null> {
+  if (!USE_MOCKS) return null;
+  void sellerId;
+  return {
+    customer_id: "cus_b7a1c9d2",
+    balance: 48210.75,
+    movements: [
+      { ts: "2026-11-27T16:20:00Z", kind: "deposit", amount: 12500, note: "Client payment · Harbor Energy report" },
+      { ts: "2026-11-26T09:05:00Z", kind: "withdraw", amount: -3840, note: "Payroll" },
+      { ts: "2026-11-24T14:40:00Z", kind: "deposit", amount: 7200, note: "Subscription renewals" },
+    ],
+  };
+}
+
 // Lists used to pick up an existing customer and agent (requested from W3 in REQUESTS.md).
 export async function listCustomers(): Promise<BankCustomer[]> {
   if (USE_MOCKS) return [...net.customers.values()].map((c) => structuredClone(c));

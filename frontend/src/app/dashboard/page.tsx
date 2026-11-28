@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useTween, when } from "@/components/payments";
+import { DoubloonTabs } from "@/components/shells";
 import { AddressLink, Card, TxLink, atomicToUsdc, toDate, usdc } from "@/components/ui";
 import * as api from "@/lib/client";
 import type { Audit, PublisherStats, Transaction } from "@/lib/types";
@@ -39,11 +40,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">Sales</h1>
-        </div>
-      </div>
+      <DoubloonTabs />
       {error && <p className="rounded-lg bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>}
 
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
