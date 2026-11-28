@@ -6,7 +6,8 @@ from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from gateway import sales_agent
+from gateway import pricing, sales_agent
+from gateway.seller_agent import negotiation
 from gateway.auth import AgentIdentity, AgentSession, log_request, require_session
 from gateway.tiers import tiers_by_name
 from shared import config, db
@@ -53,6 +54,11 @@ def accept_offer(body: OfferAcceptIn, session_id: str, agent_id: str, seller_id:
                   {"offer_id": offer["offer_id"], "errors": limit})
         raise HTTPException(status_code=409, detail=limit[0])
 
+    if offer.get("policy_version") is not None:
+        return _accept_priced_offer(offer, body, session.session_id, seller_id, mode)
+    if body.rail not in (None, "usdc_base"):
+        raise HTTPException(status_code=400, detail="Fixed-tier offers are paid in USDC (rail usdc_base) only")
+
     tier = tiers_by_name().get(offer["tier"])
     if not tier or abs(tier["price_usdc"] - offer["price_usdc"]) > 1e-9:
         db.update_offer_status(offer["offer_id"], "rejected", expected_status="proposed")
@@ -69,4 +75,59 @@ def accept_offer(body: OfferAcceptIn, session_id: str, agent_id: str, seller_id:
                "price_usdc": offer["price_usdc"], "expires_in_s": config.OFFER_TTL_SECONDS})
     return OfferAcceptOut(offer_id=offer["offer_id"], status="accepted", tier=offer["tier"],
                           price_usdc=offer["price_usdc"], route=route, pay_url=f"/query/{route}",
-                          expires_in_s=config.OFFER_TTL_SECONDS)
+                          expires_in_s=config.OFFER_TTL_SECONDS, seller_id=seller_id, rail="usdc_base",
+                          price=offer["price_usdc"], settlement="x402")
+
+
+# Fields of a stored offer that make up the 4.4 offer sent to the bank with /bank/payments/authorize.
+OFFER_FIELDS = ("offer_id", "seller_id", "session_id", "content_ids", "granularity", "scope", "license",
+                "reference_usdc", "floor_usdc", "ceiling_usdc", "adjustments", "price_usdc", "price_by_rail",
+                "policy_version", "rails", "pay_to", "split", "kind", "status")
+
+
+def settlement_for(offer: dict, rail: str, mode: str) -> str:
+    """x402 pays one address in USDC through the public facilitator. Anything else goes through the
+    DoubloonSettlement contract: the dCNY rail, or a split between several payees with known addresses.
+    Wallet-only agents (outside the bank network) always pay through x402 (CLAUDE.md 4.5)."""
+    if mode == "wallet":
+        return "x402"
+    payees = [p for p in (offer.get("split") or []) if p.get("address") and float(p.get("pct") or 0) > 0]
+    return "contract" if rail == "dcny_base" or len(payees) > 1 else "x402"
+
+
+def _accept_priced_offer(offer: dict, body: OfferAcceptIn, session_id: str, seller_id: str,
+                         mode: str) -> OfferAcceptOut:
+    """Accept an offer of the autonomous seller agent: price inside the published bounds, rail chosen by the buyer."""
+    rails = offer.get("rails") or ["usdc_base"]
+    rail = body.rail or ("usdc_base" if "usdc_base" in rails else rails[0])
+    if rail not in rails:
+        raise HTTPException(status_code=400, detail=f"Rail {rail} is not offered, choose one of {', '.join(rails)}")
+    if mode == "wallet" and rail != "usdc_base":
+        raise HTTPException(status_code=403, detail="Agents outside the bank network pay in USDC through x402 only")
+    settlement = settlement_for(offer, rail, mode)
+    price = float((offer.get("price_by_rail") or {}).get(rail) or 0) or pricing.price_by_rail(
+        offer["price_usdc"], [rail])[rail]
+
+    if not db.update_offer_status(offer["offer_id"], "accepted", expires_at=db.iso_in(config.OFFER_TTL_SECONDS),
+                                  expected_status="proposed"):
+        raise HTTPException(status_code=409, detail="Offer was already accepted")
+    db.execute("UPDATE offers SET rail = ?, settlement = ? WHERE offer_id = ?", (rail, settlement, offer["offer_id"]))
+    negotiation.record(session_id, seller_id, "buyer", "accept", offer_id=offer["offer_id"],
+                       price_usdc=offer["price_usdc"], status="accepted", note=f"{rail} via {settlement}")
+
+    if settlement == "x402":
+        pay_url = f"/pay/{offer['offer_id']}"
+    else:
+        pay_url = f"/s/{seller_id}/offer/{offer['offer_id']}/deliver"
+    stored = {**db.get_offer(offer["offer_id"]), "seller_id": seller_id}
+    authorize = {"seller_id": seller_id, "offer": {k: stored.get(k) for k in OFFER_FIELDS},
+                 "rail": rail, "settlement": settlement}
+    log_event(session_id, "gateway", "offer_accepted",
+              f"Offer {offer['offer_id']} accepted, {price:.2f} {'dCNY' if rail == 'dcny_base' else 'USDC'} "
+              f"on {rail} via {settlement}",
+              {"offer_id": offer["offer_id"], "seller_id": seller_id, "rail": rail, "settlement": settlement,
+               "price_usdc": offer["price_usdc"], "price": price, "pay_url": pay_url,
+               "expires_in_s": config.OFFER_TTL_SECONDS})
+    return OfferAcceptOut(offer_id=offer["offer_id"], status="accepted", price_usdc=offer["price_usdc"],
+                          pay_url=pay_url, expires_in_s=config.OFFER_TTL_SECONDS, seller_id=seller_id, rail=rail,
+                          price=price, settlement=settlement, authorize=authorize)

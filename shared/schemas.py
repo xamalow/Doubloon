@@ -220,15 +220,29 @@ class SessionMessageOut(BaseModel):
     rounds: int
 
 
+Rail = Literal["usdc_base", "dcny_base"]
+Settlement = Literal["x402", "contract"]
+
+
 class OfferAcceptIn(BaseModel):
     offer_id: str
+    rail: Optional[Rail] = None          # default: usdc_base when the offer allows it
 
 
 class OfferAcceptOut(BaseModel):
+    """CLAUDE.md 4.5. `tier` and `route` are only set for the fixed-tier offers of the legacy sales agent.
+    `settlement: x402` -> pay `pay_url` (POST /pay/{offer_id} or /query/{route}) with a bank-signed x402 payment.
+    `settlement: contract` -> send `authorize` to POST /bank/payments/authorize, then POST `pay_url`
+    with {payment_id, tx_hash} to receive the content."""
     offer_id: str
     status: OfferStatus
-    tier: TierName
+    tier: Optional[TierName] = None
     price_usdc: float
-    route: str
+    route: Optional[str] = None
     pay_url: str
     expires_in_s: int
+    seller_id: str = "velstrand"
+    rail: Rail = "usdc_base"
+    price: Optional[float] = None        # in the rail's unit (USDC or dCNY)
+    settlement: Settlement = "x402"
+    authorize: Optional[dict[str, Any]] = None

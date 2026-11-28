@@ -42,6 +42,13 @@ def _legacy_velstrand() -> dict[str, Any]:
     }
 
 
+def list_sellers() -> list[dict[str, Any]]:
+    """Every known seller, whatever its status (used to route prefixed content ids)."""
+    if _registry is not None:
+        return _registry.list_sellers(status=None)
+    return [_legacy_velstrand()]
+
+
 def get_seller(seller_id: str) -> Optional[dict[str, Any]]:
     """The seller record, or None if unknown. Never raises on a malformed id."""
     if not SELLER_ID_RE.match(seller_id or ""):
