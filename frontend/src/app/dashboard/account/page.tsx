@@ -1,13 +1,13 @@
 "use client";
 
 // Doubloon earnings, inside the company's WeBank Business space: the payout wallet where every sale is paid,
-// revenue, the split, and each sale with its transaction.
+// revenue, the split, each sale with its transaction, and a transfer of the earnings into the USD business account.
 import { useCallback, useEffect, useState } from "react";
-import { AnimatedBalance, ProofLink } from "@/components/bankWidgets";
+import { AnimatedBalance, ProofLink, TransferToBusiness } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import { DEMO_SELLER } from "@/lib/config";
-import type { SellerTreasury } from "@/lib/types";
+import type { CustomerAccount, SellerTreasury } from "@/lib/types";
 import { useEventStream } from "@/lib/useEventStream";
 
 const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -15,8 +15,13 @@ const money = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 
 export default function AccountPage() {
   const [t, setT] = useState<SellerTreasury | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [business, setBusiness] = useState<CustomerAccount | null>(null);
+  const [transfer, setTransfer] = useState(false);
 
-  const load = useCallback(() => api.getTreasury(DEMO_SELLER.id).then((x) => (setT(x), setError(null)), (e) => setError(String(e))), []);
+  const load = useCallback(() => {
+    api.getBusinessAccount(DEMO_SELLER.id).then(setBusiness, () => setBusiness(null));
+    return api.getTreasury(DEMO_SELLER.id).then((x) => (setT(x), setError(null)), (e) => setError(String(e)));
+  }, []);
   useEffect(() => {
     void load();
     const timer = setInterval(load, 4000);
@@ -26,7 +31,10 @@ export default function AccountPage() {
     if (e.type === "payment_settled" || e.type === "settlement_confirmed" || e.type === "content_delivered") void load();
   });
 
-  const sales = [...(t?.sales ?? [])].sort((a, b) => (a.ts < b.ts ? 1 : -1));
+  const rows = [
+    ...(t?.sales ?? []).map((x) => ({ key: x.payment_id, ts: x.ts, title: "Data sale to an AI agent", amount: x.amount_usdc, tx: x.tx_hash })),
+    ...(t?.payouts ?? []).map((p, i) => ({ key: `p${i}${p.ts}`, ts: p.ts, title: "To the business account", amount: -p.amount, tx: p.tx_hash })),
+  ].sort((a, b) => (a.ts < b.ts ? 1 : -1));
 
   return (
     <div className="space-y-6">
@@ -42,6 +50,11 @@ export default function AccountPage() {
             <AnimatedBalance value={t?.balances.usdc_base ?? null} storageKey="doubloon.account" />
           </div>
           <div className="text-white/80">USDC</div>
+          {business && (t?.balances.usdc_base ?? 0) > 0 && (
+            <button onClick={() => setTransfer(true)} className="press mt-6 rounded-xl bg-white px-6 py-3 font-medium text-accent shadow-soft">
+              Move to business account
+            </button>
+          )}
         </section>
 
         <section className="rounded-2xl border border-border bg-surface p-7 shadow-soft lift">
@@ -68,21 +81,26 @@ export default function AccountPage() {
         </section>
       </div>
 
+      {transfer && t && <TransferToBusiness sellerId={DEMO_SELLER.id} available={t.balances.usdc_base} onDone={() => void load()} onClose={() => setTransfer(false)} />}
+
       <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Transactions</div>
-        {!sales.length ? (
-          <p className="px-7 py-12 text-center text-muted">Nothing yet.</p>
+        {!rows.length ? (
+          <p className="px-7 py-12 text-center text-muted">No sale yet. AI agents find your data once it is live.</p>
         ) : (
           <ul className="divide-y divide-border/70">
-            {sales.map((s) => (
-              <li key={s.payment_id} className="animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50">
-                <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ok/10 text-ok">↓</span>
+            {rows.map((s) => (
+              <li key={s.key} className="animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50">
+                <span className={`grid size-10 shrink-0 place-items-center rounded-full ${s.amount >= 0 ? "bg-ok/10 text-ok" : "bg-surface-2"}`}>{s.amount >= 0 ? "↓" : "↗"}</span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">Data sale to an AI agent</span>
+                  <span className="block truncate font-medium">{s.title}</span>
                   <span className="block text-sm text-muted">{when(new Date(s.ts))}</span>
                 </span>
-                <span className="shrink-0 font-medium tabular-nums text-ok">+{money(s.amount_usdc)} USDC</span>
-                <span className="w-4 shrink-0 text-center">{s.tx_hash && <ProofLink hash={s.tx_hash} />}</span>
+                <span className={`shrink-0 font-medium tabular-nums ${s.amount >= 0 ? "text-ok" : ""}`}>
+                  {s.amount >= 0 ? "+" : "−"}
+                  {money(Math.abs(s.amount))} USDC
+                </span>
+                <span className="w-4 shrink-0 text-center">{s.tx && <ProofLink hash={s.tx} />}</span>
               </li>
             ))}
           </ul>

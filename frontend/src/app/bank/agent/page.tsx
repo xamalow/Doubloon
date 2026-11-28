@@ -2,13 +2,15 @@
 
 // Partner Bank, Agent Wallet: create the wallet of the customer's AI agent (its MCP key then shows, ready to
 // paste in the assistant), recharge it, see what it spent against her limits, approve what waits for her, and
-// every purchase. Titled with the name she gave it. USDC only.
+// every purchase (a click opens its details). A checklist guides the first set-up; Pause stops every purchase
+// at the bank until she resumes. Titled with the name she gave it. USDC only.
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AnimatedBalance, CreateAgentWallet, McpKeyCard, ProofLink, RechargePanel } from "@/components/bankWidgets";
+import { AnimatedBalance, CreateAgentWallet, McpKeyCard, PauseButton, PurchaseDrawer, RechargePanel, SetupChecklist, wasConnected } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import type { AgentWallet, ApprovalRequest, BankAgent, ConnectorToken, CustomerAccount, SpendingEntry } from "@/lib/types";
+import { isPaused, pausedMandate, resumedMandate } from "@/lib/pause";
 import { useBankIdentity } from "@/lib/useBankIdentity";
 import { useEventStream } from "@/lib/useEventStream";
 
@@ -23,6 +25,9 @@ export default function AgentWalletPage() {
   const [newKey, setNewKey] = useState<ConnectorToken | null>(null);
   const [recharge, setRecharge] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
+  const [open, setOpen] = useState<SpendingEntry | null>(null);
+  const [pausing, setPausing] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -47,6 +52,10 @@ export default function AgentWalletPage() {
   }, [id.ready, load]);
 
   useEffect(() => {
+    if (id.agentId) setConnected(wasConnected(id.agentId));
+  }, [id.agentId]);
+
+  useEffect(() => {
     api.listSellers().then((ss) => setSellers(Object.fromEntries(ss.map((s) => [s.seller_id, s.name]))), () => {});
   }, []);
 
@@ -58,26 +67,66 @@ export default function AgentWalletPage() {
 
   if (!id.agentId)
     return id.customerId ? (
-      <CreateAgentWallet
-        customerId={id.customerId}
-        onCreated={(a, token) => {
-          setNewKey(token);
-          setRecharge(true);
-          id.update({ agentId: a.agent_id });
-        }}
-      />
+      <div className="space-y-6">
+        <SetupChecklist created={false} connected={false} funded={false} onConnect={() => {}} onRecharge={() => {}} />
+        <CreateAgentWallet
+          customerId={id.customerId}
+          onCreated={(a, token) => {
+            setNewKey(token);
+            id.update({ agentId: a.agent_id });
+          }}
+        />
+      </div>
     ) : null;
 
   const m = wallet?.mandate;
   const pct = wallet && m ? Math.min(100, (wallet.spent_today / m.daily_budget_usdc) * 100) : 0;
+  const paused = isPaused(m);
+  const isConnected = connected || spending.length > 0;
+  const funded = (wallet?.balances.usdc_base ?? 0) > 0 || spending.length > 0;
+  const agentId = id.agentId;
+
+  const togglePause = async () => {
+    if (!m) return;
+    setPausing(true);
+    try {
+      await api.putMandate(agentId, paused ? resumedMandate(agentId, m) : pausedMandate(agentId, m));
+      await load();
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setPausing(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-semibold tracking-tight">{agent?.label ?? "Agent Wallet"}</h1>
-        {agent && <span className={`rounded-full px-3 py-1 text-sm font-medium ${agent.status === "active" ? "bg-ok/10 text-ok" : "bg-bad/10 text-bad"}`}>{agent.status === "active" ? "● Active" : "Revoked"}</span>}
+        {agent && (
+          <div className="flex items-center gap-3">
+            <span className={`rounded-full px-3 py-1 text-sm font-medium ${agent.status !== "active" ? "bg-bad/10 text-bad" : paused ? "bg-warn/10 text-warn" : "bg-ok/10 text-ok"}`}>{agent.status !== "active" ? "Revoked" : paused ? "❚❚ Paused" : "● Active"}</span>
+            {agent.status === "active" && m && <PauseButton paused={paused} busy={pausing} onToggle={() => void togglePause()} />}
+          </div>
+        )}
       </div>
       {error && <p className="rounded-xl bg-bad/10 px-4 py-3 text-sm break-all text-bad">{error}</p>}
+
+      {paused && (
+        <div className="animate-pop rounded-2xl border border-warn/40 bg-warn/5 px-6 py-4 font-medium text-warn">
+          Your agent is paused. WeBank refuses every purchase until you resume it.
+        </div>
+      )}
+
+      {wallet && !(isConnected && funded) && (
+        <SetupChecklist
+          created
+          connected={isConnected}
+          funded={funded}
+          onConnect={() => document.getElementById("mcp-key")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+          onRecharge={() => setRecharge(true)}
+        />
+      )}
 
       {approvals.map((a) => (
         <Link key={a.approval_id} href={`/bank/approve/${a.approval_id}`} className="animate-pop flex items-center justify-between gap-3 rounded-2xl border border-warn/40 bg-warn/5 px-6 py-4">
@@ -123,30 +172,34 @@ export default function AgentWalletPage() {
 
       {recharge && id.customerId && <RechargePanel customerId={id.customerId} agentId={id.agentId} available={account?.balance} onDone={load} onClose={() => setRecharge(false)} />}
 
-      <McpKeyCard key={newKey?.token ?? "key"} agentId={id.agentId} initial={newKey} />
+      <McpKeyCard key={newKey?.token ?? "key"} agentId={id.agentId} initial={newKey} onCopied={() => setConnected(true)} />
 
       <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Purchases</div>
         {!spending.length ? (
-          <p className="px-7 py-12 text-center text-muted">Nothing yet.</p>
+          <p className="px-7 py-12 text-center text-muted">No purchase yet. Ask your assistant a question that needs paid data.</p>
         ) : (
           <ul className="divide-y divide-border/70">
             {[...spending]
               .sort((a, b) => (a.ts < b.ts ? 1 : -1))
               .map((s) => (
-                <li key={s.payment_id} className="animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/10">🤖</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{sellers[s.seller_id] ?? s.seller_id}</span>
-                    <span className="block text-sm text-muted">{when(new Date(s.ts))}</span>
-                  </span>
-                  <span className="shrink-0 font-medium tabular-nums">−{(s.amount_usdc ?? s.amount).toFixed(2)} USDC</span>
-                  <span className="w-4 shrink-0 text-center">{s.tx_hash && <ProofLink hash={s.tx_hash} />}</span>
+                <li key={s.payment_id} className="animate-rise">
+                  <button type="button" onClick={() => setOpen(s)} className="flex w-full items-center gap-4 px-7 py-4 text-left transition-colors hover:bg-surface-2/50">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/10">🤖</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate font-medium">{sellers[s.seller_id] ?? s.seller_id}</span>
+                      <span className="block text-sm text-muted">{when(new Date(s.ts))}</span>
+                    </span>
+                    <span className="shrink-0 font-medium tabular-nums">−{(s.amount_usdc ?? s.amount).toFixed(2)} USDC</span>
+                    <span className="shrink-0 text-muted">›</span>
+                  </button>
                 </li>
               ))}
           </ul>
         )}
       </section>
+
+      {open && <PurchaseDrawer entry={open} sellerName={sellers[open.seller_id] ?? open.seller_id} onClose={() => setOpen(null)} />}
     </div>
   );
 }

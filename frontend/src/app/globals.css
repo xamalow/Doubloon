@@ -51,6 +51,12 @@
 }
 .animate-highlight { animation: highlight 2.4s ease-out both; }
 
+@keyframes drawer-in {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+.animate-drawer-in { animation: drawer-in 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+
 /* WeBank in the demo: metallic navy blues on a soft grey-blue background (not plain white). */
 .theme-bank {
   --brand-navy: #101a33;
@@ -58,13 +64,19 @@
   --background: #e5e9f0;
   --surface: #f9fafc;
   --surface-2: #edf0f5;
-  --border: #d5dbe5;
-  --foreground: #0e1628;
-  --muted: #5d6779;
+  --border: #cdd4e0;
+  --foreground: #0b1324;
+  --muted: #4c5669;
   --accent: #2b4170;
   --ok: #138a6b;
   background-image: radial-gradient(1100px 520px at 85% -12%, #d3dae6 0%, transparent 60%), radial-gradient(900px 420px at -10% 0%, #dde2ea 0%, transparent 55%);
   background-attachment: fixed;
+}
+
+/* Keyboard focus stays visible on the bank screens. */
+.theme-bank :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 /* Depth and motion shared by the demo apps: soft shadows, cards that lift, pages that slide in. */
