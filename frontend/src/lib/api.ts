@@ -584,7 +584,19 @@ export async function getStatement(customerId: string, month: string): Promise<S
     };
     return { customer_id: customerId, month, per_seller: group((e) => e.seller_id), per_category: group((e) => e.category), per_rail: group((e) => e.rail), total_usdc: +net.spending.reduce((s, e) => s + toUsdc(e), 0).toFixed(2) };
   }
-  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}/statement?month=${month}`); // W3-17
+  // The bank returns one line per (seller, category, rail); the screen shows each grouping.
+  const r = await http<Raw>("GET", `/bank/customers/${encodeURIComponent(customerId)}/statement?month=${month}`);
+  const lines: Raw[] = r.lines ?? [];
+  const group = (key: string) => {
+    const m = new Map<string, { amount: number; count: number }>();
+    for (const l of lines) {
+      const k = String(l[key] ?? "");
+      const cur = m.get(k) ?? { amount: 0, count: 0 };
+      m.set(k, { amount: +(cur.amount + num(l.amount_usdc)).toFixed(2), count: cur.count + num(l.purchases) });
+    }
+    return [...m].map(([k, v]) => ({ key: k, ...v }));
+  };
+  return { customer_id: r.customer_id, month: r.month, per_seller: group("seller_id"), per_category: group("category"), per_rail: group("rail"), total_usdc: num(r.total_usdc) };
 }
 
 // ---- Bank: approvals and passkeys (4.6.3) ---------------------------------------
@@ -731,7 +743,7 @@ export async function getOverview(): Promise<BankOverview> {
   return {
     network: r.network ?? "",
     spend_per_customer: (r.customers ?? []).map((c: Raw) => ({ customer_id: c.customer_id, name: c.name, kyc_status: c.kyc_status, spent: num(c.spent_usdc), payments: num(c.payments) })),
-    blocks: (r.blocked_payments ?? []).map((b: Raw) => ({ ts: b.ts, payment_id: b.payment_id, agent_id: b.agent_id, offer_id: b.offer_id, amount: num(b.amount_usdc), reason: b.reason ?? "", reason_code: b.reason_code })),
+    blocks: (r.blocked_payments ?? []).map((b: Raw) => ({ ts: b.ts, payment_id: b.payment_id, agent_id: b.agent_id, seller_id: b.seller_id ?? undefined, offer_id: b.offer_id, amount: num(b.amount_usdc), rail: b.rail ?? undefined, reason: b.reason ?? "", reason_code: b.reason_code ?? undefined })),
     approvals: (r.approvals ?? []).map((a: Raw) => ({ approval_id: a.approval_id, agent_id: a.agent_id, amount: num(a.amount_usdc), status: a.status, channel: a.channel ?? null })),
     audit: r.audit ?? null,
     contracts: r.contracts ?? {},
@@ -772,7 +784,8 @@ export const mockNetState = net;
 // Lists used to pick up an existing customer and agent (requested from W3 in REQUESTS.md).
 export async function listCustomers(): Promise<BankCustomer[]> {
   if (USE_MOCKS) return [...net.customers.values()].map((c) => structuredClone(c));
-  return http("GET", "/bank/customers"); // requested from W3
+  const r = await http<Raw>("GET", "/bank/customers");
+  return (Array.isArray(r) ? r : (r.customers ?? [])).map((c: Raw) => toCustomer({ ...c, kyc: { status: c.kyc_status, checks: [] } }));
 }
 
 export async function listAgents(customerId: string): Promise<BankAgent[]> {

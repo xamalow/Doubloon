@@ -51,7 +51,7 @@ Real payments, not mock-ups, verifiable by anyone on a public block explorer:
 - **64 payments settled on-chain**: 62 on Base Sepolia (39.21 test USDC, 17 to 19 October 2026) and 2 on Base mainnet with real USDC.
 - **A full product sale on Base mainnet**: agent identity check, sales agent negotiation, LLM decision, code guards, x402 payment, delivery after settlement, for 0.10 USDC: [transaction on basescan.org](https://basescan.org/tx/0xc70ea043716023f1e76ef26dac5e27c814d51ae0ca541d797ee249c949d36f8f).
 - **A 2.00 USDC sale paid only after human approval**: [transaction on Base Sepolia](https://sepolia.basescan.org/tx/0xb59df8f6496f54d360c487d052cc10fa888a9cb6b97664d1fe2a8552050d80ea).
-- **341 automated Python tests** across the gateway, the bank, the sellers registry, ingestion, payments, the buyer agent, the MCP connector and the demo scripts, plus **13 Foundry tests** for the smart contracts.
+- **449 automated Python tests** across the gateway, the bank, the sellers registry, ingestion, payments, the buyer agent, the MCP connector and the demo scripts, plus **13 Foundry tests** for the smart contracts.
 
 The full list is read from the chain itself, not from our database: [payments/docs/ONCHAIN_EVIDENCE.md](payments/docs/ONCHAIN_EVIDENCE.md). These payments come from the single-publisher version of Doubloon; transactions of the bank flow (agent registry, bank-signed payments, dCNY mint, split settlement, audit anchor) will be added once the contracts are deployed.
 
@@ -240,7 +240,7 @@ Run sheet with exact prompts and fallbacks: [frontend/DEMO.md](frontend/DEMO.md)
 | `check_approval(approval_id)` | Pending, rejected, or approved (then the purchase completes). It cannot approve anything |
 | `wallet_status()` | Balances per rail, mandate, spent today, recent receipts, pending approvals |
 
-The connector holds no key and no budget: it authenticates to the bank with a connector token created on the bank screen. It runs over stdio for a local assistant, or over streamable HTTP (`python buyer-mcp/server.py --http --port 8020`). The previous key-in-`.env` mode stays available behind `MCP_LEGACY_KEY_MODE=1`. Setup: [buyer-mcp/README.md](buyer-mcp/README.md).
+The connector holds no key and no budget: it authenticates to the bank with a connector token created on the bank screen, and the bank tells it which agent the token belongs to. It runs over stdio for a local assistant, or over streamable HTTP (`python buyer-mcp/server.py --http --port 8020`). The previous key-in-`.env` mode stays available behind `MCP_LEGACY_KEY_MODE=1`. Setup: [buyer-mcp/README.md](buyer-mcp/README.md).
 
 ---
 
@@ -306,7 +306,7 @@ When the gateway is reachable from the internet, **only the agent routes should 
 
 ## Test cases
 
-341 automated Python tests and 13 Foundry tests, all passing on a clean checkout, with no API key, no funded wallet and no network:
+449 automated Python tests and 13 Foundry tests, all passing on a clean checkout, with no API key, no funded wallet and no network:
 
 ```bash
 .venv/bin/python -m pytest gateway/tests ingestion/tests payments/tests buyer-agent buyer-mcp/tests bank/tests sellers/tests scripts/tests -q
@@ -316,13 +316,13 @@ cd frontend && npx tsc --noEmit && npm run lint
 
 | Suite | Tests | What it checks |
 | --- | --- | --- |
-| `gateway/tests` | 99 | Human visitor redirected; KYA with wrong signer, replayed nonce, blocklisted and sanctioned wallets refused; per-seller routes and their legacy aliases; bank badge sessions (valid, expired, revoked, inactive, wrong issuer) and wallet-only restrictions; offer validation (exact price, excluded content, leaked figure, daily limit); prompt injection logged and ignored; LLM outage gives a safe refusal; owner-only routes; audit chain tamper detection; signed receipts; data retention |
+| `gateway/tests` | 148 | Human visitor redirected; KYA with wrong signer, replayed nonce, blocklisted and sanctioned wallets refused; per-seller routes and their legacy aliases; bank badge sessions (valid, expired, revoked, inactive, wrong issuer) and wallet-only restrictions; offer validation (exact price, excluded content, leaked figure, daily limit); prompt injection logged and ignored; LLM outage gives a safe refusal; owner-only routes; audit chain tamper detection; signed receipts; data retention |
 | `ingestion/tests` | 53 | Crawl, `robots.txt`, SSRF targets refused; PDF and HTML sections; internal pages flagged and never sellable; leak filter on number formats and Unicode variants |
 | `payments/tests` | 25 | Paid route per offer with its own price and payee; buyer controls owner-only; recovery of a paid but undelivered sale from the chain; rate limit; watermark; encrypted keystores |
 | `buyer-agent` | 26 | Budget, per-purchase cap, approval threshold, daily and hourly caps, structuring; tampered invoice (amount, `payTo`, network, asset, scheme) refused before signing; manifest signer pinned; licence receipt checked |
-| `buyer-mcp/tests` | 41 | Connector token required; approval in the assistant accepted, declined, cancelled, unsupported, passkey required, refused by the bank; no approve tool exposed; blocked purchase; dCNY and contract settlement answers; never paying twice; HTTP mode; a full purchase against the real bank router |
-| `bank/tests` | 18 | Customers with sanctions and registry checks, custodial wallets that never expose a key, badges, mandates and their negative cases, compliance, payment authorisation, approvals and passkeys, seller wallets, split and treasury |
-| `sellers/tests` | 65 | Sellers registry and catalog API, fact-level catalog, legacy Velstrand view, directory search with no figure, leak filter over every seller |
+| `buyer-mcp/tests` | 43 | Connector token required, and enough on its own (the bank names the agent); approval in the assistant accepted, declined, cancelled, unsupported, passkey required, refused by the bank; no approve tool exposed; blocked purchase; dCNY and contract settlement answers; never paying twice; HTTP mode; a full purchase against the real bank router |
+| `bank/tests` | 25 | Customers with sanctions and registry checks, custodial wallets that never expose a key, badges, mandates and their negative cases, compliance, payment authorisation, approvals and passkeys, seller wallets, split and treasury |
+| `sellers/tests` | 115 | Sellers registry and catalog API, fact-level catalog, legacy Velstrand view, directory search with no figure, leak filter over every seller |
 | `scripts/tests` | 14 | Demo seed idempotent, connector token shown once and stored hashed, top-up to a target, reset refuses without `--yes` and never touches keys, demo check blocks on a missing gateway, agent or funds |
 | `contracts` (Foundry) | 13 | dCNY roles and EIP-3009 flows, registry access control and revocation, split sums enforced, audit anchor |
 
@@ -376,8 +376,6 @@ Their real transactions are listed in [payments/docs/ONCHAIN_EVIDENCE.md](paymen
 ## Limits and roadmap
 
 **Being built for the demo** (see the status table under [Architecture](#architecture)): the autonomous seller agent pricing inside published bounds, the autonomous buyer agent, the website middleware, the three demo sellers' data, the deployment of the contracts with the dCNY rail and split settlement, audit anchoring on-chain, and continuous integration.
-
-**Open issue.** Until the bank refuses an unknown connector token outright, the HTTP connector must not be exposed beyond the demo machine (tracked in [docs/workflows/REQUESTS.md](docs/workflows/REQUESTS.md)).
 
 **Then:**
 
