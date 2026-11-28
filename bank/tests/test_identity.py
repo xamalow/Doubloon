@@ -1,0 +1,108 @@
+"""Customers, KYC/KYB, agents, custodial wallets, connector tokens, KYA badges."""
+import json
+from pathlib import Path
+
+import httpx
+import jwt
+from eth_account import Account
+
+
+def test_demo_company_is_verified_with_simulated_registry_check(client):
+    r = client.post("/bank/customers", json={"name": "Li Battery Trading", "type": "company"}).json()
+    assert r["kyc"]["status"] == "verified"
+    checks = {c["name"]: c for c in r["kyc"]["checks"]}
+    assert checks["sanctions_name"]["ok"] and not checks["sanctions_name"]["simulated"]
+    assert checks["company_registry"]["simulated"] is True
+
+
+def test_sdn_name_match_blocks_onboarding(client):
+    r = client.post("/bank/customers", json={"name": "Evil Trading Company Ltd", "type": "company"}).json()
+    assert r["kyc"]["status"] == "blocked"
+    assert "EVIL TRADING" in next(c for c in r["kyc"]["checks"] if c["name"] == "sanctions_name")["detail"]
+    agent = client.post("/bank/agents", json={"customer_id": r["customer_id"]})
+    assert agent.status_code == 409
+
+
+def test_real_company_goes_through_gleif(client, monkeypatch):
+    def fake_get(url, **kw):
+        assert "lei-records/5299001" in url
+        return httpx.Response(200, request=httpx.Request("GET", url), json={"data": {"attributes": {
+            "lei": "5299001", "entity": {"legalName": {"name": "Example Real AG"}, "status": "ACTIVE",
+                                         "legalAddress": {"country": "DE"}},
+            "registration": {"status": "ISSUED"}}}})
+    monkeypatch.setattr(httpx, "get", fake_get)
+    r = client.post("/bank/customers", json={"name": "Example Real AG", "type": "company", "lei": "5299001",
+                                             "demo_entity": False}).json()
+    registry = next(c for c in r["kyc"]["checks"] if c["name"] == "company_registry")
+    assert registry["ok"] and not registry["simulated"] and "Example Real AG" in registry["detail"]
+    assert r["kyc"]["status"] == "verified"
+
+
+def test_agent_wallet_is_real_and_its_key_never_leaves(client, li, tmp_path):
+    agent = li["agent"]
+    assert agent["wallet_address"].startswith("0x") and agent["status"] == "active"
+    keystore = next((tmp_path / "wallets").glob("agent_*.json"))
+    assert oct(keystore.stat().st_mode)[-3:] == "600"
+    key = Account.decrypt(json.loads(keystore.read_text()), "test-only-password").hex().removeprefix("0x")
+    assert Account.from_key(key).address == agent["wallet_address"]
+    everything = json.dumps([client.get(f"/bank/customers/{li['customer']['customer_id']}").json(),
+                             client.get(f"/bank/agents/{agent['agent_id']}/wallet").json(),
+                             client.get("/events").json()])
+    assert key.lower() not in everything.lower()
+
+
+def test_owner_routes_refuse_remote_callers(remote_client):
+    assert remote_client.post("/bank/customers", json={"name": "X", "type": "person"}).status_code == 403
+
+
+def test_badge_roundtrip_and_failures(client, li, monkeypatch):
+    from bank import credentials
+    agent_id = li["agent"]["agent_id"]
+    badge = client.post("/bank/credentials", json={"agent_id": agent_id}, headers=li["auth"]).json()["badge"]
+    claims = credentials.verify_badge(badge)
+    assert claims["sub"] == agent_id and claims["owner"] == li["customer"]["customer_id"]
+    assert credentials.decode_with_jwks(badge, client.get("/bank/.well-known/jwks.json").json())["sub"] == agent_id
+
+    header, payload, sig = badge.split(".")
+    tampered = jwt.utils.base64url_encode(json.dumps({**claims, "sub": "agt_other"}).encode()).decode()
+    for bad, why in [(f"{header}.{tampered}.{sig}", "invalid"), ("not-a-jwt", "invalid")]:
+        try:
+            credentials.verify_badge(bad)
+            raise AssertionError("accepted a bad badge")
+        except credentials.BadgeInvalid as e:
+            assert why in e.reason
+
+    from cryptography.hazmat.primitives.asymmetric import ec
+    forged = jwt.encode({**claims}, ec.generate_private_key(ec.SECP256R1()), algorithm="ES256",
+                        headers={"kid": credentials.public_jwk()["kid"]})
+    try:
+        credentials.verify_badge(forged)
+        raise AssertionError("accepted a forged badge")
+    except credentials.BadgeInvalid:
+        pass
+
+    monkeypatch.setenv("BADGE_TTL_SECONDS", "-5")
+    expired = client.post("/bank/credentials", json={"agent_id": agent_id}, headers=li["auth"]).json()["badge"]
+    try:
+        credentials.verify_badge(expired)
+        raise AssertionError("accepted an expired badge")
+    except credentials.BadgeInvalid as e:
+        assert "expired" in e.reason
+
+    assert client.post(f"/bank/agents/{agent_id}/revoke").json()["status"] == "revoked"
+    try:
+        credentials.verify_badge(badge)
+        raise AssertionError("accepted the badge of a revoked agent")
+    except credentials.BadgeInvalid as e:
+        assert "revoked" in e.reason
+    # the token died with the agent; from this machine the caller is the owner, who gets "agent is revoked"
+    assert client.post("/bank/credentials", json={"agent_id": agent_id}, headers=li["auth"]).status_code in (403, 409)
+
+
+def test_connector_token_is_scoped_to_its_agent(client, li):
+    other = client.post("/bank/agents", json={"customer_id": li["customer"]["customer_id"]}).json()
+    r = client.post("/bank/credentials", json={"agent_id": other["agent_id"]}, headers=li["auth"])
+    assert r.status_code == 403
+    assert client.get(f"/bank/agents/{other['agent_id']}/wallet", headers=li["auth"]).status_code == 403
+    assert client.get("/bank/agents/x/wallet", headers={"Authorization": "Bearer dbn_ct_wrong"},
+                      ).status_code in (403, 404)
