@@ -2,6 +2,10 @@
 
 Simulated publisher site (`/site-demo`), crawler, catalog, leak filter and the `/publisher/*` scan endpoints.
 
+Since the network build (W1), the same pipeline feeds every seller: the per-seller catalog, uploads and the
+fact-level catalog live in [`sellers/`](../sellers/README.md). This package keeps the crawler, the scan
+pipeline, the legacy single-publisher tables (`catalog`, `content`) and the leak filter.
+
 ## Run it
 
 ```bash
@@ -22,7 +26,15 @@ python -m pytest ingestion/tests -q
 - `ingestion.leak_filter.contains_paid_figures(text) -> bool`. `find_paid_figures(text)` returns the matching numbers, useful in event payloads.
 - `suggested_tier` is `null` for free and excluded items.
 - `ingestion/compat.py` imports `shared.events.log_event` and `shared.db.get_connection` once they exist, otherwise falls back to a local SQLite file and printed events. If `shared.db` exposes a different name, tell P1.
-- Please add the `scan_failed` event type (actor `publisher`) to `/shared/events.py`.
+- New code should read sellers through `sellers.registry` (section 4.2). Every write to the legacy tables is mirrored into seller `velstrand`'s network catalog (`ingestion/store.py` calls `sellers.legacy.mirror_to_network`), so both views always serve the same items.
+
+## Scan pipeline (reused by every seller)
+
+`ingestion/catalog.py`: `run_scan(url, save=None, seller_id=None)` crawls, plans items (`plan_items`), describes them (`describe_planned`: LLM metadata or heuristics, in parallel, checked against the batch's own paid figures by `finalize_item`) and calls `save(items, contents, sources)`. The default `save` writes the legacy tables; `sellers.onboarding.scan_seller_site` passes its own. Every event carries `seller_id` when one is given.
+
+## Leak filter
+
+`contains_paid_figures(text)` checks against the paid figures of the legacy catalog **and of every seller's `catalog_v2`**. A number one seller gives away for free stays paid for the others. Numbers are compared on their value (31.4, 31,4, 31.40, 31.4%; 17,340, 17 340, 17.340). Years, integers 0 to 10 and ISO dates (`2025-12-31`, `2026-03`) are not figures.
 
 ## For P3 (payments)
 
