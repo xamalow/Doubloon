@@ -10,11 +10,21 @@ const ALLOWED: Record<string, (p: string) => boolean> = {
   live: (p) => p === "/" || p.startsWith("/live"),
 };
 
+// Rewrites and redirects reuse req.nextUrl (same origin as the request) instead of building a URL from req.url:
+// behind the Cloudflare tunnel req.url is https://localhost:<port>, so new URL(path, req.url) turned the home rewrite
+// into a proxy call to https://localhost and failed (500), and a redirect would have sent visitors to localhost.
+function to(req: NextRequest, pathname: string) {
+  const url = req.nextUrl.clone();
+  url.pathname = pathname;
+  url.search = "";
+  return url;
+}
+
 export function middleware(req: NextRequest) {
   if (APP === "all" || !ALLOWED[APP]) return NextResponse.next();
   const path = req.nextUrl.pathname;
-  if (!ALLOWED[APP](path)) return NextResponse.redirect(new URL("/", req.url));
-  if (path === "/" && HOME[APP]) return NextResponse.rewrite(new URL(HOME[APP], req.url));
+  if (!ALLOWED[APP](path)) return NextResponse.redirect(to(req, "/"));
+  if (path === "/" && HOME[APP]) return NextResponse.rewrite(to(req, HOME[APP]));
   return NextResponse.next();
 }
 
