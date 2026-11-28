@@ -13,11 +13,16 @@
   --bad: #dc2626;
 }
 
-/* Partner Bank (simulated): the bank's own brand, distinct from Doubloon's blue. */
+/* Partner Bank (simulated): palette of the intended operator's website (webank.com stylesheet):
+   blue #3A5ECF, navy #03091B, light backgrounds; no name or logo (CLAUDE.md 0.6). */
 .theme-bank {
-  --background: #f4f6f5;
-  --surface-2: #eef2f0;
-  --accent: #0f6b5c;
+  --background: #f5f7fa;
+  --surface: #ffffff;
+  --surface-2: #e7f2fa;
+  --border: #dadfe6;
+  --foreground: #03091b;
+  --muted: #5f6670;
+  --accent: #3a5ecf;
 }
 
 @theme inline {

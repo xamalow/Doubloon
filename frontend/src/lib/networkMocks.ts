@@ -14,7 +14,6 @@ import type {
   PricingPolicy,
   Rail,
   SellerKind,
-  SpendingEntry,
 } from "./types";
 import { BANK_LABEL, DEMO_FX_CNY_PER_USDC } from "./config";
 
@@ -45,7 +44,7 @@ export const DEMO_MANDATE: Mandate = {
   approval_threshold_usdc: 1,
   passkey_threshold_usdc: 5,
   allowed_categories: ["market_data", "company_data", "trade_data"],
-  allowed_rails: ["usdc_base", "dcny_base"],
+  allowed_rails: ["usdc_base"],
   expires_at: "2026-12-31T23:59:59Z",
 };
 
@@ -68,7 +67,7 @@ const policy = (reference: Record<Granularity, number>, over: Partial<PricingPol
   objective: "revenue",
   limits: { sections_per_report_per_buyer_per_day: 3, max_items_per_offer: 10 },
   licenses: ["internal_use_only", "internal_and_client_reports"],
-  rails: ["usdc_base", "dcny_base"],
+  rails: ["usdc_base"],
   split: [
     { party: "seller", pct: 85 },
     { party: "author", pct: 10 },
@@ -114,7 +113,7 @@ const seller = (
   regions: ["Greater Bay Area", "Guangdong", "China"],
   periods: ["2024", "2025", "2026"],
   price_ranges: Object.fromEntries(granularities.map((g) => [g, priceRange(seller_id, g)])),
-  rails: ["usdc_base", "dcny_base"],
+  rails: ["usdc_base"],
   verified_by: BANK_LABEL,
   kyb_status: "verified",
 });
@@ -206,19 +205,19 @@ export const kycChecks = (name: string, demo: boolean): KycCheck[] => [
 ];
 
 export const DEMO_CUSTOMER: BankCustomer = {
-  customer_id: "cus_1i0c4a7e",
-  name: "Harbourlight Components Ltd (fictional)",
-  type: "company",
-  country: "CN",
+  customer_id: "cus_e3c4a7e1",
+  name: "Emily Carter (fictional)",
+  type: "person",
+  country: "US",
   lei: null,
   demo_entity: true,
-  kyc: { status: "verified", checks: kycChecks("Harbourlight Components Ltd", true) },
+  kyc: { status: "verified", checks: kycChecks("Emily Carter", true) },
 };
 
 export const DEMO_AGENT: BankAgent = {
   agent_id: "agt_5a1f09c2",
   customer_id: DEMO_CUSTOMER.customer_id,
-  label: "Li's research assistant",
+  label: "Emily's AI agent",
   wallet_address: fakeAddress("agt_5a1f09c2"),
   registry_tx: fakeHash("registry agt_5a1f09c2"),
   mandate: DEMO_MANDATE,
@@ -244,7 +243,7 @@ export function mockOffer(sellerId: string, contentIds: string[], g: Granularity
     ceiling_usdc: +(r.max * n).toFixed(2),
     adjustments,
     price_usdc: price,
-    price_by_rail: { usdc_base: price, dcny_base: inRail(price, "dcny_base") },
+    price_by_rail: { usdc_base: price },
     policy_version: pol.version,
     rails: pol.rails,
     pay_to: fakeAddress(`seller ${sellerId}`),
@@ -279,10 +278,3 @@ export const mockApproval = (id: string, over: Partial<ApprovalRequest> = {}): A
   ...over,
 });
 
-// Two purchases made earlier today (relative to now, so new purchases always list first).
-const earlier = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
-
-export const MOCK_SPENDING: SpendingEntry[] = [
-  { payment_id: "pay_0a1b2c3d", ts: earlier(95), seller_id: "northmere", offer_id: "off_4e5f6a7b", content_ids: ["northmere_ds_growth#2025.gd_battery.top3"], amount: 0.45, rail: "usdc_base", tx_hash: fakeHash("pay1"), category: "company_data", receipt_url: null },
-  { payment_id: "pay_1b2c3d4e", ts: earlier(93), seller_id: "qiaolin", offer_id: "off_5f6a7b8c", content_ids: ["qiaolin_ds_exports#2025.top3.unit_price"], amount: 1.8, rail: "dcny_base", tx_hash: fakeHash("pay2"), category: "trade_data", receipt_url: null },
-];

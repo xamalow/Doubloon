@@ -2,11 +2,12 @@
 
 The story: Li runs an SME and banks with the Partner Bank. She asks her AI assistant: *"Which battery suppliers in Guangdong grew fastest in 2025, and at what price do they sell?"*. Her agent finds verified sellers, negotiates, pays within its mandate and returns a cited answer. Back in her bank, she sees what it bought and what it cost.
 
-The demo runs as **three separate apps**, each on its own server and in its own window:
+The demo runs as **four separate apps**, each on its own server and in its own window:
 
 | App | URL | Who it is | Shown in |
 |---|---|---|---|
-| **Partner Bank** (simulated) | http://localhost:3001 | Li's online banking | Steps 1 and 4 |
+| **Partner Bank** (simulated) | http://localhost:3001 | Emily Carter's online banking (a personal customer, fictional) | Steps 1 and 4 |
+| **Partner Bank Business** (simulated) | http://localhost:3003 | Velstrand Research's company account | Step 4 |
 | **Doubloon** | http://localhost:3000 | The seller's side: Velstrand Research puts its website on the network | Step 2 |
 | **Doubloon network, live** | http://localhost:3002 | What happens between the agents, for the audience | Step 3 |
 
@@ -43,7 +44,10 @@ And Li's **AI assistant** (for example Claude Desktop), with the Doubloon connec
 
 ---
 
-## 1. Li's bank (Partner Bank, :3001), about 30 s
+## 1. Emily's bank (Partner Bank, :3001), about 30 s
+
+**Flow since 2026-11-28:** Emily has no agent wallet yet. **Agent Wallet → Create wallet**: the MCP key and the assistant configuration appear, ready to copy; paste them in the assistant. **Recharge** 10 USDC from her current account. Everything is in USDC.
+
 
 Show the home page: her current account, her **AI agent wallet** card (balance, spent today) and recent activity. Click **AI agent**: what is in the wallet, what it spent today, its limits in plain words.
 

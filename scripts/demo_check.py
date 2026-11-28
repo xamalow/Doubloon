@@ -114,6 +114,9 @@ def check_bank_routes(r: Report, http: httpx.Client, args: argparse.Namespace, u
             pass
     if keys:
         r.add(OK, "bank routes (/bank/.well-known/jwks.json)", f"{len(keys)} badge signing key(s)")
+    elif res is not None and res.status_code == 200:
+        # The bank never creates its signing key when verifying: it appears with the first badge it issues.
+        r.add(OK, "bank routes (/bank/.well-known/jwks.json)", "bank answers; its badge signing key appears with the first badge")
     else:
         code = "no answer" if res is None else f"HTTP {res.status_code}"
         r.add(FAIL, "bank routes (/bank/.well-known/jwks.json)", f"{code}: is bank.router in OPTIONAL_ROUTERS?")

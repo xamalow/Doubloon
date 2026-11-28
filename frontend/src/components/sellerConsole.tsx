@@ -3,7 +3,6 @@
 // Seller console blocks, shared by the Doubloon dashboard (seller app) and /seller (development):
 // pricing policy (CLAUDE.md 4.3), data file upload, treasury with the revenue split.
 import { useCallback, useEffect, useState } from "react";
-import { RailAmount, RailBadge } from "@/components/network";
 import { when } from "@/components/payments";
 import { AddressLink, Button, Card, TxLink } from "@/components/ui";
 import * as api from "@/lib/client";
@@ -260,16 +259,10 @@ export function Treasury({ sellerId, onError }: { sellerId: string; onError: (e:
 
   return (
     <div className="grid items-start gap-4 lg:grid-cols-2">
-      <Card title="Treasury" subtitle="The seller's wallet at the bank, read on-chain" right={<AddressLink address={t.wallet_address} />}>
-        <div className="grid grid-cols-2 gap-3">
-          {(["usdc_base", "dcny_base"] as const).map((r) => (
-            <div key={r} className="rounded-lg border border-border bg-surface-2/50 p-3">
-              <RailBadge rail={r} />
-              <div className="mt-2 font-semibold">
-                <RailAmount amount={t.balances[r]} rail={r} />
-              </div>
-            </div>
-          ))}
+      <Card title="Treasury" subtitle="Your payout wallet at Partner Bank, read on-chain" right={<AddressLink address={t.wallet_address} />}>
+        <div className="rounded-lg border border-border bg-surface-2/50 p-4">
+          <div className="text-sm text-muted">Payout wallet balance</div>
+          <div className="mt-1 text-2xl font-semibold tabular-nums">{t.balances.usdc_base.toFixed(2)} USDC</div>
         </div>
         <div className="mt-3 flex justify-between text-sm">
           <span className="text-muted">Revenue today</span>
@@ -306,7 +299,7 @@ export function Treasury({ sellerId, onError }: { sellerId: string; onError: (e:
                   Sale <span className="text-xs text-muted">· {when(new Date(s.ts))} · {s.offer_id}</span>
                 </span>
                 <span className="flex items-center gap-2 text-xs">
-                  <RailAmount amount={s.amount} rail={s.rail} className="font-mono font-semibold text-ok" />
+                  <span className="font-mono font-semibold text-ok">+{s.amount_usdc.toFixed(2)} USDC</span>
                   {s.tx_hash && <TxLink hash={s.tx_hash} />}
                 </span>
               </li>
@@ -317,7 +310,7 @@ export function Treasury({ sellerId, onError }: { sellerId: string; onError: (e:
                   Payout <span className="text-xs text-muted">· {when(new Date(p.ts))}</span>
                 </span>
                 <span className="flex items-center gap-2 text-xs">
-                  <RailAmount amount={p.amount} rail={p.rail} className="font-mono" />
+                  <span className="font-mono">{p.amount.toFixed(2)} USDC</span>
                   <TxLink hash={p.tx_hash} />
                 </span>
               </li>
