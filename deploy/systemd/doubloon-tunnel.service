@@ -1,0 +1,12 @@
+[Unit]
+Description=Cloudflare tunnel doubloon (publishes the connector, the Velstrand site and the apps behind Access)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/cloudflared --no-autoupdate tunnel --config /etc/cloudflared/config.yml run doubloon
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

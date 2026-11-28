@@ -1,0 +1,15 @@
+[Unit]
+Description=Doubloon demo app %i (production build)
+After=doubloon-gateway.service
+
+[Service]
+User=doubloon
+WorkingDirectory=/opt/doubloon/app/frontend
+EnvironmentFile=/etc/doubloon/apps/%i.env
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/npx next start -H 127.0.0.1 -p ${PORT}
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
