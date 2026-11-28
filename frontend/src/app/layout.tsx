@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Nav } from "@/components/Nav";
-import { CursorGlow } from "@/components/CursorGlow";
 import { RealVsSimulated } from "@/components/RealVsSimulated";
 import { BankHeader, LiveHeader, SellerHeader } from "@/components/shells";
 import { APP } from "@/lib/config";
@@ -33,7 +32,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" className="text-[17px]">
       <body className={`${geistSans.variable} ${geistMono.variable} antialiased ${bank ? "theme-bank" : APP === "live" ? "theme-live" : ""}`}>
         <Providers>
-          {bank && <CursorGlow />}
           {header}
           <main className={`mx-auto px-4 sm:px-6 ${APP === "live" ? "max-w-[1500px] py-5" : APP === "all" ? "max-w-[1400px] py-8" : "max-w-6xl py-8"}`}>{children}</main>
           {APP === "all" ? <RealVsSimulated /> : <p className="pt-10 pb-6 text-center text-[11px] text-muted/70">Built for hackathon purposes</p>}

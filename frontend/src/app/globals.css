@@ -131,19 +131,6 @@
 .card-brand {
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease;
 }
-/* A soft light that follows the cursor (position set by CursorGlow), visible only while the pointer is on the card. */
-.card-brand::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.06) 40%, transparent 70%);
-  opacity: 0;
-  transition: opacity 0.3s ease;
-  pointer-events: none;
-}
-.card-brand:hover::after {
-  opacity: 1;
-}
 .theme-bank main section.card-brand:hover,
 .card-brand:hover {
   transform: translateY(-5px);
@@ -159,7 +146,7 @@
   z-index: 1;
 }
 @media (prefers-reduced-motion: reduce) {
-  .theme-bank main section.rounded-2xl, .card-brand, .card-brand::after { transition: none !important; }
+  .theme-bank main section.rounded-2xl, .card-brand { transition: none !important; }
   .theme-bank main section.rounded-2xl:hover, .card-brand:hover { transform: none; }
 }
 
