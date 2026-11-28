@@ -124,3 +124,25 @@ def test_offer_of_another_session_cannot_be_accepted(client, monkeypatch):
     offer_id = client.post("/s/velstrand/session/message", headers=h1, json={"message": "x"}).json()["offer"]["offer_id"]
     h2, _ = seller_session(client, Account.create(), agent_id="bot-two")
     assert client.post("/s/velstrand/offer/accept", headers=h2, json={"offer_id": offer_id}).status_code == 404
+
+
+def test_seller_manifest_publishes_price_ranges_endpoints_and_contracts(client, tmp_path, monkeypatch):
+    """W2-16: buyers and the middleware read prices, rails, routes and contract addresses from the signed manifest."""
+    deployment = tmp_path / "base-sepolia.json"
+    deployment.write_text('{"DCNYToken": "0x' + "11" * 20 + '", "AgentRegistry": "0x' + "22" * 20 + '", '
+                          '"deployed_at": "2026-11-28T00:00:00Z"}')
+    monkeypatch.setenv("BANK_DEPLOYMENTS_FILE", str(deployment))
+    db.update_publisher(name="Velstrand Research", wallet_address=Account.create().address, activated_at=db.now_iso())
+    manifest = client.get("/s/velstrand/.well-known/ai-data.json").json()
+    assert manifest["price_ranges"]["table"] == {"min": 0.35, "reference": 0.5, "max": 0.75}
+    assert manifest["pricing"]["policy_version"] is not None and manifest["pricing"]["fx_cny_per_usdc"] == 7.2
+    assert all(v["enabled"] for v in manifest["pricing"]["levers"].values())
+    assert manifest["offer_accept"] == "/s/velstrand/offer/accept"
+    assert manifest["pay"] == {"x402": "/pay/{offer_id}", "contract": "/s/velstrand/offer/{offer_id}/deliver"}
+    assert manifest["verified_by"] == "Partner Bank (simulated)" and manifest["fictional"] is True
+    assert manifest["contracts"]["DCNYToken"] == "0x" + "11" * 20 and "deployed_at" not in manifest["contracts"]
+    ok, _, _ = signing.verify_manifest(manifest)
+    assert ok
+    # Tampering with a price range breaks the signature.
+    manifest["price_ranges"]["table"]["max"] = 0.10
+    assert not signing.verify_manifest(manifest)[0]

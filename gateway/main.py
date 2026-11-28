@@ -82,5 +82,8 @@ for name in OPTIONAL_ROUTERS:
 
 
 @app.get("/health", tags=["meta"])
-def health() -> dict:
-    return {"status": "ok", "catalog_source": "mock" if p1_bridge.using_mock() else "p1"}
+def health(deep: bool = False) -> dict:
+    """Database, sellers, contracts, SDN cache, LLM key; `?deep=true` adds RPC, relayer gas, treasury and
+    facilitator checks (CLAUDE.md 12.2)."""
+    from gateway import health as health_checks
+    return health_checks.report(deep=deep)

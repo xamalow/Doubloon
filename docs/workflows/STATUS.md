@@ -46,7 +46,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [ ] **W2-13** (P0) Buyer agent prompt and behaviour: plan the facts, allocate the budget, compare sellers on price, freshness and coverage, counter when above reference, stop when enough, justify approvals, check delivered content, build a cited answer; `plan_made`, `sellers_compared`, `agent_thought`, `answer_ready` events
 - [ ] **W2-14** (P0) `/buyer/run` takes `{mission, agent_id, rail}` and uses the bank (no `.env` key); `/buyer/approve` becomes a thin proxy to the bank approval status for backward compatibility
 - [ ] **W2-15** (P1) Personalisation: compose a custom offer from facts (bundle of the exact facts asked), choose granularity, propose upsell (methodology) when relevant
-- [ ] **W2-16** (P1) Signed manifest per seller (adds `seller_id`, rails, price ranges, directory URL, contract addresses)
+- [x] **W2-16** (P1) Signed manifest per seller (adds `seller_id`, rails, price ranges, directory URL, contract addresses)
 - [ ] **W2-17** (P1) CI: `.github/workflows/ci.yml` running pytest, `forge test` (Foundry action), `tsc` and lint on every push and pull request; badge in README (W4)
 - [ ] **W2-18** (P1) Cost controls: `LLM_ROUTING`, `max_tokens` per call, prompt caching order, `llm_usage` events, per-wallet daily cap on negotiation messages; a cost-per-sale figure for the deck
 - [ ] **W2-19** (P2) `POST /events/ingest` (authenticated with `EVENTS_INGEST_TOKEN`) for components that do not share the database (hosted middleware, remote MCP)
