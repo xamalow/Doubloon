@@ -3,28 +3,26 @@ import { NextResponse, type NextRequest } from "next/server";
 
 const APP = process.env.NEXT_PUBLIC_APP || "all";
 
-const HOME: Record<string, string> = { bank: "/bank", live: "/live" };
 const ALLOWED: Record<string, (p: string) => boolean> = {
   bank: (p) => p === "/" || p.startsWith("/bank"),
   seller: (p) => p === "/" || p.startsWith("/onboarding") || p.startsWith("/dashboard"),
   live: (p) => p === "/" || p.startsWith("/live"),
 };
 
-// Rewrites and redirects reuse req.nextUrl (same origin as the request) instead of building a URL from req.url:
-// behind the Cloudflare tunnel req.url is https://localhost:<port>, so new URL(path, req.url) turned the home rewrite
-// into a proxy call to https://localhost and failed (500), and a redirect would have sent visitors to localhost.
-function to(req: NextRequest, pathname: string) {
-  const url = req.nextUrl.clone();
-  url.pathname = pathname;
-  url.search = "";
-  return url;
+// Behind the Cloudflare tunnel Next sees requests as https://localhost:<port> while it listens on http, so any
+// absolute URL built here (rewrite or redirect) became a call or a redirect to https://localhost. The home page
+// rewrite (/ -> /bank, /live) is therefore done in next.config.ts (always internal), and redirects go to the
+// public host of the request.
+// The public origin of the request (the host the visitor typed), never the local server address.
+function home(req: NextRequest) {
+  const host = req.headers.get("x-forwarded-host") ?? req.headers.get("host") ?? req.nextUrl.host;
+  const proto = (req.headers.get("x-forwarded-proto") ?? req.nextUrl.protocol.replace(":", "")).split(",")[0];
+  return `${proto}://${host}/`;
 }
 
 export function middleware(req: NextRequest) {
   if (APP === "all" || !ALLOWED[APP]) return NextResponse.next();
-  const path = req.nextUrl.pathname;
-  if (!ALLOWED[APP](path)) return NextResponse.redirect(to(req, "/"));
-  if (path === "/" && HOME[APP]) return NextResponse.rewrite(to(req, HOME[APP]));
+  if (!ALLOWED[APP](req.nextUrl.pathname)) return NextResponse.redirect(home(req));
   return NextResponse.next();
 }
 

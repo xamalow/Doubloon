@@ -20,7 +20,14 @@ const nextConfig: NextConfig = {
   // so the gateway is never published on the internet.
   async rewrites() {
     const gateway = (process.env.GATEWAY_INTERNAL_URL || "http://localhost:8000").replace(/\/$/, "");
-    return [{ source: "/gw/:path*", destination: `${gateway}/:path*` }];
+    // Each app's home page (/ -> its first screen). Done here, not in the middleware: a config rewrite to a path is
+    // always internal, also behind the tunnel.
+    const home = ({ bank: "/bank", live: "/live" } as Record<string, string>)[process.env.NEXT_PUBLIC_APP || ""];
+    return {
+      beforeFiles: home ? [{ source: "/", destination: home }] : [],
+      afterFiles: [{ source: "/gw/:path*", destination: `${gateway}/:path*` }],
+      fallback: [],
+    };
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
