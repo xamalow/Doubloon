@@ -2,6 +2,8 @@
 
 # Doubloon
 
+[![CI](https://github.com/xamalow/Doubloon/actions/workflows/ci.yml/badge.svg)](https://github.com/xamalow/Doubloon/actions/workflows/ci.yml)
+
 **A trusted network, run by banks, where AI agents buy and sell fragmented information.**
 *Any company. Any AI assistant. Any piece of information. Through a bank you trust.*
 
@@ -51,9 +53,19 @@ Real payments, not mock-ups, verifiable by anyone on a public block explorer:
 - **64 payments settled on-chain**: 62 on Base Sepolia (39.21 test USDC, 17 to 19 October 2026) and 2 on Base mainnet with real USDC.
 - **A full product sale on Base mainnet**: agent identity check, sales agent negotiation, LLM decision, code guards, x402 payment, delivery after settlement, for 0.10 USDC: [transaction on basescan.org](https://basescan.org/tx/0xc70ea043716023f1e76ef26dac5e27c814d51ae0ca541d797ee249c949d36f8f).
 - **A 2.00 USDC sale paid only after human approval**: [transaction on Base Sepolia](https://sepolia.basescan.org/tx/0xb59df8f6496f54d360c487d052cc10fa888a9cb6b97664d1fe2a8552050d80ea).
-- **449 automated Python tests** across the gateway, the bank, the sellers registry, ingestion, payments, the buyer agent, the MCP connector and the demo scripts, plus **13 Foundry tests** for the smart contracts.
+- **The bank flow on Base Sepolia**: agent registered on-chain, dCNY minted on deposit, a purchase split between seller, co-author and network fee in one transaction, settlement after the owner's approval, audit chain anchored: [payments/docs/ONCHAIN_EVIDENCE_BANK.md](payments/docs/ONCHAIN_EVIDENCE_BANK.md).
+- **598 automated Python tests** across the gateway, the bank, the sellers registry, ingestion, payments, the buyer agent, the MCP connector and the demo scripts, plus **14 Foundry tests** for the smart contracts, run by continuous integration on every push.
 
-The full list is read from the chain itself, not from our database: [payments/docs/ONCHAIN_EVIDENCE.md](payments/docs/ONCHAIN_EVIDENCE.md). These payments come from the single-publisher version of Doubloon; transactions of the bank flow (agent registry, bank-signed payments, dCNY mint, split settlement, audit anchor) will be added once the contracts are deployed.
+The full list is read from the chain itself, not from our database: [payments/docs/ONCHAIN_EVIDENCE.md](payments/docs/ONCHAIN_EVIDENCE.md). The x402 payments above come from the single-publisher version of Doubloon; the bank flow's transactions are listed in [payments/docs/ONCHAIN_EVIDENCE_BANK.md](payments/docs/ONCHAIN_EVIDENCE_BANK.md).
+
+**Contracts on Base Sepolia** (from [contracts/deployments/base-sepolia.json](contracts/deployments/base-sepolia.json)):
+
+| Contract | Address |
+| --- | --- |
+| DCNYToken (e-CNY-style test token, EIP-3009) | [0x566169162A4152C44DCc4e7b9bcC4F2956B3b9b7](https://sepolia.basescan.org/address/0x566169162A4152C44DCc4e7b9bcC4F2956B3b9b7) |
+| AgentRegistry (on-chain KYA) | [0xbA13546Db9f551D5F53dc7D62B296b4d518A59c0](https://sepolia.basescan.org/address/0xbA13546Db9f551D5F53dc7D62B296b4d518A59c0) |
+| DoubloonSettlement (one payment, several payees; daily cap per agent enforced on-chain) | [0x7Bb4974B9f2d2a668f257fC1C638731e94dFEeBC](https://sepolia.basescan.org/address/0x7Bb4974B9f2d2a668f257fC1C638731e94dFEeBC) |
+| AuditAnchor | [0x5c9d4E1083b370Db51eE695F482c4A816D5BaEee](https://sepolia.basescan.org/address/0x5c9d4E1083b370Db51eE695F482c4A816D5BaEee) |
 
 The demo sellers are fictional, and so are their company names and figures. **Velstrand Research** has a public demo site: [velstrand-research.vercel.app](https://velstrand-research.vercel.app).
 
@@ -154,8 +166,9 @@ Every step emits an event. The live view and the audit trail are built only from
 | Sellers registry, fact-level catalog, directory, per-seller routes, bank badge sessions, paid route per offer | Runs, tested |
 | MCP connector through the bank, with the approval asked to the human in the assistant | Runs, tested against the real bank router |
 | Three demo apps (bank, seller, live view), on the real backend and in a shared mock mode; demo seed, reset and check scripts | Runs |
-| Smart contracts (dCNY, AgentRegistry, DoubloonSettlement, AuditAnchor) | Written and tested (13 Foundry tests), not deployed yet |
-| Pricing bounds and autonomous seller agent, autonomous buyer agent, middleware, three demo sellers' data, dCNY rail and split settlement, audit anchoring, CI | In progress |
+| Smart contracts (dCNY, AgentRegistry, DoubloonSettlement, AuditAnchor) | Deployed on Base Sepolia, 14 Foundry tests; dCNY rail, split settlement and audit anchoring run on-chain |
+| Autonomous seller agent pricing inside published bounds, autonomous buyer agent through the bank, website middleware with Web Bot Auth, CI | Runs, tested |
+| The three demo sellers' data (Greater Bay Area report, Qiaolin dataset, Northmere site) | In progress |
 
 ---
 
@@ -283,7 +296,7 @@ cd frontend && npm install && npm run demo    # Doubloon :3000, Partner Bank :30
 - Interactive API docs of the running gateway: http://localhost:8000/docs.
 - To let your own AI assistant buy: in the bank app, **Account setup** → **Connect your AI assistant**, then paste the configuration it shows ([buyer-mcp/README.md](buyer-mcp/README.md)).
 - The bank's owner routes answer only from the gateway's machine (or with `BANK_OWNER_TOKEN`): run the web app on the same machine.
-- Contract addresses are read from `contracts/deployments/base-sepolia.json`, written by the deployment script. The contracts are not deployed yet; until then the dCNY rail and split settlement answer "not deployed yet".
+- Contract addresses are read from `contracts/deployments/base-sepolia.json`, written by the deployment script.
 
 ### 2. Base mainnet, real USDC
 
@@ -315,7 +328,7 @@ When the gateway is reachable from the internet, **only the agent routes should 
 
 ## Test cases
 
-449 automated Python tests and 13 Foundry tests, all passing on a clean checkout, with no API key, no funded wallet and no network:
+598 automated Python tests and 14 Foundry tests, all passing on a clean checkout, with no API key, no funded wallet and no network:
 
 ```bash
 .venv/bin/python -m pytest gateway/tests ingestion/tests payments/tests buyer-agent buyer-mcp/tests bank/tests sellers/tests scripts/tests -q
@@ -325,17 +338,17 @@ cd frontend && npx tsc --noEmit && npm run lint
 
 | Suite | Tests | What it checks |
 | --- | --- | --- |
-| `gateway/tests` | 148 | Human visitor redirected; KYA with wrong signer, replayed nonce, blocklisted and sanctioned wallets refused; per-seller routes and their legacy aliases; bank badge sessions (valid, expired, revoked, inactive, wrong issuer) and wallet-only restrictions; offer validation (exact price, excluded content, leaked figure, daily limit); prompt injection logged and ignored; LLM outage gives a safe refusal; owner-only routes; audit chain tamper detection; signed receipts; data retention |
+| `gateway/tests` | 249 | Human visitor redirected; KYA with wrong signer, replayed nonce, blocklisted and sanctioned wallets refused; per-seller routes and their legacy aliases; bank badge sessions (valid, expired, revoked, inactive, wrong issuer) and wallet-only restrictions; offer validation (exact price, excluded content, leaked figure, daily limit); prompt injection logged and ignored; LLM outage gives a safe refusal; owner-only routes; audit chain tamper detection; signed receipts; data retention |
 | `ingestion/tests` | 53 | Crawl, `robots.txt`, SSRF targets refused; PDF and HTML sections; internal pages flagged and never sellable; leak filter on number formats and Unicode variants |
 | `payments/tests` | 25 | Paid route per offer with its own price and payee; buyer controls owner-only; recovery of a paid but undelivered sale from the chain; rate limit; watermark; encrypted keystores |
 | `buyer-agent` | 26 | Budget, per-purchase cap, approval threshold, daily and hourly caps, structuring; tampered invoice (amount, `payTo`, network, asset, scheme) refused before signing; manifest signer pinned; licence receipt checked |
 | `buyer-mcp/tests` | 43 | Connector token required, and enough on its own (the bank names the agent); approval in the assistant accepted, declined, cancelled, unsupported, passkey required, refused by the bank; no approve tool exposed; blocked purchase; dCNY and contract settlement answers; never paying twice; HTTP mode; a full purchase against the real bank router |
-| `bank/tests` | 25 | Customers with sanctions and registry checks, custodial wallets that never expose a key, badges, mandates and their negative cases, compliance, payment authorisation, approvals and passkeys, seller wallets, split and treasury |
-| `sellers/tests` | 115 | Sellers registry and catalog API, fact-level catalog, legacy Velstrand view, directory search with no figure, leak filter over every seller |
+| `bank/tests` | 25 (+1 on a local EVM, needs Foundry) | Customers with sanctions and registry checks, custodial wallets that never expose a key, badges, mandates and their negative cases, compliance, payment authorisation, approvals and passkeys, seller wallets, split and treasury |
+| `sellers/tests` | 163 | Sellers registry and catalog API, fact-level catalog, legacy Velstrand view, directory search with no figure, leak filter over every seller |
 | `scripts/tests` | 14 | Demo seed idempotent, connector token shown once and stored hashed, top-up to a target, reset refuses without `--yes` and never touches keys, demo check blocks on a missing gateway, agent or funds |
-| `contracts` (Foundry) | 13 | dCNY roles and EIP-3009 flows, registry access control and revocation, split sums enforced, audit anchor |
+| `contracts` (Foundry) | 14 | dCNY roles and EIP-3009 flows, registry access control and revocation, split sums enforced, audit anchor |
 
-Unit tests replace the LLM with scripted outputs, mock GLEIF, RPC and facilitator calls, and keep the sanctions oracle off. Continuous integration is not set up yet.
+Unit tests replace the LLM with scripted outputs, mock GLEIF, RPC and facilitator calls, and keep the sanctions oracle off. Continuous integration (`.github/workflows/ci.yml`) runs the Python suites, `forge test`, and the frontend type check and lint on every push and pull request.
 
 **End-to-end scripts on the blockchain.** They need funded wallets and spend test USDC on Base Sepolia, so they run by hand, never in the unit suite.
 
@@ -384,7 +397,7 @@ Their real transactions are listed in [payments/docs/ONCHAIN_EVIDENCE.md](paymen
 
 ## Limits and roadmap
 
-**Being built for the demo** (see the status table under [Architecture](#architecture)): the autonomous seller agent pricing inside published bounds, the autonomous buyer agent, the website middleware, the three demo sellers' data, the deployment of the contracts with the dCNY rail and split settlement, audit anchoring on-chain, and continuous integration.
+**Being built for the demo** (see the status table under [Architecture](#architecture)): the three demo sellers' data.
 
 **Then:**
 
@@ -392,7 +405,6 @@ Their real transactions are listed in [payments/docs/ONCHAIN_EVIDENCE.md](paymen
 - **Hosted middleware** on seller websites (edge middleware or Worker), and Web Bot Auth signatures recognised next to bank badges.
 - **KYC provider** sandbox for real identity documents; EU, UN and UK sanctions lists.
 - **Keys** in a managed key service instead of encrypted keystores.
-- **On-chain spending limits** enforced by the settlement contract as a second line of defence.
 - **Business model:** collect the network fee in the settlement split.
 
 **Out of scope for now:** refunds and disputes, data-export rules beyond data labels (China PIPL work), real e-CNY access.

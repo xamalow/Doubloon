@@ -12,7 +12,7 @@ The demo runs as **three separate apps**, each on its own server and in its own 
 
 And Li's **AI assistant** (for example Claude Desktop), with the Doubloon connector.
 
-> **Status on 2026-11-28.** The three apps, the bank, the connector, the directory and the seller agent run on the real backend. A real purchase from the assistant still needs the bank's treasury and relayer wallets funded, the contracts deployed (W3-03) and the three demo sellers seeded (W1-05 to W1-09). Until then, the whole story runs in mock mode (`npm run demo:mock`, see [Fallbacks](#fallbacks)). Update this sheet after the first rehearsal on the real backend.
+> **Status on 2026-11-28.** The three apps, the bank (contracts deployed on Base Sepolia, operating wallets funded by W3), the connector, the seller and buyer agents and the middleware run on the real backend. The full story still waits for the three demo sellers' data (W1-05 to W1-09); until then it runs in mock mode (`npm run demo:mock`, see [Fallbacks](#fallbacks)). The bank's operating wallets are on the machine of whoever runs the demo (CLAUDE.md 12.1). Update this sheet after the first rehearsal on the real backend.
 
 ---
 
