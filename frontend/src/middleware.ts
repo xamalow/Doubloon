@@ -19,5 +19,5 @@ export function middleware(req: NextRequest) {
   return NextResponse.next();
 }
 
-// Pages only: API routes (the mock relay), Next assets and icons pass through.
-export const config = { matcher: ["/((?!api|_next|icon.svg|favicon.ico|brand).*)"] };
+// Pages only: API routes (the mock relay), the gateway proxy (/gw, public mode), Next assets and icons pass through.
+export const config = { matcher: ["/((?!api|gw|_next|icon.svg|favicon.ico|brand).*)"] };
