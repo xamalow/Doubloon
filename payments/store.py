@@ -81,6 +81,9 @@ def mark_settled(tx_id, tx_hash):
             "UPDATE transactions SET status = 'settled', tx_hash = ?, ts = ? WHERE tx_id = ?",
             (tx_hash.lower(), time.time(), tx_id),
         )
+    # The facilitator moved tokens outside the bank's own transactions: balances shown by the bank are stale now.
+    from bank import chain
+    chain.forget_balances()
 
 
 def get_by_offer(offer_id):

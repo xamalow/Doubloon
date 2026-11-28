@@ -53,6 +53,13 @@ def balance(rail: str, holder: str) -> float | None:
         return None
 
 
+def balances(holder: str) -> dict[str, float | None]:
+    """Balance on every rail, read in parallel: the first read of a screen costs one RPC round trip, not two."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(max_workers=len(RAILS)) as pool:
+        return dict(zip(RAILS, pool.map(lambda r: balance(r, holder), RAILS)))
+
+
 def check_x402_terms(payment_required_header: str, amount_usdc: float, pay_to: str) -> tuple[Any, list[str]]:
     """The 402 must ask exactly what the offer says, in USDC, on our network, to the seller's wallet."""
     try:

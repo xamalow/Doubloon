@@ -22,5 +22,5 @@ cd frontend && sudo -u doubloon npm ci --no-audit --no-fund --loglevel=error >/d
 sudo -u doubloon -H bash deploy/build_apps.sh >/dev/null
 systemctl restart doubloon-gateway doubloon-connector doubloon-velstrand 'doubloon-app@*'
 sleep 8
-systemctl is-active doubloon-gateway doubloon-connector doubloon-velstrand doubloon-app@seller doubloon-app@bank doubloon-app@live doubloon-app@business doubloon-tunnel | tr '\n' ' '; echo
+systemctl is-active doubloon-gateway doubloon-connector doubloon-velstrand doubloon-app@seller doubloon-app@bank doubloon-app@live doubloon-tunnel | tr '\n' ' '; echo
 REMOTE
