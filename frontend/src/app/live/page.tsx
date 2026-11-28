@@ -460,7 +460,7 @@ export default function LiveView() {
       )}
 
       {network.missions.length > 0 && (
-        <Card title="Missions in the network" subtitle="Each question the agent works on: its reasoning, the sellers it talks to, the bank's checks and the on-chain settlement">
+        <Card title={LIGHT ? "Missions" : "Missions in the network"} subtitle={LIGHT ? undefined : "Each question the agent works on: its reasoning, the sellers it talks to, the bank's checks and the on-chain settlement"}>
           <div className="space-y-2.5">
             {network.missions.map((m, i) => (
               <MissionCard

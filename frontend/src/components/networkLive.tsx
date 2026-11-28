@@ -10,7 +10,7 @@ import { TxLink } from "@/components/ui";
 import { BANK_APP_URL, MOCK_RELAY, USE_MOCKS } from "@/lib/config";
 import { labelFor } from "@/lib/eventLabels";
 import type { AppEvent, NetworkOffer, Rail } from "@/lib/types";
-import { PriceBand, RailAmount, RailBadge, SplitTable, checkName } from "./network";
+import { PriceBand, RailAmount, SplitTable, checkName } from "./network";
 
 // ---------------------------------------------------------------- model
 
@@ -433,16 +433,11 @@ export function MissionCard({
   return (
     <div className={`animate-fade-in overflow-hidden rounded-xl border ${isOpen ? "border-border bg-background/60" : "border-border bg-surface"}`}>
       <button onClick={() => setOpen(!isOpen)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-surface-2/60">
-        <span className="relative grid size-9 shrink-0 place-items-center rounded-full bg-accent/10 text-base">
-          🧭
-          {live && <span className="absolute -right-0.5 -top-0.5 size-2.5 animate-pulse rounded-full bg-accent ring-2 ring-surface" />}
-        </span>
+        <span className={`size-2.5 shrink-0 rounded-full ${live ? "animate-pulse bg-accent" : "bg-border"}`} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[15px] font-semibold tracking-tight">“{clip(m.text, 120)}”</div>
           <div className="truncate text-xs text-muted">
             {when(new Date(m.startedTs))} · {m.lanes.length} seller{m.lanes.length === 1 ? "" : "s"}
-            {m.agentId && <span className="font-mono"> · {m.agentId}</span>}
-            {m.answer && <span> · {m.answer.spent.toFixed(2)} of {(m.answer.budget || m.answer.spent + m.answer.remaining).toFixed(2)} USDC spent today</span>}
           </div>
         </div>
         <span className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${status.cls}`}>{status.label}</span>
@@ -454,7 +449,7 @@ export function MissionCard({
           {waiting && m.approval && <ApprovalBanner approval={m.approval} sellerName={name(m.lanes.find((l) => l.status === "waiting")?.sellerId ?? "")} onMockApprove={onMockApprove} />}
 
           {(m.plan || m.thoughts.length > 0) && <Reasoning plan={m.plan} thoughts={m.thoughts} onSelect={onSelect} />}
-          {(m.directory || m.compared.length > 0) && <Directory directory={m.directory} compared={m.compared} name={name} onSelect={onSelect} />}
+          {(m.directory || m.compared.length > 0) && <Directory compared={m.compared} name={name} onSelect={onSelect} />}
 
           {m.lanes.map((l) => (
             <SellerLane key={l.sellerId} lane={l} name={name(l.sellerId)} onSelect={onSelect} />
@@ -465,7 +460,7 @@ export function MissionCard({
               <span className="size-1.5 animate-pulse rounded-full bg-accent" /> The agent is working…
             </div>
           )}
-          {m.answer && <AnswerCard answer={m.answer} name={name} onSelect={onSelect} />}
+          {m.answer && <AnswerCard answer={m.answer} name={name} />}
         </div>
       )}
     </div>
@@ -476,22 +471,20 @@ function ApprovalBanner({ approval, sellerName, onMockApprove }: { approval: Non
   const inAssistant = approval.channel !== "passkey";
   return (
     <div className="animate-fade-in flex flex-wrap items-center gap-3 rounded-lg border border-warn/40 bg-warn/5 px-3 py-2.5 text-sm">
-      <span className="text-lg">✋</span>
       <div className="min-w-0 flex-1">
-        <div className="font-semibold text-warn">Waiting for the owner{inAssistant ? ", in the AI assistant" : ", passkey required"}</div>
-        <div className="text-xs text-muted">
-          {approval.amount.toFixed(2)} USDC to {sellerName || "the seller"} is above the approval threshold. The agent cannot approve by itself.
+        <div className="font-semibold text-warn">
+          Waiting for the owner · {approval.amount.toFixed(2)} USDC to {sellerName || "the seller"}
         </div>
       </div>
       {onMockApprove && inAssistant && (
         <button onClick={() => onMockApprove(approval.id)} className="rounded-lg bg-warn px-3 py-1.5 text-xs font-medium text-white hover:brightness-110" title="Mock mode: plays the owner's answer in the assistant's confirmation form">
-          Simulate: owner approves in the assistant
+          Approve
         </button>
       )}
       {approval.id && (
         // The approval page belongs to the bank app. Mock state without a relay lives in this tab, so it opens here.
         <Link href={`${BANK_APP_URL}/bank/approve/${approval.id}`} target={USE_MOCKS && !MOCK_RELAY ? undefined : "_blank"} className="rounded-lg border border-warn/50 px-3 py-1.5 text-xs font-medium text-warn hover:bg-warn/10">
-          {inAssistant ? "Open the approval page ↗" : "Approve with passkey on the bank page ↗"}
+          {inAssistant ? "Approval page ↗" : "Approve with passkey ↗"}
         </Link>
       )}
     </div>
@@ -503,7 +496,7 @@ function Reasoning({ plan, thoughts, onSelect }: { plan: AppEvent | null; though
   const alloc = (plan?.payload.allocation as Record<string, number> | undefined) ?? {};
   return (
     <section className="rounded-lg border border-border bg-surface p-3">
-      <Header icon="💭" title="The agent's reasoning" />
+      <Header title="Reasoning" />
       {plan && (
         <button onClick={() => onSelect(plan)} className="mt-2 block w-full rounded-lg bg-surface-2/60 p-2.5 text-left text-sm hover:bg-surface-2">
           <div className="text-xs font-medium text-muted">Plan · budget {num(plan.payload.budget).toFixed(2)} USDC</div>
@@ -526,10 +519,8 @@ function Reasoning({ plan, thoughts, onSelect }: { plan: AppEvent | null; though
       <ul className="mt-2 space-y-1">
         {thoughts.map((t) => (
           <li key={String(t.event_id)}>
-            <button onClick={() => onSelect(t)} className="animate-bubble-left w-full rounded-lg px-2 py-1 text-left text-sm italic text-foreground/80 hover:bg-surface-2/60">
-              <span className="mr-1 not-italic">💭</span>
+            <button onClick={() => onSelect(t)} className="animate-bubble-left w-full rounded-lg px-2 py-1 text-left text-sm text-foreground/85 hover:bg-surface-2/60">
               {str(t.payload.summary) && str(t.payload.summary) !== t.summary ? `${t.summary}` : t.summary}
-              <span className="ml-2 text-[11px] not-italic text-muted">{clock(t.ts)}</span>
             </button>
           </li>
         ))}
@@ -538,10 +529,10 @@ function Reasoning({ plan, thoughts, onSelect }: { plan: AppEvent | null; though
   );
 }
 
-function Directory({ directory, compared, name, onSelect }: { directory: AppEvent | null; compared: AppEvent[]; name: (s: string) => string; onSelect: (e: AppEvent) => void }) {
+function Directory({ compared, name, onSelect }: { compared: AppEvent[]; name: (s: string) => string; onSelect: (e: AppEvent) => void }) {
   return (
     <section className="rounded-lg border border-border bg-surface p-3">
-      <Header icon="📇" title="Directory and comparison" right={directory ? <span className="text-xs text-muted">{num(directory.payload.results)} items found</span> : null} />
+      <Header title="Sellers compared" />
       {compared.map((c) => {
         const cands = (c.payload.candidates as { seller_id: string; content_id: string; price_range?: { min: number; reference: number; max: number }; as_of?: string }[]) ?? [];
         const choice = str(c.payload.choice);
@@ -559,11 +550,9 @@ function Directory({ directory, compared, name, onSelect }: { directory: AppEven
                       {x.price_range.min.toFixed(2)} – {x.price_range.max.toFixed(2)} USDC · ref {x.price_range.reference.toFixed(2)}
                     </div>
                   )}
-                  {x.as_of && <div className="text-muted">data as of {x.as_of}</div>}
                 </div>
               ))}
             </div>
-            {str(c.payload.reason) && <p className="mt-1 text-xs text-muted">Why: {str(c.payload.reason)}</p>}
           </button>
         );
       })}
@@ -577,7 +566,6 @@ function SellerLane({ lane: l, name, onSelect }: { lane: Lane; name: string; onS
   return (
     <section className="rounded-lg border border-border bg-surface p-3">
       <Header
-        icon="🏷️"
         title={name}
         right={
           <span className="flex items-center gap-2">
@@ -612,7 +600,7 @@ function LaneRow({ item: it, fresh, onSelect }: { item: LaneItem; fresh: boolean
       return (
         <div className={`flex ${it.side === "buyer" ? "justify-start" : "justify-end"} ${anim}`}>
           <button onClick={() => onSelect(it.event)} className="max-w-[75%] px-2 py-0.5 text-left text-xs italic text-muted hover:text-foreground">
-            💭 {clip(it.text, 200)}
+            {clip(it.text, 160)}
           </button>
         </div>
       );
@@ -628,10 +616,7 @@ function LaneRow({ item: it, fresh, onSelect }: { item: LaneItem; fresh: boolean
                 <span className="font-semibold">
                   {it.title} · {num(o.price_usdc).toFixed(2)} USDC
                 </span>
-                <span className="flex gap-1">{(o.rails ?? []).map((r) => <RailBadge key={r} rail={r} />)}</span>
               </div>
-              {o.scope && <div className="text-xs text-muted">{clip(o.scope, 140)}</div>}
-              {o.price_by_rail?.dcny_base !== undefined && <div className="text-[11px] text-muted">or ¥ {num(o.price_by_rail.dcny_base).toFixed(2)} dCNY (demo rate)</div>}
             </button>
             {hasBand && (
               <div className="mt-1">
@@ -640,7 +625,7 @@ function LaneRow({ item: it, fresh, onSelect }: { item: LaneItem; fresh: boolean
             )}
             {ok !== null && (
               <button onClick={() => onSelect(it.checked!)} className={`mt-1 text-[11px] font-medium ${ok ? "text-ok" : "text-bad"}`}>
-                {ok ? "✓ Price inside the published range, every discount within its limit" : "⛔ Price outside the published range: blocked by code"}
+                {ok ? "✓ Within the published range" : "⛔ Outside the published range, blocked"}
               </button>
             )}
           </div>
@@ -660,7 +645,7 @@ function LaneRow({ item: it, fresh, onSelect }: { item: LaneItem; fresh: boolean
       return (
         <div className={`flex justify-center ${anim}`}>
           <button onClick={() => onSelect(it.event)} className={`rounded-full px-3 py-1 text-xs ring-1 ${it.tone === "ok" ? "bg-ok/10 text-ok ring-ok/30" : it.tone === "warn" ? "bg-warn/10 text-warn ring-warn/30" : "bg-surface text-muted ring-border"}`}>
-            🌐 {it.text}
+            {it.text}
           </button>
         </div>
       );
@@ -671,9 +656,8 @@ function LaneRow({ item: it, fresh, onSelect }: { item: LaneItem; fresh: boolean
         <div className={`flex justify-center ${anim}`}>
           <div className="w-full max-w-lg rounded-xl bg-ok/5 px-3 py-2 text-sm ring-1 ring-ok/30">
             <button onClick={() => onSelect(it.event)} className="flex w-full flex-wrap items-center justify-between gap-2 text-left">
-              <span className="font-medium text-ok">⛓️ Settled on-chain</span>
+              <span className="font-medium text-ok">✓ Settled on-chain</span>
               <span className="flex items-center gap-2">
-                <RailBadge rail={it.rail} />
                 <RailAmount amount={it.amount} rail={it.rail} className="font-mono text-xs font-semibold" />
               </span>
             </button>
@@ -695,7 +679,7 @@ function LaneRow({ item: it, fresh, onSelect }: { item: LaneItem; fresh: boolean
       return (
         <div className={`flex justify-end ${anim}`}>
           <button onClick={() => onSelect(it.event)} className="rounded-2xl rounded-br-md bg-accent px-3 py-1.5 text-left text-sm text-white">
-            📦 Data delivered <span className="text-xs text-white/80">· {it.note}</span>
+            Data delivered
           </button>
         </div>
       );
@@ -716,7 +700,7 @@ export function BankChecks({ steps, onSelect }: { steps: BankStep[]; onSelect: (
   return (
     <div className="animate-fade-in rounded-lg border border-dashed border-border bg-background/70 px-2.5 py-2">
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
-        <span className="mr-1 font-medium text-muted">🏦 Bank</span>
+        <span className="mr-1 font-medium text-muted">WeBank</span>
         {steps.map((s, i) => (
           <span key={s.key} className="flex items-center gap-1.5">
             {i > 0 && <span className="text-muted">→</span>}
@@ -726,7 +710,6 @@ export function BankChecks({ steps, onSelect }: { steps: BankStep[]; onSelect: (
               className={`animate-pop rounded-full px-2 py-0.5 font-medium ring-1 ${STEP_STYLE[s.tone]}`}
             >
               {STEP_ICON[s.tone]} {s.label}
-              {s.detail && <span className="font-normal opacity-80"> · {s.detail}</span>}
             </button>
           </span>
         ))}
@@ -745,38 +728,32 @@ export function BankChecks({ steps, onSelect }: { steps: BankStep[]; onSelect: (
   );
 }
 
-function AnswerCard({ answer, name, onSelect }: { answer: NonNullable<Mission["answer"]>; name: (s: string) => string; onSelect: (e: AppEvent) => void }) {
+function AnswerCard({ answer, name }: { answer: NonNullable<Mission["answer"]>; name: (s: string) => string }) {
   const budget = answer.budget || answer.spent + answer.remaining;
   return (
     <section className="animate-pop rounded-lg border border-ok/40 bg-ok/5 p-3">
-      <Header icon="📝" title="Cited answer returned to the assistant" right={<span className="text-sm font-semibold text-ok">{answer.spent.toFixed(2)} of {budget.toFixed(2)} USDC spent today</span>} />
+      <Header title="Answer" right={<span className="text-sm font-semibold text-ok">{answer.spent.toFixed(2)} / {budget.toFixed(2)} USDC</span>} />
       <ul className="mt-2 divide-y divide-ok/20">
         {answer.facts.map((f) => (
           <li key={f.offer_id + f.label} className="flex flex-wrap items-center justify-between gap-2 py-1.5 text-sm">
             <span className="min-w-0">
               <span className="font-medium">{f.label}</span>
-              <span className="text-xs text-muted"> · {name(f.seller_id)} · receipt {f.offer_id}</span>
+              <span className="text-xs text-muted"> · {name(f.seller_id)}</span>
             </span>
             <span className="flex items-center gap-2 text-xs">
-              <RailBadge rail={f.rail} />
               {f.tx_hash && <TxLink hash={f.tx_hash} />}
             </span>
           </li>
         ))}
       </ul>
-      <button onClick={() => onSelect(answer.event)} className="mt-1 text-[11px] text-muted hover:text-foreground">
-        Every figure has a seller, a signed receipt and an on-chain transaction.
-      </button>
     </section>
   );
 }
 
-function Header({ icon, title, right }: { icon: string; title: string; right?: React.ReactNode }) {
+function Header({ title, right }: { title: string; right?: React.ReactNode }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-muted uppercase">
-        <span>{icon}</span> {title}
-      </span>
+      <span className="text-xs font-semibold tracking-wide text-muted uppercase">{title}</span>
       {right}
     </div>
   );
@@ -788,7 +765,7 @@ export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelec
   if (!events.length) return null;
   return (
     <div className="rounded-xl border border-border bg-surface p-3">
-      <Header icon="🏦" title="Bank and website activity" />
+      <Header title="Bank" />
       <ul className="mt-2 space-y-1">
         {events
           .slice(-8)
@@ -799,7 +776,7 @@ export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelec
             return (
               <li key={String(e.event_id)} className="flex flex-wrap items-center justify-between gap-2 text-sm">
                 <button onClick={() => onSelect(e)} className="min-w-0 text-left hover:underline">
-                  {l.icon} <span className="font-medium">{l.title}</span> <span className="text-xs text-muted">· {clip(e.summary, 90)}</span>
+                  <span className="font-medium">{l.title}</span>
                 </button>
                 <span className="flex items-center gap-2 text-xs text-muted">
                   {hash && <TxLink hash={hash} />}
@@ -830,14 +807,10 @@ function activePart(e: AppEvent | undefined): { part: Part | null; seller: strin
   return { part: null, seller: null };
 }
 
-function Box({ on, icon, title, line, children }: { on: boolean; icon: string; title: string; line: string; children?: React.ReactNode }) {
+function Box({ on, title, children }: { on: boolean; title: string; children?: React.ReactNode }) {
   return (
-    <div className={`min-w-0 flex-1 rounded-xl border px-3.5 py-3 transition-all duration-500 ${on ? "border-accent bg-accent/12 shadow-[0_0_0_4px_color-mix(in_srgb,var(--accent)_18%,transparent)]" : "border-border/70 bg-surface/50"}`}>
-      <div className="flex items-center gap-2">
-        <span className="text-base">{icon}</span>
-        <span className={`truncate font-medium ${on ? "text-foreground" : "text-foreground/90"}`}>{title}</span>
-      </div>
-      <div className="mt-1 truncate text-xs text-muted">{line}</div>
+    <div className={`min-w-0 flex-1 rounded-xl border px-3.5 py-3.5 transition-all duration-500 ${on ? "btn-brand scale-[1.03] border-transparent text-white shadow-glow" : "border-border bg-surface shadow-soft"}`}>
+      <span className="block truncate text-center font-semibold">{title}</span>
       {children}
     </div>
   );
@@ -859,27 +832,24 @@ function Arrow({ label, on }: { label: string; on: boolean }) {
 export function NetworkMap({ events, sellerNames }: { events: AppEvent[]; sellerNames: Record<string, string> }) {
   const last = events.at(-1);
   const { part, seller } = activePart(last);
-  const sellers = Object.keys(sellerNames).length ? Object.entries(sellerNames) : [["velstrand", "Velstrand Research"], ["qiaolin", "Qiaolin Trade Data"], ["northmere", "Northmere Industrial Insights"]];
   const link = (a: Part, b: Part) => part === a || part === b;
   return (
-    <div className="rounded-2xl border border-border/70 bg-surface/40 px-5 py-4">
+    <div className="rounded-2xl border border-border bg-surface-2/60 px-6 py-5">
       <div className="flex items-stretch">
-        <Box on={part === "assistant"} icon="💬" title="AI assistant" line="asks the question" />
+        <Box on={part === "assistant"} title="AI assistant" />
         <Arrow label="asks" on={link("assistant", "connector")} />
-        <Box on={part === "connector"} icon="🔌" title="MCP connector" line="no key, no budget" />
+        <Box on={part === "connector"} title="MCP connector" />
         <Arrow label="pay" on={link("connector", "bank")} />
-        <Box on={part === "bank"} icon="🏦" title="WeBank" line="wallet · mandate · signs" />
+        <Box on={part === "bank"} title="WeBank" />
         <Arrow label="badge" on={link("bank", "network")} />
-        <Box on={part === "network"} icon="🕸️" title="Doubloon network" line="verified sellers · negotiation" />
+        <Box on={part === "network"} title="Doubloon network" />
         <Arrow label="buy" on={link("network", "sellers")} />
-        <Box on={part === "sellers"} icon="🏷️" title="Sellers" line={sellers.map(([, n]) => String(n).split(" ")[0]).join(" · ")}>
-          {part === "sellers" && seller && <div className="mt-1 truncate text-xs text-accent">{sellerNames[seller] ?? seller}</div>}
+        <Box on={part === "sellers"} title="Sellers">
+          {part === "sellers" && seller && <div className="mt-1 truncate text-center text-xs text-white/85">{sellerNames[seller] ?? seller}</div>}
         </Box>
       </div>
-      <div className={`mt-3 flex items-center gap-2 rounded-xl border px-3.5 py-2 text-sm transition-all duration-500 ${part === "chain" ? "border-accent bg-accent/12 text-foreground" : "border-border/70 bg-surface/50 text-muted"}`}>
-        <span>⛓️</span>
-        <span className="font-medium text-foreground/90">Base blockchain</span>
-        <span className="truncate text-xs">every payment settles here before any data is delivered</span>
+      <div className={`mt-3 flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-sm transition-all duration-500 ${part === "chain" ? "btn-brand border-transparent text-white shadow-glow" : "border-border bg-surface shadow-soft"}`}>
+        <span className="font-semibold">Base blockchain</span>
       </div>
       <div className="mt-3 h-5 truncate font-mono text-xs text-muted">
         {last ? (
