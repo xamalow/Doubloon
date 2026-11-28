@@ -25,15 +25,23 @@ function NavLinks({ links }: { links: { href: string; label: string; match: (p: 
 // navy monogram is kept on the branch p3/brand-own-monogram.
 export function BankCrest({ size = 30 }: { size?: number }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src="/brand/webank-icon.png" width={size} height={size} alt="" aria-hidden="true" className="rounded-md shadow-[0_2px_6px_rgba(16,26,51,0.18)]" />
+    <span className="relative inline-block shrink-0 overflow-hidden rounded-md shadow-[0_2px_6px_rgba(16,26,51,0.22),inset_0_0_0_1px_rgba(16,26,51,0.08)]" style={{ width: size, height: size }} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/webank-icon.png" width={size} height={size} alt="" className="block" />
+      <span className="metal-sheen absolute inset-0" />
+    </span>
   );
 }
 
-export function WeBankLogo({ height = 26 }: { height?: number }) {
+// The wordmark keeps its colours; a fixed sheen masked by the logo itself gives the letters a brushed-metal light.
+export function WeBankLogo({ height = 20 }: { height?: number }) {
+  const width = Math.round((height * 244) / 48);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src="/brand/webank-logo.png" alt="WeBank" height={height} width={Math.round((height * 244) / 48)} style={{ height, width: "auto" }} />
+    <span className="relative inline-block shrink-0" style={{ width, height }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/webank-logo.png" alt="WeBank" width={width} height={height} className="metal-logo block" />
+      <span className="metal-sheen absolute inset-0" style={{ mask: "url(/brand/webank-logo.png) center / contain no-repeat", WebkitMask: "url(/brand/webank-logo.png) center / contain no-repeat" }} aria-hidden="true" />
+    </span>
   );
 }
 
@@ -60,7 +68,7 @@ function BankShell({ tag, links, who, home }: { tag?: string; links: { href: str
       <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-8 gap-y-2 px-4 py-4 sm:px-6">
         <Link href={home} className="flex items-center gap-2.5 text-lg font-semibold tracking-tight">
           <WeBankLogo />
-          {tag && <span className="rounded-md bg-[var(--brand-steel,#5a6c92)] px-2 py-0.5 text-xs font-semibold tracking-wide text-white uppercase">{tag}</span>}
+          {tag && <span className="metal-tag rounded-md px-2 py-0.5 text-xs font-semibold tracking-wide text-white uppercase">{tag}</span>}
         </Link>
         <NavLinks links={links} />
         <span className="ml-auto flex items-center gap-2.5 text-muted">
