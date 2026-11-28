@@ -28,6 +28,7 @@ export default function AgentWalletPage() {
   const [connected, setConnected] = useState(false);
   const [open, setOpen] = useState<SpendingEntry | null>(null);
   const [pausing, setPausing] = useState(false);
+  const [closing, setClosing] = useState(false);
   // The checklist shows while the set-up is unfinished, and stays long enough to say it is done.
   const [setup, setSetup] = useState(false);
   const endSetup = useCallback(() => setSetup(false), []);
@@ -101,6 +102,23 @@ export default function AgentWalletPage() {
       setError(String(e));
     } finally {
       setPausing(false);
+    }
+  };
+
+  // Closing revokes the agent at the bank (badge refused, on-chain registry updated, its MCP key stops working);
+  // the page then offers to create a new wallet, which is how the demo is replayed.
+  const closeWallet = async () => {
+    if (!window.confirm("Close this agent wallet? Your AI assistant loses access, and you can create a new wallet.")) return;
+    setClosing(true);
+    try {
+      await api.revokeAgent(agentId);
+      setNewKey(null);
+      setSetup(false);
+      id.update({ agentId: null });
+    } catch (e) {
+      setError(String(e));
+    } finally {
+      setClosing(false);
     }
   };
 
@@ -204,6 +222,14 @@ export default function AgentWalletPage() {
           </ul>
         )}
       </section>
+
+      {agent?.status === "active" && (
+        <div className="flex justify-center pt-2">
+          <button onClick={() => void closeWallet()} disabled={closing} className="text-sm text-muted transition hover:text-bad disabled:opacity-50">
+            {closing ? "Closing…" : "Close this wallet"}
+          </button>
+        </div>
+      )}
 
       {open && <PurchaseDrawer entry={open} sellerName={sellers[open.seller_id] ?? open.seller_id} onClose={() => setOpen(null)} />}
     </div>

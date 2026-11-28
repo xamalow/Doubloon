@@ -40,7 +40,12 @@ export function useBankIdentity() {
       let cur = read();
       // A remembered id may point to a customer or agent that no longer exists (fresh database, mock reload).
       if (cur.customerId) await api.getCustomer(cur.customerId).catch(() => (cur = { customerId: null, agentId: null }));
-      if (cur.agentId) await api.getAgent(cur.agentId).catch(() => (cur = { ...cur, agentId: null }));
+      // A closed (revoked) wallet is gone for the screens: the next one is created from Agent Wallet.
+      if (cur.agentId)
+        await api.getAgent(cur.agentId).then(
+          (a) => a.status !== "active" && (cur = { ...cur, agentId: null }),
+          () => (cur = { ...cur, agentId: null }),
+        );
       try {
         if (!cur.customerId) {
           // Sellers are bank customers too: prefer the customer who already has an agent wallet (the buyer).
@@ -56,7 +61,7 @@ export function useBankIdentity() {
         }
         if (cur.customerId && !cur.agentId) {
           const agents = await api.listAgents(cur.customerId);
-          cur = { ...cur, agentId: agents.find((a) => a.status === "active")?.agent_id ?? agents[0]?.agent_id ?? null };
+          cur = { ...cur, agentId: agents.find((a) => a.status === "active")?.agent_id ?? null };
         }
       } catch {
         // gateway without the list routes yet: the bank screen lets the user onboard a customer
