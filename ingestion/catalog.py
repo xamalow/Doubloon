@@ -309,12 +309,52 @@ def finalize_item(p, meta, index):
     return item, sorted(leaked)
 
 
-def run_scan(url):
+def paid_index(planned):
+    """Leak-filter index of a batch of planned items: figures of sold and internal texts, minus free ones."""
+    return build_index(
+        [p["text"] for p in planned if p["kind"] in ("report_section", "page_section", "internal_page") or p["internal"]],
+        [p["text"] for p in planned if p["kind"] in ("article", "page") and not p["internal"]],
+    )
+
+
+def describe_planned(planned, writer, on_item=None):
+    """LLM (or heuristic) metadata for every planned item, in parallel, checked against the batch's
+    own paid figures. Returns ({content_id: item}, {content_id: text}, {content_id: url})."""
+    index = paid_index(planned)
+    items, contents, sources = {}, {}, {}
+
+    def describe(p):
+        meta = writer.describe(p["title"], p["section"], p["text"], p["url"])
+        source = "llm" if meta else "heuristic"
+        return p, meta or fallback_metadata(p["title"], p["section"], p["text"]), source
+
+    with ThreadPoolExecutor(max_workers=LLM_WORKERS) as pool:
+        for future in as_completed([pool.submit(describe, p) for p in planned]):
+            p, meta, source = future.result()
+            item, leaked = finalize_item(p, meta, index)
+            items[item["content_id"]] = item
+            contents[item["content_id"]] = p["text"]
+            sources[item["content_id"]] = p["url"]
+            if on_item:
+                on_item(p, item, source, leaked)
+    return items, contents, sources
+
+
+def _save_legacy(items, contents, sources):
+    store.replace_catalog(items, contents, sources)
+    return store.get_catalog()
+
+
+def run_scan(url, save=None, seller_id=None):
+    """Crawl url and store the catalog. `save(items, contents, sources) -> stored catalog` defaults to the
+    legacy single-publisher tables; sellers.onboarding passes its own to store a seller's catalog."""
     if not _scan_lock.acquire(blocking=False):
         raise ScanInProgress("a scan is already running")
+    save = save or _save_legacy
+    tag = {"seller_id": seller_id} if seller_id else {}
     started = time.monotonic()
     try:
-        log_event(None, "publisher", "scan_started", f"Scan started for {url}", {"url": url})
+        log_event(None, "publisher", "scan_started", f"Scan started for {url}", {"url": url, **tag})
 
         def on_document(doc):
             label = "report" if doc.kind == "pdf" else "page"
@@ -328,35 +368,19 @@ def run_scan(url):
                       {"blocked_by_robots": result.blocked_by_robots, "errors": result.errors})
 
         planned = plan_items(result)
-        index = build_index(
-            [p["text"] for p in planned if p["kind"] in ("report_section", "page_section", "internal_page") or p["internal"]],
-            [p["text"] for p in planned if p["kind"] in ("article", "page") and not p["internal"]],
-        )
-
         writer = MetadataWriter()
-        items, contents, sources = {}, {}, {}
 
-        def describe(p):
-            meta = writer.describe(p["title"], p["section"], p["text"], p["url"])
-            source = "llm" if meta else "heuristic"
-            return p, meta or fallback_metadata(p["title"], p["section"], p["text"]), source
+        def on_item(p, item, source, leaked):
+            flag = " (flagged internal, excluded)" if item["sensitivity"] == "internal" else ""
+            log_event(None, "publisher", "scan_indexing", f"Indexed {item['title']}, {item['section']}{flag}",
+                      {"item": item, "metadata_source": source, "redacted_fields": leaked, "url": p["url"], **tag})
 
-        with ThreadPoolExecutor(max_workers=LLM_WORKERS) as pool:
-            for future in as_completed([pool.submit(describe, p) for p in planned]):
-                p, meta, source = future.result()
-                item, leaked = finalize_item(p, meta, index)
-                items[item["content_id"]] = item
-                contents[item["content_id"]] = p["text"]
-                sources[item["content_id"]] = p["url"]
-                flag = " (flagged internal, excluded)" if item["sensitivity"] == "internal" else ""
-                log_event(None, "publisher", "scan_indexing", f"Indexed {item['title']}, {item['section']}{flag}",
-                          {"item": item, "metadata_source": source, "redacted_fields": leaked, "url": p["url"]})
-
+        items, contents, sources = describe_planned(planned, writer, on_item)
         ordered = [items[k] for k in sorted(items)]
-        store.replace_catalog(ordered, contents, sources)
-        catalog = store.get_catalog()
+        catalog = save(ordered, contents, sources)
         counts = Counter(i["status"] for i in catalog)
         summary = {
+            **tag,
             "url": url,
             "documents": len(result.documents),
             "items": len(catalog),
@@ -375,7 +399,8 @@ def run_scan(url):
         return summary
     except Exception as err:
         # scan_failed is not in the event list yet, proposed to P2 for /shared/events.py
-        log_event(None, "publisher", "scan_failed", f"Scan failed for {url}", {"url": url, "error": str(err)[:300]})
+        log_event(None, "publisher", "scan_failed", f"Scan failed for {url}",
+                  {"url": url, "error": str(err)[:300], **tag})
         raise
     finally:
         _scan_lock.release()

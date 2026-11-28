@@ -6,15 +6,15 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 ## W1: Sellers, data and web (Nathanaël, P1)
 
 - [x] **W1-01** (P0) Create `sellers/` package: `db.py` (tables of 5.1 via `register_schema`), `schemas.py`, `registry.py` with the 4.2 Python API, stub data first
-- [ ] **W1-02** (P0) Seller onboarding paths: from a crawled URL (existing scan, now per seller) and from uploaded files (CSV, PDF; XLSX optional) through `POST /s/{seller_id}/publisher/upload` (owner only)
-- [ ] **W1-03** (P0) Migrate the current single-publisher catalog to `seller_id = velstrand` (content ids prefixed `velstrand_`), keep the old tables readable
-- [ ] **W1-04** (P0) Fact-level catalog: split each section into facts (one company, one metric, one period) and small tables, with `parent_id`, `as_of`, `data_label`
+- [x] **W1-02** (P0) Seller onboarding paths: from a crawled URL (existing scan, now per seller) and from uploaded files (CSV, PDF; XLSX optional) through `POST /s/{seller_id}/publisher/upload` (owner only)
+- [x] **W1-03** (P0) Migrate the current single-publisher catalog to `seller_id = velstrand` (content ids prefixed `velstrand_`), keep the old tables readable
+- [x] **W1-04** (P0) Fact-level catalog: split each section into facts (one company, one metric, one period) and small tables, with `parent_id`, `as_of`, `data_label`
 - [ ] **W1-05** (P0) Demo seller `velstrand`: add a "Greater Bay Area battery suppliers 2025" report to `truth.json` (growth, capacity, unit prices of 8 fictional suppliers), rebuild the site
 - [ ] **W1-06** (P0) Demo seller `qiaolin`: `site-demo/sellers/qiaolin/truth.json` + generated CSV (monthly export volumes and unit prices by supplier 2024–2026), ingested by upload
 - [ ] **W1-07** (P0) Demo seller `northmere`: truth file + files + a small paywalled site (2 or 3 pages) served by `serve.py --seller northmere`; overlap with velstrand on 2 growth metrics, fresher `as_of`, different reference prices
 - [ ] **W1-08** (P0) Pricing policies of the 3 demo sellers (4.3 JSON) with different references, levers and splits, stored through W2's pricing API (or seeded directly until W2-05 is merged)
 - [ ] **W1-09** (P0) `sellers/seed.py`: `seed_demo_sellers()` idempotent: seller customers created through the bank API (W3), seller wallets from the bank, catalogs, policies, status active
-- [ ] **W1-10** (P0) Directory router `gateway/routers/directory.py` (4.2), registered in `OPTIONAL_ROUTERS`; keyword search with scoring over title, section, topic, region, period, data types; `directory_searched` event
+- [x] **W1-10** (P0) Directory router `gateway/routers/directory.py` (4.2), registered in `OPTIONAL_ROUTERS`; keyword search with scoring over title, section, topic, region, period, data types; `directory_searched` event
 - [ ] **W1-11** (P0) Middleware `site-demo/middleware.py` + integration in `serve.py` (4.8), `agents.json` list of AI user agents
 - [ ] **W1-12** (P1) `/join` page on the seller sites (human explanation, fictional)
 - [ ] **W1-13** (P1) Middleware events (actor `middleware`) visible in the live view
@@ -53,7 +53,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 ## W3: Bank layer, wallets, contracts and payments (Cosme, P4)
 
 - [x] **W3-01** (P0) `bank/` package skeleton: `router.py` (registered in `OPTIONAL_ROUTERS`), `db.py` tables (5.1), `schemas.py`, stub responses for every 4.6 route
-- [ ] **W3-02** (P0) `contracts/`: Foundry project, the 4 contracts of 4.10 with OpenZeppelin, full tests (roles, EIP-3009 flows, split sums, revoke, pause)
+- [x] **W3-02** (P0) `contracts/`: Foundry project, the 4 contracts of 4.10 with OpenZeppelin, full tests (roles, EIP-3009 flows, split sums, revoke, pause)
 - [ ] **W3-03** (P0) Deploy to Base Sepolia (`script/Deploy.s.sol`), write `contracts/deployments/base-sepolia.json`, export ABIs (`scripts/export_abis.py`), verify on Basescan when possible
 - [x] **W3-04** (P0) Real wallets (`bank/wallets.py`): create a wallet per agent and per seller with `eth_account`, store it with the existing encrypted keystore mechanism (`shared/keys.py`, `scripts/encrypt_keys.py`), never return a key; bank treasury, bank admin and relayer wallets from `.env` keystores
 - [x] **W3-05** (P0) Credentials: ES256 key management, `POST /bank/credentials`, JWKS, `verify_badge` with on-chain registry check and cache
@@ -88,10 +88,10 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W4-07** (P0) `/live` network live view, extending the current thread view: one thread per mission with sub-threads per seller; reasoning bubbles (`agent_thought`, `plan_made`, `sellers_compared`); **price band component** (floor, reference, ceiling, chosen price, adjustments listed); bank checks lane (KYA registry, mandate, compliance, passkey approval, signature) with ok/blocked; rail badge (USDC / dCNY e-CNY-style test token); settlement card showing payees and amounts of a split with the tx link; middleware events; final answer card with one row per fact (seller, price, tx link)
 - [x] **W4-08** (P0) Mission launcher in `/live`: choose the bank agent, rail and mission (preset = the demo question), start `/buyer/run`; mock scenario buttons for each scene
 - [x] **W4-09** (P0) MCP connector (4.9), extending the existing `buyer-mcp/server.py`: connector-token auth with the bank, stdio and `--http` modes, new tools with old names as aliases, no key in `.env`; **approval inside the AI assistant** through MCP elicitation (the client renders the confirmation to the human; no approve tool is ever exposed to the model), fallback to `approve_url` when the client has no elicitation or a passkey is required; update `buyer-mcp/README.md` (local AI assistant setup with the token) and `buyer-mcp/e2e_mcp.py`
-- [ ] **W4-10** (P0) Seller console: keep `/onboarding` and `/dashboard`, add a seller selector (3 sellers), the pricing policy editor (reference per granularity, floor, ceiling, levers, objective, plain-language input + confirm), upload of files for data sellers, the treasury tab (balances per rail, split, payouts with tx links)
-- [ ] **W4-11** (P1) `/directory`: sellers (cards with kind, KYB status, published ranges, rails) and a search box calling `/directory/search`
-- [ ] **W4-12** (P1) `/audit` bank and auditor view: spend per customer and agent, blocked purchases with reasons, approvals with their channel (assistant, link, passkey), audit chain head with "verified" and the last on-chain anchor, statement per month, contract addresses with explorer links
-- [ ] **W4-13** (P0) Mock mode for the whole story: extend `src/lib/mocks.ts` and `mockBus.ts` with scripted sequences for all 12 scenes (multi-seller, counters, decline, approval waiting for the owner in the AI assistant, then approved, both rails, split settlement, middleware)
+- [x] **W4-10** (P0) Seller console: keep `/onboarding` and `/dashboard`, add a seller selector (3 sellers), the pricing policy editor (reference per granularity, floor, ceiling, levers, objective, plain-language input + confirm), upload of files for data sellers, the treasury tab (balances per rail, split, payouts with tx links)
+- [x] **W4-11** (P1) `/directory`: sellers (cards with kind, KYB status, published ranges, rails) and a search box calling `/directory/search`
+- [x] **W4-12** (P1) `/audit` bank and auditor view: spend per customer and agent, blocked purchases with reasons, approvals with their channel (assistant, link, passkey), audit chain head with "verified" and the last on-chain anchor, statement per month, contract addresses with explorer links
+- [x] **W4-13** (P0) Mock mode for the whole story: extend `src/lib/mocks.ts` and `mockBus.ts` with scripted sequences for all 12 scenes (multi-seller, counters, decline, approval waiting for the owner in the AI assistant, then approved, both rails, split settlement, middleware)
 - [x] **W4-14** (P0) `scripts/demo_seed.py` (calls `sellers.seed`, `bank.seed`: Li's company with KYC, agent with real wallet and registry entry, mandate, top-ups on both rails), `scripts/demo_reset.py` (fresh database + seed; on-chain state is reused, balances re-funded), `scripts/demo_check.py` (wraps `scripts/preflight.py` + bank, directory, middleware, contracts, balances, relayer gas)
 - [ ] **W4-15** (P0 at M3) `frontend/DEMO.md` rewritten for the 12 scenes: windows to open, exact prompts, what to say, fallbacks
 - [ ] **W4-16** (P0 at M3) `README.md`: new positioning, architecture diagram (section 2), real vs simulated table (0.5), local run (section 12), test commands and counts, contract addresses, evidence links, CI badge
