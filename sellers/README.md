@@ -145,7 +145,15 @@ Search is keyword based: query words are matched in the metadata with a weight p
 region first), and equally relevant items of different sellers are interleaved so the buyer sees every seller
 worth comparing. Excluded items never appear; every outgoing string goes through the leak filter, and an item
 that fails is dropped. Each search logs `directory_searched` (actor `gateway`). `competitor_ranges(topic)`
-gives the seller agent the published ranges of other sellers on a topic (W2-06). The semantic option is W1-16.
+gives the seller agent the published ranges of other sellers on a topic (W2-06); it stays keyword only.
+
+**Semantic option (W1-16), off by default and off for the demo.** With `DIRECTORY_SEMANTIC=on`, an LLM
+reranks up to 80 keyword candidates (metadata only, already through the leak filter) so paraphrased
+questions still find the right items. The model only ranks items from the list; the code re-checks every
+pick (seller active, item sellable, leak filter) and any failure or a wait above
+`DIRECTORY_SEMANTIC_TIMEOUT_S` (15 s) falls back to the keyword results. The response and the
+`directory_searched` event carry `mode` (`keyword`, `semantic` or `keyword_fallback`). The demo keeps it off:
+its question is a fixed preset that keyword search answers, and the buyer agent rephrases its own searches.
 
 ## Demo sellers
 

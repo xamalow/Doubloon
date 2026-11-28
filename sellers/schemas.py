@@ -96,6 +96,9 @@ class DirectoryResult(BaseModel):
 class DirectorySearch(BaseModel):
     query: str
     results: list[DirectoryResult]
+    # Which ranking produced the results (W1-16): keyword (default), semantic (LLM rerank behind
+    # DIRECTORY_SEMANTIC=on) or keyword_fallback (the LLM was unavailable). Optional and additive.
+    mode: Optional[Literal["keyword", "semantic", "keyword_fallback"]] = None
 
 
 class DirectorySellerCard(DirectorySeller):
