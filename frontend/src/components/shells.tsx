@@ -21,36 +21,19 @@ function NavLinks({ links }: { links: { href: string; label: string; match: (p: 
   );
 }
 
-// The bank's mark: a sober monogram in metallic navy (ours, not the bank's logo), with the name next to it.
+// WeBank's own logo (from webank.com): the wordmark in the headers, its red "We" as the square mark. Our earlier
+// navy monogram is kept on the branch p3/brand-own-monogram.
 export function BankCrest({ size = 30 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="drop-shadow-[0_3px_6px_rgba(16,26,51,0.35)]">
-      <defs>
-        <linearGradient id="mark-g" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#6a7ca3" />
-          <stop offset=".45" stopColor="#2b4170" />
-          <stop offset="1" stopColor="#101a33" />
-        </linearGradient>
-        <linearGradient id="mark-s" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#ffffff" />
-          <stop offset="1" stopColor="#c9d1de" />
-        </linearGradient>
-      </defs>
-      <rect x="1" y="1" width="30" height="30" rx="8" fill="url(#mark-g)" />
-      <path d="M2 9a8 8 0 0 1 8-8h12a8 8 0 0 1 8 8v2C22 7 10 7 2 11Z" fill="#ffffff" opacity=".12" />
-      <path d="M8.5 11.5 11.8 21 16 13.6 20.2 21 23.5 11.5" fill="none" stroke="url(#mark-s)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/brand/webank-icon.png" width={size} height={size} alt="" aria-hidden="true" className="rounded-md shadow-[0_2px_6px_rgba(16,26,51,0.18)]" />
   );
 }
 
-export function WeBankLogo({ height = 30 }: { height?: number }) {
+export function WeBankLogo({ height = 26 }: { height?: number }) {
   return (
-    <span className="flex items-center gap-2.5">
-      <BankCrest size={Math.round(height * 0.95)} />
-      <span className="font-semibold tracking-tight text-[var(--brand-navy,#101a33)]" style={{ fontSize: Math.round(height * 0.66) }}>
-        WeBank
-      </span>
-    </span>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src="/brand/webank-logo.png" alt="WeBank" height={height} width={Math.round((height * 244) / 48)} style={{ height, width: "auto" }} />
   );
 }
 

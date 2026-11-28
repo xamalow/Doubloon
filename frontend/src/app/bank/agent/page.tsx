@@ -28,6 +28,9 @@ export default function AgentWalletPage() {
   const [connected, setConnected] = useState(false);
   const [open, setOpen] = useState<SpendingEntry | null>(null);
   const [pausing, setPausing] = useState(false);
+  // The checklist shows while the set-up is unfinished, and stays long enough to say it is done.
+  const [setup, setSetup] = useState(false);
+  const endSetup = useCallback(() => setSetup(false), []);
 
   const load = useCallback(async () => {
     try {
@@ -73,6 +76,7 @@ export default function AgentWalletPage() {
           customerId={id.customerId}
           onCreated={(a, token) => {
             setNewKey(token);
+            setSetup(true);
             id.update({ agentId: a.agent_id });
           }}
         />
@@ -85,6 +89,7 @@ export default function AgentWalletPage() {
   const isConnected = connected || spending.length > 0;
   const funded = (wallet?.balances.usdc_base ?? 0) > 0 || spending.length > 0;
   const agentId = id.agentId;
+  if (wallet && !(isConnected && funded) && !setup) setSetup(true);
 
   const togglePause = async () => {
     if (!m) return;
@@ -118,11 +123,12 @@ export default function AgentWalletPage() {
         </div>
       )}
 
-      {wallet && !(isConnected && funded) && (
+      {setup && (
         <SetupChecklist
           created
           connected={isConnected}
           funded={funded}
+          onFinished={endSetup}
           onConnect={() => document.getElementById("mcp-key")?.scrollIntoView({ behavior: "smooth", block: "start" })}
           onRecharge={() => setRecharge(true)}
         />
