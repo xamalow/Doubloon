@@ -11,8 +11,8 @@ const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
 
 const META: Record<string, Metadata> = {
-  bank: { title: "Partner Bank", description: "Your accounts and your agent wallet.", icons: { icon: "/brand/partner-bank-icon.svg" } },
-  business: { title: "Partner Bank Business", description: "Your company's accounts and incoming payments.", icons: { icon: "/brand/partner-bank-icon.svg" } },
+  bank: { title: "WeBank", description: "Your accounts and your agent wallet.", icons: { icon: "/brand/webank-icon.svg" } },
+  business: { title: "WeBank Business", description: "Your company's accounts and incoming payments.", icons: { icon: "/brand/webank-icon.svg" } },
   seller: { title: "Doubloon, sell your data to AI agents", description: "Turn your proprietary content into data AI agents can discover, negotiate and pay for." },
   live: { title: "Doubloon network, live", description: "AI agents, sellers and the bank, as it happens." },
   all: {
@@ -34,7 +34,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         <Providers>
           {header}
           <main className={`mx-auto px-4 sm:px-6 ${APP === "live" ? "max-w-[1500px] py-5" : APP === "all" ? "max-w-[1400px] py-8" : "max-w-6xl py-8"}`}>{children}</main>
-          {APP === "all" && <RealVsSimulated />}
+          {APP === "all" ? <RealVsSimulated /> : <p className="pt-10 pb-6 text-center text-[11px] text-muted/70">Built for hackathon purposes</p>}
         </Providers>
       </body>
     </html>

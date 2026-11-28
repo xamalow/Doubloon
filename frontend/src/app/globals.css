@@ -46,9 +46,9 @@
 }
 .animate-highlight { animation: highlight 2.4s ease-out both; }
 
-/* Partner Bank (simulated): palette of the intended operator's website (webank.com stylesheet):
-   blue #3A5ECF, navy #03091B, light backgrounds; no name or logo (CLAUDE.md 0.6). */
+/* WeBank: palette of webank.com (blue #3A5ECF, navy #03091B, light backgrounds) and of its logo (red "We"). */
 .theme-bank {
+  --brand-red: #e60012;
   --background: #f5f7fa;
   --surface: #ffffff;
   --surface-2: #e7f2fa;

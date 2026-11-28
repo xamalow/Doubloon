@@ -86,12 +86,12 @@ We build the real version of every component. Where something is simulated, the 
 | KYC/KYB | Sanctions name screening against the official OFAC SDN list, company lookup through the public GLEIF API, wallet screening (Chainalysis oracle) | Identity documents of the fictional demo customers; their registry check is marked "demo entity, registry check simulated" |
 | Approvals | Inside the AI assistant the user already works in (MCP elicitation), or a passkey (WebAuthn) signature checked by the bank above a higher threshold | Nothing |
 | Audit | SHA-256 chain of every event, its head anchored on-chain | Nothing |
-| The bank | Its code, keys, ledger and on-chain actions | The institution: "Partner Bank (simulated)", no banking licence, no real customer money |
+| The bank | Its code, keys, ledger and on-chain actions | The institution: shown as WeBank, the competition's organiser, on the demo screens ("Built for hackathon purposes"); no banking licence, no real customer money |
 | Current accounts | A ledger in the bank database | The fiat money in it. Top-ups move real test tokens on-chain |
 | Sellers and data | Ingestion, catalog, middleware | The companies and figures are fictional |
 | Hosting | Local deployment | Public hosting is planned |
 
-WeBank is named only as the intended operator of such a network: it appears in no screen, seed data or demo.
+The demo screens show the partner bank as WeBank, the competition's organiser and the intended operator of such a network, with "Built for hackathon purposes" on every app; the bank itself is simulated.
 
 ---
 

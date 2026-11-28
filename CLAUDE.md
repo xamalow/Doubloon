@@ -97,14 +97,14 @@ Commit and merge a shared-file change on its own, quickly, so others pick it up.
 | KYC/KYB | Real sanctions name screening against the official OFAC SDN list; real company lookup through the public GLEIF API; real wallet screening (existing Chainalysis oracle) | Identity documents of the fictional demo customers. They have no LEI, so their registry check is marked "demo entity, registry check simulated" |
 | Approvals | **In the AI assistant the user already works in** (for example their AI assistant app): the MCP connector asks the human through the client's own confirmation UI (MCP elicitation) or shows an approval link; above a higher threshold, a **real passkey (WebAuthn) signature** checked by the bank | Nothing. A phone is not needed; phone approval is an optional P2 extra |
 | Audit | Real SHA-256 chain + **real on-chain anchoring** of its head | Nothing |
-| The bank | Its code, keys, ledger and on-chain actions are real | The institution: "Partner Bank (simulated)". No banking licence, no real customer money |
+| The bank | Its code, keys, ledger and on-chain actions are real | The institution: shown as WeBank on the demo screens ("Built for hackathon purposes"), "Partner Bank (simulated)" in the backend. No banking licence, no real customer money |
 | Current accounts | A real ledger in the bank database | The fiat money in it. Top-ups move real test tokens on-chain |
 | Sellers and data | Real ingestion, real catalog, real middleware | The companies and figures are fictional (like Velstrand today) |
 | Hosting | Real local deployment (section 12) | Public hosting is P2 (section 12.3) |
 
 ### 0.6 Product rules every agent must respect
 
-- **No real bank branding.** The bank in the demo is **"Partner Bank (simulated)"**. Never use the WeBank name or logo in the UI, seed data or demo screens. WeBank is mentioned only in the pitch and docs, as the intended operator.
+- **Bank branding (changed 2026-11-28 by the W4 owner).** The demo screens show the partner bank as **WeBank** (name, logo from webank.com, colours), the competition's organiser and the intended operator, with "Built for hackathon purposes" at the bottom of every demo app. The bank remains a simulated institution: no banking licence, no real customer money, stated in the README. Backend names (`BANK_NAME`, seed data, API answers) are unchanged.
 - **All demo companies and figures are fictional** and labelled as such. Do not use real company names or real LEIs as demo customers or sellers.
 - **Never put a figure that is for sale in metadata, logs, events, LLM prompts or the directory.** The leak filter (`ingestion/leak_filter.py`) must pass on everything that leaves before payment.
 - **Agents are autonomous; code sets the limits.** LLM agents make every business decision (what to buy, from whom, at what price, when to stop, when to ask, what to offer, what to refuse). Deterministic code and contracts only enforce hard limits inside the tools (mandate, price bounds, compliance, leak filter). An agent can never cross a limit, whatever it says.

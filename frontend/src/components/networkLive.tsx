@@ -861,7 +861,7 @@ export function NetworkMap({ events, sellerNames }: { events: AppEvent[]; seller
         <Node label="AI agent" icon="🤖" sub="buyer" on={on === "agent"} />
         <Link_ on={on === "agent" || on === "bank"} />
         <div className="flex flex-col gap-3">
-          <Node label="Partner Bank" icon="🏦" sub="checks · signs" on={on === "bank"} />
+          <Node label="WeBank" icon="🏦" sub="checks · signs" on={on === "bank"} />
           <Node label="Base" icon="⛓️" sub="settlement" on={on === "chain"} />
         </div>
         <Link_ on={sellerOn || on === "chain"} />

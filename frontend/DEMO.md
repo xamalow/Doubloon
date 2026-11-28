@@ -1,13 +1,13 @@
 # Demo run sheet
 
-The story: Li runs an SME and banks with the Partner Bank. She asks her AI assistant: *"Which battery suppliers in Guangdong grew fastest in 2025, and at what price do they sell?"*. Her agent finds verified sellers, negotiates, pays within its mandate and returns a cited answer. Back in her bank, she sees what it bought and what it cost.
+The story: Li runs an SME and banks with the WeBank. She asks her AI assistant: *"Which battery suppliers in Guangdong grew fastest in 2025, and at what price do they sell?"*. Her agent finds verified sellers, negotiates, pays within its mandate and returns a cited answer. Back in her bank, she sees what it bought and what it cost.
 
 The demo runs as **four separate apps**, each on its own server and in its own window:
 
 | App | URL | Who it is | Shown in |
 |---|---|---|---|
-| **Partner Bank** (simulated) | http://localhost:3001 | Emily Carter's online banking (a personal customer, fictional) | Steps 1 and 4 |
-| **Partner Bank Business** (simulated) | http://localhost:3003 | Velstrand Research's company account | Step 4 |
+| **WeBank** (simulated) | http://localhost:3001 | Emily Carter's online banking (a personal customer, fictional) | Steps 1 and 4 |
+| **WeBank Business** (simulated) | http://localhost:3003 | Velstrand Research's company account | Step 4 |
 | **Doubloon** | http://localhost:3000 | The seller's side: Velstrand Research puts its website on the network | Step 2 |
 | **Doubloon network, live** | http://localhost:3002 | What happens between the agents, for the audience | Step 3 |
 
@@ -44,7 +44,7 @@ And Li's **AI assistant** (for example Claude Desktop), with the Doubloon connec
 
 ---
 
-## 1. Emily's bank (Partner Bank, :3001), about 30 s
+## 1. Emily's bank (WeBank, :3001), about 30 s
 
 **Flow since 2026-11-28:** Emily has no agent wallet yet. **Agent Wallet → Create wallet**: the MCP key and the assistant configuration appear, ready to copy; paste them in the assistant. **Recharge** 10 USDC from her current account. Everything is in USDC.
 
@@ -59,7 +59,7 @@ Say: *"This is Li's bank. Next to her current account, the bank gives her AI age
 
 1. Home: the Velstrand Research URL is filled in, **Register**. The scan runs; "Internal notes" is already private. *"Agents only see titles, never a number before they pay."*
 2. Prices in plain words, **Create prices**, then **Looks good**.
-3. **Connect your Partner Bank account**: the payout wallet comes from Velstrand's business account at the bank, nothing to paste. **Go live**, then **Go to your dashboard**.
+3. **Connect your WeBank account**: the payout wallet comes from Velstrand's business account at the bank, nothing to paste. **Go live**, then **Go to your dashboard**.
 4. **Pricing policy**: one price per size; agents negotiate inside the range that follows from it.
 
 ## 3. The agent buys (AI assistant + live view, :3002), about 2 min, live
@@ -89,7 +89,7 @@ Reload the bank home: the purchases are in **Recent activity**, and the **AI age
 Say: *"Li sees what her agent bought, from whom, for how much, each with its proof on-chain. Any company. Any AI assistant. Any piece of information. Through a bank you trust."*
 
 **For the video, also show:**
-- **Doubloon → Dashboard → Treasury**: Velstrand's revenue and its split (scene 12).
+- **Doubloon → Account**: Velstrand's revenue and its split (scene 12).
 - **Scene 6 variant, passkey:** lower the passkey threshold in Account setup (or use the "Large purchase (passkey)" preset in the live view). The assistant shows the bank's approval link. Open it in the bank app, click **Approve with passkey** and touch the fingerprint reader.
 - **Scene 9, second half:** a plain script on the Velstrand site gets `402` and "join the network through your bank":
   ```bash
