@@ -44,6 +44,20 @@ def seed_sellers() -> tuple[bool, str]:
     return True, f"demo sellers seeded: {', '.join(ids)}" if ids else "demo sellers seeded"
 
 
+DEMO_PERSON = "Emily Carter (fictional)"
+
+
+def seed_person() -> dict[str, Any]:
+    """The demo's bank customer (a person, KYC through the bank) with no agent wallet: she creates it on screen."""
+    from bank import db as bdb
+    from bank import router as bank_router
+    row = bdb.one("SELECT customer_id FROM bank_customers WHERE name = ?", (DEMO_PERSON,))
+    if row:
+        return {"customer_id": row["customer_id"]}
+    return bank_router.create_customer(bank_router.CustomerIn(name=DEMO_PERSON, type="person", country="US",
+                                                                demo_entity=True))
+
+
 def seed_buyer() -> dict[str, Any]:
     """Li's company, agent and mandate (bank.seed, idempotent)."""
     from bank.seed import seed_demo_buyer

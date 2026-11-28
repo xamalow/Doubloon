@@ -3,6 +3,7 @@
     .venv/bin/python scripts/demo_reset.py                 # dry run: says what would be backed up and deleted
     .venv/bin/python scripts/demo_reset.py --yes           # do it
     .venv/bin/python scripts/demo_reset.py --yes --topup   # and refill Li's agent wallet (see demo_seed.py)
+    .venv/bin/python scripts/demo_reset.py --yes --no-agent  # from nothing: sellers and Emily, no agent wallet
 
 Stop the gateway first: it keeps the old database file open. The script refuses while it answers.
 
@@ -178,7 +179,7 @@ def run(args: argparse.Namespace) -> int:
               "then start it again (or pass --ignore-gateway if it uses another DB_PATH)")
         return 1
 
-    snap = None if args.fresh_agent else snapshot(path)
+    snap = None if (args.fresh_agent or args.no_agent) else snapshot(path)
     if files:
         print(f"{OK} backup {backup(path)}")
         for f in files:
@@ -193,6 +194,16 @@ def run(args: argparse.Namespace) -> int:
     if snap:
         print(restore_agent(snap, wallets))
     from fastapi import HTTPException
+    if args.no_agent:
+        try:
+            person = demo_seed.seed_person()
+        except HTTPException as e:
+            print(f"{FAIL} demo customer not seeded: {e.detail}")
+            return 1
+        print(f"{OK} demo customer {demo_seed.DEMO_PERSON} ({person['customer_id']}), no agent wallet: "
+              "she creates it on the bank page")
+        print("Passkeys start empty: register one again on the /bank page before the passkey scene.")
+        return 0
     try:
         li = demo_seed.seed_buyer()
     except HTTPException as e:
@@ -227,6 +238,9 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--fresh-agent", action="store_true",
                    help="create a new agent and wallet for Li instead of keeping the previous one "
                         "(the old wallet keeps its funds and keystore)")
+    p.add_argument("--no-agent", action="store_true",
+                   help="start the demo from nothing: the sellers and the bank customer Emily, but no agent wallet "
+                        "(she creates it on the bank page)")
     p.add_argument("--topup", action="store_true", help="then fill the agent wallet, like demo_seed.py --topup")
     p.add_argument("--usdc", type=float, default=demo_seed.DEFAULT_USDC,
                    help=f"USDC target with --topup (default {demo_seed.DEFAULT_USDC:g})")
