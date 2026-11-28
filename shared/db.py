@@ -128,7 +128,7 @@ CREATE INDEX IF NOT EXISTS idx_events_session ON events(session_id);
 """ + audit_chain.SCHEMA
 
 # Columns stored as JSON text, decoded on read.
-_JSON_COLUMNS = {"data_types", "content_ids", "tiers_json", "payload_json"}
+_JSON_COLUMNS = {"adjustments", "price_by_rail", "rails", "split", "data_types", "content_ids", "tiers_json", "payload_json"}
 
 
 # ---------------------------------------------------------------------------
@@ -192,6 +192,19 @@ _COLUMN_MIGRATIONS: list[tuple[str, str, str]] = [
     ("sessions", "owner", "TEXT"),                            # bank customer_id of a badge agent
     ("sessions", "wallet_address", "TEXT"),
     ("offers", "seller_id", "TEXT NOT NULL DEFAULT 'velstrand'"),
+    # Offers made by the autonomous seller agent (CLAUDE.md 4.4). Payments read `pay_to` and `price_usdc`.
+    ("offers", "granularity", "TEXT"),
+    ("offers", "reference_usdc", "REAL"),
+    ("offers", "floor_usdc", "REAL"),
+    ("offers", "ceiling_usdc", "REAL"),
+    ("offers", "adjustments", "TEXT"),
+    ("offers", "price_by_rail", "TEXT"),
+    ("offers", "policy_version", "INTEGER"),
+    ("offers", "rails", "TEXT"),
+    ("offers", "pay_to", "TEXT"),
+    ("offers", "split", "TEXT"),
+    ("offers", "kind", "TEXT"),          # proposed | counter | final
+    ("offers", "supersedes", "TEXT"),    # offer_id this counter-offer replaces
 ]
 
 
@@ -442,6 +455,18 @@ def insert_offer(offer: dict[str, Any]) -> None:
             offer["status"], offer["expires_at"], now_iso(), offer.get("seller_id", "velstrand"),
         ),
     )
+
+
+_OFFER_V2_FIELDS = ("granularity", "reference_usdc", "floor_usdc", "ceiling_usdc", "adjustments", "price_by_rail",
+                    "policy_version", "rails", "pay_to", "split", "kind", "supersedes")
+
+
+def insert_offer_v2(offer: dict[str, Any]) -> None:
+    """An offer of the seller agent: the legacy columns (read by payments) plus the 4.4 fields."""
+    insert_offer({**offer, "tier": offer.get("tier") or offer.get("granularity") or "section"})
+    sets = ", ".join(f"{f} = ?" for f in _OFFER_V2_FIELDS)
+    values = [json.dumps(offer.get(f)) if f in _JSON_COLUMNS else offer.get(f) for f in _OFFER_V2_FIELDS]
+    execute(f"UPDATE offers SET {sets} WHERE offer_id = ?", (*values, offer["offer_id"]))
 
 
 def get_offer(offer_id: str) -> Optional[dict[str, Any]]:

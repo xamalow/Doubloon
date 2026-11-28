@@ -69,12 +69,21 @@ def test_valid_badge_opens_a_session_bound_to_agent_owner_and_wallet(client, li)
 
 
 def test_badge_session_negotiates_without_identity_headers_and_buys_any_granularity(client, li, monkeypatch):
+    from shared.llm import set_client_for_tests
+
+    from .test_llm import FakeClient, response, tool_use
+    db.update_publisher(name="Velstrand Research", wallet_address=Account.create().address, activated_at=db.now_iso())
     token = open_badge_session(client, badge_for(client, li)).json()["token"]
-    script_llm(monkeypatch, SalesAgentOutput(action="propose_offer", message_to_buyer="Deal.", offer=OFFER_S2_V2))
-    res = client.post("/s/velstrand/session/message", headers={"Authorization": f"Bearer {token}"},
-                      json={"message": "the 2025 market share table", "offer_id": None})
+    set_client_for_tests(FakeClient(response(tool_use("make_offer", {
+        "content_ids": OFFER_S2_V2.content_ids, "scope": "2025 market share table", "license": "internal_use_only",
+        "adjustments": [], "price_usdc": 0.50, "message_to_buyer": "Here it is."}))))
+    try:
+        res = client.post("/s/velstrand/session/message", headers={"Authorization": f"Bearer {token}"},
+                          json={"message": "the 2025 market share table", "offer_id": None})
+    finally:
+        set_client_for_tests(None)
     assert res.status_code == 200
-    assert res.json()["offer"]["tier"] == "small_table"  # no wallet-only restriction for bank agents
+    assert res.json()["offer"]["granularity"] == "table"  # no wallet-only restriction for bank agents
 
 
 def test_badge_session_refuses_mismatched_identity_headers(client, li):
