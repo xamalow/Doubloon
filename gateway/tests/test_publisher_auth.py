@@ -51,8 +51,10 @@ def test_preview_is_owner_only(remote, client):
     assert client.get("/publisher/catalog/nope%23s9/preview").status_code == 404
 
 
-def test_reads_stay_public(remote):
-    assert remote.get("/publisher/catalog").status_code == 200
+def test_catalog_review_is_owner_only(remote, client):
+    # it lists excluded and internal items with their source_url: the seller's review screen, not for agents
+    assert remote.get("/publisher/catalog").status_code == 403
+    assert client.get("/publisher/catalog").status_code == 200
 
 
 def test_owner_token_rotation_accepts_old_and_new(monkeypatch, remote, payments_tmp):

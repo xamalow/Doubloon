@@ -43,7 +43,7 @@ python -m pytest ingestion/tests -q
 ## For P4 (frontend)
 
 - `POST /publisher/scan {"url": "..."}` returns 202 at once. Progress arrives as events: `scan_started`, `scan_extracting` (one per document), `scan_indexing` (one per catalog item), `scan_ready` (summary in the payload).
-- `GET /publisher/catalog` returns the list of items.
+- `GET /publisher/catalog` returns the list of items, excluded ones included (owner only: loopback, or `X-Owner-Token`).
 - `PATCH /publisher/catalog/{content_id} {"status": "sellable" | "free" | "excluded"}`. The `#` in ids must be URL-encoded (`rpt_battery_2025%23s2`). An item flagged internal returns 409 if you try to make it sellable or free.
 - The simulated site shows a "Now selling data to AI agents" banner as soon as `/.well-known/ai-data.json` answers, which happens after Activate.
 
