@@ -37,6 +37,8 @@ def _summarise(step: dict[str, Any]) -> Optional[str]:
         "lookup_catalog": lambda: f"Searched the catalog for \"{args.get('query', '')}\"",
         "item_details": lambda: f"Read the details and price bounds of {len(args.get('content_ids') or [])} item(s)",
         "buyer_history": lambda: "Checked what this buyer already bought today",
+        "compose_bundle": lambda: f"Composed a custom offer of {len(args.get('content_ids') or [])} item(s) and "
+                                  "read its price band and usable levers",
         "demand_stats": lambda: "Looked at recent demand for these items",
         "competitor_ranges": lambda: f"Compared published prices of other sellers on \"{args.get('topic', '')}\"",
         "coverage": lambda: f"Checked how much of {args.get('report_id', 'the report')} this buyer already holds",
