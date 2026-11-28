@@ -127,8 +127,12 @@ export function buildMissions(events: AppEvent[]): { missions: Mission[]; missio
       const agent = str(e.payload.agent_id);
       sid = agentSessions.filter((a) => (!agent || a.agent === agent) && a.ts <= e.ts).at(-1)?.sid;
     }
-    // Only a registered agent's visit belongs to a mission; people and unregistered scripts are website activity.
-    if (!sid && e.actor === "middleware" && str(e.payload.classification) === "registered_agent") sid = agentSessions.filter((a) => a.ts <= e.ts).at(-1)?.sid;
+    // Only a registered agent's visit belongs to a mission (the middleware logs its agent_id); people and
+    // unregistered scripts are website activity.
+    if (!sid && e.actor === "middleware" && str(e.payload.classification) === "registered_agent") {
+      const agent = str(e.payload.agent_id);
+      sid = agentSessions.filter((a) => (!agent || a.agent === agent) && a.ts <= e.ts).at(-1)?.sid;
+    }
     if (sid) attached.set(sid, [...(attached.get(sid) ?? []), e]);
     else bankActivity.push(e);
   }
