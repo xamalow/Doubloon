@@ -3,7 +3,7 @@
 // The customer and agent the demo screens act for. Remembered in this browser only
 // (a convenience: the bank is the source of truth), with the first listed customer as fallback.
 import { useCallback, useEffect, useState } from "react";
-import * as api from "./api";
+import * as api from "./client";
 
 const KEY = "doubloon.identity";
 

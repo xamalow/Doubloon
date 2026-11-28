@@ -5,12 +5,14 @@ import { usePathname } from "next/navigation";
 import { BANK_LABEL, USE_MOCKS } from "@/lib/config";
 import { Logo } from "@/components/Logo";
 
+// Development ("all" app): every screen. The demo runs three separate apps (src/components/shells.tsx).
 const links = [
-  { href: "/bank", label: "Bank", match: (p: string) => p.startsWith("/bank") },
-  { href: "/buyer", label: "Agent wallet", match: (p: string) => p.startsWith("/buyer") },
+  { href: "/bank", label: "Bank", match: (p: string) => p === "/bank" || p.startsWith("/bank/setup") },
+  { href: "/bank/agent", label: "AI agent", match: (p: string) => p.startsWith("/bank/agent") || p.startsWith("/bank/approve") },
+  { href: "/onboarding", label: "Seller onboarding", match: (p: string) => p.startsWith("/onboarding") },
+  { href: "/dashboard", label: "Seller dashboard", match: (p: string) => p.startsWith("/dashboard") },
   { href: "/live", label: "Live", match: (p: string) => p.startsWith("/live") },
   { href: "/directory", label: "Directory", match: (p: string) => p.startsWith("/directory") },
-  { href: "/seller", label: "Seller", match: (p: string) => p.startsWith("/seller") || p.startsWith("/dashboard") || p.startsWith("/onboarding") },
   { href: "/audit", label: "Audit", match: (p: string) => p.startsWith("/audit") },
 ];
 

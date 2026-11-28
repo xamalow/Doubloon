@@ -6,7 +6,12 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "dev:seller": "NEXT_PUBLIC_APP=seller NEXT_DIST_DIR=.next-seller next dev -p 3000",
+    "dev:bank": "NEXT_PUBLIC_APP=bank NEXT_DIST_DIR=.next-bank next dev -p 3001",
+    "dev:live": "NEXT_PUBLIC_APP=live NEXT_DIST_DIR=.next-live next dev -p 3002",
+    "demo": "node scripts/demo-apps.mjs",
+    "demo:mock": "node scripts/demo-apps.mjs --mock"
   },
   "dependencies": {
     "@simplewebauthn/browser": "^13.1.0",

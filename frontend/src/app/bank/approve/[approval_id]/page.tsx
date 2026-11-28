@@ -7,8 +7,8 @@ import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { PriceBand, RailAmount, RailBadge } from "@/components/network";
 import { Button, Card } from "@/components/ui";
-import * as api from "@/lib/api";
-import { BANK_LABEL, USE_MOCKS } from "@/lib/config";
+import * as api from "@/lib/client";
+import { APP, BANK_LABEL, USE_MOCKS } from "@/lib/config";
 import type { ApprovalChannel, ApprovalRequest, NetworkOffer } from "@/lib/types";
 import { useEventStream } from "@/lib/useEventStream";
 
@@ -155,8 +155,8 @@ export default function ApprovePage({ params }: { params: Promise<{ approval_id:
       )}
       <p className="text-center text-xs text-muted">The agent cannot approve by itself. The bank signs the payment only after your decision.</p>
       <p className="text-center text-xs">
-        <Link href="/live" className="text-accent hover:underline">
-          ← Back to the live view
+        <Link href={APP === "bank" ? "/bank/agent" : "/live"} className="text-accent hover:underline">
+          {APP === "bank" ? "← Back to your AI agent" : "← Back to the live view"}
         </Link>
       </p>
     </div>

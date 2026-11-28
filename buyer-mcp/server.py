@@ -81,7 +81,7 @@ MONEY = "real USDC" if MAINNET else "test USDC"
 
 # Bank mode (CLAUDE.md 4.9). The bank API lives on the gateway (section 12.1), so one base URL serves both.
 GATEWAY_URL = (os.getenv("GATEWAY_URL") or "http://127.0.0.1:8000").rstrip("/")
-FRONTEND_URL = (os.getenv("DOUBLOON_FRONTEND_URL") or "http://localhost:3000").rstrip("/")
+FRONTEND_URL = (os.getenv("DOUBLOON_FRONTEND_URL") or "http://localhost:3001").rstrip("/")  # the bank app
 CONNECTOR_TOKEN = os.getenv("DOUBLOON_CONNECTOR_TOKEN", "")
 CONNECTOR_TOKEN_PREFIX = "dbn_ct_"  # bank/router.py issues connector tokens as dbn_ct_<random>
 # Which bank agent the token belongs to, when the bank cannot say it (see resolve_connector).

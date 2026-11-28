@@ -5,7 +5,7 @@ import { CoinMark } from "@/components/Logo";
 import { CounterTile, clock, sameDay, usdcIn, when } from "@/components/payments";
 import { BankActivity, MissionCard, buildMissions } from "@/components/networkLive";
 import { AddressLink, Button, Card, TxLink, atomicToUsdc, shortHex, toDate } from "@/components/ui";
-import * as api from "@/lib/api";
+import * as api from "@/lib/client";
 import { USE_MOCKS } from "@/lib/config";
 import { PHASES, labelFor } from "@/lib/eventLabels";
 import { DEMO_MISSION } from "@/lib/networkMocks";

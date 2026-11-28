@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { RealTag } from "@/components/network";
 import { when } from "@/components/payments";
 import { AddressLink, Card, TxLink } from "@/components/ui";
-import * as api from "@/lib/api";
+import * as api from "@/lib/client";
 import { BANK_LABEL } from "@/lib/config";
 import type { BankOverview, Statement } from "@/lib/types";
 import { useBankIdentity } from "@/lib/useBankIdentity";

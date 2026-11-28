@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { BANK_LABEL } from "@/lib/config";
+import { APP, BANK_LABEL, LIVE_APP_URL } from "@/lib/config";
 import { DEMO_MISSION } from "@/lib/networkMocks";
 
 const roles = [
@@ -11,13 +11,13 @@ const roles = [
 const screens = [
   { href: "/bank", title: "Partner Bank", text: "Onboard a company, activate its agent wallet, set the mandate, connect the AI assistant.", scene: "Scene 1" },
   { href: "/live", title: "Live", text: "The agent's reasoning, negotiations with each seller, bank checks, on-chain settlement, the cited answer.", scene: "Scenes 2 to 11" },
-  { href: "/buyer", title: "Agent wallet", text: "Spent today against the budget, balances per rail, every purchase with its transaction.", scene: "Scene 11" },
+  { href: "/bank/agent", title: "AI agent wallet", text: "Spent today against the budget, balances per rail, every purchase with its transaction.", scene: "Scene 11" },
   { href: "/directory", title: "Directory", text: "Verified sellers, their published price ranges, and a search over what is for sale. Never a figure.", scene: "Scene 3" },
   { href: "/seller", title: "Seller console", text: "Pricing policy, data files and treasury with the revenue split.", scene: "Scene 12" },
   { href: "/audit", title: "Audit", text: "Spend per customer, blocked purchases, approvals and their channel, audit chain and contracts.", scene: "Scene 12" },
 ];
 
-export default function Home() {
+function NetworkHome() {
   return (
     <div className="mx-auto max-w-5xl py-10 sm:py-16">
       <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
@@ -75,4 +75,46 @@ export default function Home() {
       </p>
     </div>
   );
+}
+
+// Doubloon for sellers (seller app): the original product page.
+const sellerSteps = [
+  { href: "/onboarding", title: "1. Activate your site", text: "Paste a URL, review the catalog, set prices in plain language, connect a wallet.", external: false },
+  { href: `${LIVE_APP_URL}/live`, title: "2. Watch an agent buy", text: "Verified agents find your data, negotiate with your sales agent and pay before anything is delivered.", external: true },
+  { href: "/dashboard", title: "3. Get paid", text: "Revenue, your pricing policy, the treasury with its revenue split, and a full audit trail per sale.", external: false },
+];
+
+function SellerHome() {
+  return (
+    <div className="mx-auto max-w-4xl py-16">
+      <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
+        Any website. Any AI agent.
+        <br />
+        <span className="text-accent">Any piece of information. One payment.</span>
+      </h1>
+      <p className="mt-6 max-w-2xl text-lg text-muted">
+        Turn your proprietary content into data that verified AI agents can discover, negotiate and pay for, in about 60 seconds, with no code. You publish a price range; your sales agent does the rest.
+      </p>
+      <div className="mt-12 grid gap-4 sm:grid-cols-3">
+        {sellerSteps.map((s) =>
+          s.external ? (
+            <a key={s.title} href={s.href} target="_blank" rel="noreferrer" className="rounded-xl border border-border bg-surface p-5 transition hover:border-accent">
+              <div className="font-medium">{s.title} ↗</div>
+              <p className="mt-2 text-sm text-muted">{s.text}</p>
+            </a>
+          ) : (
+            <Link key={s.title} href={s.href} className="rounded-xl border border-border bg-surface p-5 transition hover:border-accent">
+              <div className="font-medium">{s.title}</div>
+              <p className="mt-2 text-sm text-muted">{s.text}</p>
+            </Link>
+          ),
+        )}
+      </div>
+      <p className="mt-10 text-xs text-muted">The demo seller, Velstrand Research, and its figures are fictional.</p>
+    </div>
+  );
+}
+
+export default function Home() {
+  return APP === "seller" ? <SellerHome /> : <NetworkHome />;
 }
