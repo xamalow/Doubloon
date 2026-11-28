@@ -1,4 +1,4 @@
-// Doubloon: a geometric D whose counter is a coin, in the accent blue gradient (blue-500 → #2563eb → blue-700).
+// Doubloon: a geometric D whose counter is a coin, in metallic navy (steel → navy), like the bank's mark.
 // Same shape as public/brand/doubloon-mark.svg; high-resolution files and the app icon are in public/brand.
 import { useId } from "react";
 
@@ -8,9 +8,9 @@ export function CoinMark({ size = 22 }: { size?: number }) {
     <svg width={size} height={size} viewBox="0 0 14 14" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#3b82f6" />
-          <stop offset="0.5" stopColor="var(--accent)" />
-          <stop offset="1" stopColor="#1d4ed8" />
+          <stop offset="0" stopColor="#6a7ca3" />
+          <stop offset="0.5" stopColor="#2b4170" />
+          <stop offset="1" stopColor="#101a33" />
         </linearGradient>
       </defs>
       <path
