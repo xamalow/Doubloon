@@ -14,8 +14,10 @@ title; without it, only text facts are built from the stored section.
 """
 from __future__ import annotations
 
+import calendar
 import json
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
 
@@ -154,10 +156,24 @@ def build_facts(seller_id: str, truth: Optional[dict] = None) -> tuple[list[dict
     return items, texts
 
 
+def _end_of_month(published: str) -> Optional[str]:
+    """"December 2025" -> 2025-12-31."""
+    try:
+        d = datetime.strptime(published.strip(), "%B %Y")
+    except (ValueError, AttributeError):
+        return None
+    return f"{d.year:04d}-{d.month:02d}-{calendar.monthrange(d.year, d.month)[1]:02d}"
+
+
 def report_as_of(truth: Optional[dict]) -> dict[str, str]:
-    """{report_id: as_of} stated at report level in a truth file. It beats the date guessed from the period
-    (a 2025 report whose data is valid to 2025-11-30, a 2025 growth table refreshed on 2026-03-31)."""
-    return {r["report_id"]: r["as_of"] for r in (truth or {}).get("reports", []) if r.get("as_of")}
+    """{report_id: as_of} from a truth file: the report's stated `as_of`, else the end of its `published`
+    month. Both beat the date guessed from the period, which a forecast ("2025-2030") would push too far."""
+    out = {}
+    for r in (truth or {}).get("reports", []):
+        as_of = r.get("as_of") or _end_of_month(r.get("published") or "")
+        if as_of:
+            out[r["report_id"]] = as_of
+    return out
 
 
 def refresh_facts(seller_id: str, truth: Optional[dict] = None) -> int:

@@ -139,3 +139,15 @@ def test_report_level_as_of_from_the_truth_file_dates_sections_and_facts():
     assert items["acme_gba#s1.lumacell.growth_2025"]["as_of"] == "2025-11-30"
     # a report without a stated as_of keeps its own date
     assert items["acme_old#s1"]["as_of"] == items["acme_old#s1.lumacell.growth_2025"]["as_of"] == "2025-12-31"
+
+
+def test_published_month_dates_a_report_without_as_of_and_forecasts_never_date_the_future():
+    from datetime import date
+    from sellers.legacy import as_of_from_period
+    truth = {"reports": [{"report_id": "giga", "published": "December 2025"},
+                         {"report_id": "gba", "published": "December 2025", "as_of": "2025-11-30"},
+                         {"report_id": "odd", "published": "soon"}]}
+    assert facts.report_as_of(truth) == {"giga": "2025-12-31", "gba": "2025-11-30"}
+    assert as_of_from_period("2021-2025") == "2025-12-31"
+    assert as_of_from_period("2025-2030") <= date.today().isoformat()
+    assert as_of_from_period("Unspecified") is None
