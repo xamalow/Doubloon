@@ -635,7 +635,7 @@ Add these to `shared/events.py`, each workflow in its own block. Payload keys li
 | `bank` | `approval_requested`, `approval_decided` | W3 | `approval_id`, `amount`, `rail`, `justification`, `channel` (`assistant_elicitation` \| `approval_link` \| `passkey`), `decision?`, `passkey_verified?` |
 | `bank` | `settlement_submitted`, `settlement_confirmed` | W3 | `rail`, `tx_hash`, `payees`, `amounts`, `offer_id` |
 | `bank` | `payout_done`, `statement_generated`, `audit_anchored` | W3 | `seller_id?`, `tx_hash?`, `head?` |
-| `system` | `llm_usage` | W2 | `actor`, `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `session_id` |
+| `system` | `llm_usage` | W2 | `actor`, `model`, `input_tokens`, `output_tokens`, `cache_read_tokens`, `cache_write_tokens`, `cost_usd` (estimate, `cost_estimated: true`), `session_id` |
 
 W4 adds a plain-English label for every type in `frontend/src/lib/eventLabels.ts`.
 
@@ -802,7 +802,7 @@ Append to `.env.example` in your block. Never commit real values.
 | Workflow | Variables |
 |---|---|
 | W1 | `DIRECTORY_SEMANTIC=off` |
-| W2 | `LLM_ROUTING=off`, `LLM_MODEL_SMALL=claude-haiku-5-5`, `SELLER_AGENT_MAX_TURNS=8`, `BUYER_AGENT_MAX_TURNS=20`, `EVENTS_INGEST_TOKEN=` |
+| W2 | `LLM_ROUTING=off`, `LLM_MODEL_SMALL=claude-haiku-5-5`, `SELLER_AGENT_MAX_TURNS=8`, `BUYER_AGENT_MAX_TURNS=20`, `EVENTS_INGEST_TOKEN=`, `LLM_MAX_TOKENS_SALES_AGENT=`, `LLM_MAX_TOKENS_BUYER=`, `NEGOTIATION_MESSAGES_PER_DAY=60`, `BUYER_APPROVAL_WAIT_S=300`, `GATEWAY_URL=` |
 | W3 | `BANK_OWNER_TOKEN=`, `BANK_SIGNING_KEY=` / `BANK_SIGNING_KEY_KEYSTORE=`, `BANK_ADMIN_PRIVATE_KEY_KEYSTORE=`, `BANK_RELAYER_PRIVATE_KEY_KEYSTORE=`, `BANK_TREASURY_PRIVATE_KEY_KEYSTORE=`, `BANK_WALLETS_DIR=keys/bank`, `BADGE_TTL_SECONDS=900`, `DEMO_FX_CNY_PER_USDC=7.20`, `SDN_CACHE_PATH=data/sdn.csv`, `GLEIF_API_URL=https://api.gleif.org/api/v1`, `AUDIT_ANCHOR_EVERY=10`, `BASESCAN_API_KEY=`, `WEBAUTHN_RP_ID=localhost`, `WEBAUTHN_ORIGIN=http://localhost:3000` |
 | W4 | `DOUBLOON_CONNECTOR_TOKEN=` (stdio MCP), `MCP_HTTP_PORT=8020`, `MCP_LEGACY_KEY_MODE=0` |
 
