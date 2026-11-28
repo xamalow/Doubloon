@@ -102,7 +102,7 @@ export default function BuyerPage() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           {wallet && <BudgetCard wallet={wallet} />}
           {wallet && (
             <Card title="Balances" subtitle="Read on-chain by the bank">
@@ -124,7 +124,7 @@ export default function BuyerPage() {
             </Card>
           )}
         </div>
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-4">
           <Breakdown spending={spending.filter(paid)} />
           <Receipts spending={spending} />
         </div>

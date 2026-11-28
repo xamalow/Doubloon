@@ -104,5 +104,6 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W4-17** (P1) Landing page `/` and metadata: new positioning, links to each screen
 - [x] **W4-18** (P1) "Real vs simulated" panel on every screen (from 0.5)
 - [ ] **W4-19** (P1) Visual polish: responsive at 1280 px and phone width, no layout shift during the live view, short animations; screenshots for the deck in `docs/img/`
+  - responsive done on 2026-11-28: no horizontal overflow on any screen at 390 px and 1280 px (measured in headless Chrome, live view checked during the full demo); deck screenshots in docs/img/ wait for the real backend run
 - [ ] **W4-20** (P0 at M3) Backup recordings: a short video per scene once it works (stored outside the repo), list in `DEMO.md`
 - [ ] **W4-21** (P2) Optional extra: approval on a real phone through an HTTPS tunnel to the local frontend (section 12.2), since WebAuthn needs a secure context. Not part of the main demo: approvals happen in the AI assistant
