@@ -22,11 +22,7 @@ export function useEventStream(onEvent?: (e: AppEvent) => void, afterId?: number
 
     if (local) return subscribeMock(push);
 
-    const url = USE_MOCKS ? `${MOCK_RELAY}/stream` : `${GATEWAY_URL}/events/stream${afterId !== undefined ? `?after_id=${afterId}` : ""}`;
-    const es = new EventSource(url);
-    es.onopen = () => setConnected(true);
-    es.onerror = () => setConnected(false); // EventSource reconnects by itself
-    es.onmessage = (msg) => {
+    const parse = (msg: MessageEvent) => {
       try {
         const e = JSON.parse(msg.data) as AppEvent;
         if (typeof e.payload === "string") e.payload = JSON.parse(e.payload);
@@ -35,7 +31,69 @@ export function useEventStream(onEvent?: (e: AppEvent) => void, afterId?: number
         // ignore malformed lines
       }
     };
-    return () => es.close();
+
+    // The mock relay: the browser's own reconnection is enough.
+    if (USE_MOCKS) {
+      const es = new EventSource(`${MOCK_RELAY}/stream`);
+      es.onopen = () => setConnected(true);
+      es.onerror = () => setConnected(false);
+      es.onmessage = parse;
+      return () => es.close();
+    }
+
+    // The gateway: reconnect ourselves, so a demo reset (fresh database, event ids starting again at 1) is noticed
+    // instead of waiting forever after the old last id. If the last event seen is gone (or its id now holds another
+    // event), the screen starts again from the new history.
+    let es: EventSource | null = null;
+    let stopped = false;
+    let lastId = 0;
+    let lastTs = "";
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const open = (after: number | undefined) => {
+      es = new EventSource(`${GATEWAY_URL}/events/stream${after !== undefined ? `?after_id=${after}` : ""}`);
+      es.onopen = () => setConnected(true);
+      es.onmessage = (msg) => {
+        const id = Number(msg.lastEventId);
+        if (id > lastId) {
+          lastId = id;
+          try {
+            lastTs = (JSON.parse(msg.data) as AppEvent).ts;
+          } catch {
+            // keeps the previous one
+          }
+        }
+        parse(msg);
+      };
+      es.onerror = () => {
+        setConnected(false);
+        es?.close();
+        retry = setTimeout(reconnect, 1500);
+      };
+    };
+    const reconnect = async () => {
+      if (stopped) return;
+      try {
+        const rows = (await fetch(`${GATEWAY_URL}/events?after_id=0&limit=2000`).then((r) => r.json())) as AppEvent[];
+        // Reset if the last event seen is no longer there, or another event now has its id.
+        const same = rows.find((r) => Number(r.event_id) === lastId);
+        if (lastId && (!same || same.ts !== lastTs)) {
+          lastId = 0;
+          lastTs = "";
+          setEvents([]);
+          open(0);
+          return;
+        }
+        open(lastId || afterId);
+      } catch {
+        retry = setTimeout(reconnect, 2000); // the gateway is still restarting
+      }
+    };
+    open(afterId);
+    return () => {
+      stopped = true;
+      clearTimeout(retry);
+      es?.close();
+    };
     // onEvent is intentionally read once per mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
