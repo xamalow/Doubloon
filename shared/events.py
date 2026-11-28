@@ -39,6 +39,14 @@ EVENT_TYPES: dict[str, set[str]] = {
     },
     "facilitator": {"verify_response", "settle_response"},
     "chain": {"tx_submitted", "tx_confirmed", "balance_changed", "balance_watch_failed"},
+    # W3 (P4) bank layer, see CLAUDE.md section 6
+    "bank": {
+        "kyc_checked", "customer_verified", "customer_blocked", "agent_created", "agent_registered_onchain",
+        "mandate_set", "topup_done", "withdraw_done", "credential_issued", "agent_revoked",
+        "connector_token_issued", "payment_authorization_requested", "mandate_checked", "compliance_checked",
+        "payment_signed", "payment_blocked", "approval_requested", "approval_decided", "passkey_registered",
+        "settlement_submitted", "settlement_confirmed", "payout_done", "statement_generated", "audit_anchored",
+    },
 }
 
 
