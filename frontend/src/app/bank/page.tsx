@@ -63,14 +63,19 @@ export default function BankHome() {
   const load = useCallback(async () => {
     if (!id.customerId) return;
     try {
-      setAccount(await api.getAccount(id.customerId));
-      if (id.agentId) {
-        const [a, w, s] = await Promise.all([api.getAgent(id.agentId), api.getAgentWallet(id.agentId), api.getSpending(id.agentId)]);
-        setAgent(a);
-        setWallet(w);
-        setSpending(s);
+      // Every call at once: each is a round trip to the bank.
+      const [acct, ap, agentData] = await Promise.all([
+        api.getAccount(id.customerId),
+        api.listApprovals(id.customerId).catch(() => []),
+        id.agentId ? Promise.all([api.getAgent(id.agentId), api.getAgentWallet(id.agentId), api.getSpending(id.agentId)]) : null,
+      ]);
+      setAccount(acct);
+      setApprovals(ap);
+      if (agentData) {
+        setAgent(agentData[0]);
+        setWallet(agentData[1]);
+        setSpending(agentData[2]);
       }
-      setApprovals(await api.listApprovals(id.customerId).catch(() => []));
       setError(null);
     } catch (e) {
       setError(String(e));

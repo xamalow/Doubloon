@@ -812,9 +812,10 @@ export const mockNetState = net;
 // seller's customer (found by the seller's name among the bank's customers); null when the bank has none.
 export async function getBusinessAccount(sellerId: string): Promise<CustomerAccount | null> {
   if (USE_MOCKS) return structuredClone(net.business);
-  const name = (await getSellerCard(sellerId).catch(() => null))?.name?.toLowerCase();
+  const [card, customers] = await Promise.all([getSellerCard(sellerId).catch(() => null), listCustomers().catch(() => [])]);
+  const name = card?.name?.toLowerCase();
   if (!name) return null;
-  const c = (await listCustomers().catch(() => [])).find((x) => x.name.toLowerCase().startsWith(name));
+  const c = customers.find((x) => x.name.toLowerCase().startsWith(name));
   return c ? getAccount(c.customer_id) : null;
 }
 

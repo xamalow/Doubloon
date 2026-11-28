@@ -35,13 +35,20 @@ export default function AgentWalletPage() {
 
   const load = useCallback(async () => {
     try {
-      if (id.customerId) setAccount(await api.getAccount(id.customerId));
-      if (!id.agentId) return;
-      const [a, w, s] = await Promise.all([api.getAgent(id.agentId), api.getAgentWallet(id.agentId), api.getSpending(id.agentId)]);
-      setAgent(a);
-      setWallet(w);
-      setSpending(s);
-      if (id.customerId) setApprovals(await api.listApprovals(id.customerId).catch(() => []));
+      // Every call at once: each is a round trip to the bank.
+      const cid = id.customerId;
+      const aid = id.agentId;
+      const [acct, ap, agentData] = await Promise.all([
+        cid ? api.getAccount(cid) : null,
+        cid && aid ? api.listApprovals(cid).catch(() => []) : null,
+        aid ? Promise.all([api.getAgent(aid), api.getAgentWallet(aid), api.getSpending(aid)]) : null,
+      ]);
+      if (acct) setAccount(acct);
+      if (ap) setApprovals(ap);
+      if (!agentData) return;
+      setAgent(agentData[0]);
+      setWallet(agentData[1]);
+      setSpending(agentData[2]);
       setError(null);
     } catch (e) {
       setError(String(e));
