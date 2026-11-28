@@ -6,7 +6,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from gateway import p1_bridge
+from gateway import p1_bridge, sellers_bridge
 from gateway.auth import AgentIdentity, agent_identity, log_request
 from gateway.tiers import current_tiers
 from shared import config, db, signing
@@ -47,7 +47,13 @@ def _matches(item: dict, query: str) -> bool:
 @router.get("/discover", response_model=DiscoverOut)
 def discover(request: Request, q: str = "", identity: AgentIdentity = Depends(agent_identity)) -> DiscoverOut:
     log_request(request, identity)
-    catalog = [c for c in p1_bridge.get_catalog() if c["status"] != "excluded"]
+    return discover_seller(sellers_bridge.DEFAULT_SELLER, q, legacy=True)
+
+
+def discover_seller(seller_id: str, q: str = "", legacy: bool = False) -> DiscoverOut:
+    """Free summary of one seller's catalog: metadata and tiers, never a figure."""
+    seller = sellers_bridge.get_seller(seller_id) or {}
+    catalog = [c for c in sellers_bridge.get_catalog(seller_id, legacy=legacy) if c["status"] != "excluded"]
     matches = [c for c in catalog if not q or _matches(c, q)]
 
     items = []
@@ -59,7 +65,7 @@ def discover(request: Request, q: str = "", identity: AgentIdentity = Depends(ag
         items.append(item)
 
     return DiscoverOut(
-        publisher=db.get_publisher().get("name") or config.PUBLISHER_NAME,
+        publisher=seller.get("name") or db.get_publisher().get("name") or config.PUBLISHER_NAME,
         topics=sorted({c["topic"] for c in catalog}),
         regions=sorted({c["region"] for c in catalog}),
         periods=sorted({c["period"] for c in catalog}),

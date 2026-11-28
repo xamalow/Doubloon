@@ -184,10 +184,29 @@ def register_schema(sql: str) -> None:
         _EXTRA_SCHEMAS.append(sql)
 
 
+# Columns added to existing tables after they shipped: (table, column, definition).
+# Applied idempotently so databases created by older code keep working.
+_COLUMN_MIGRATIONS: list[tuple[str, str, str]] = [
+    ("sessions", "seller_id", "TEXT NOT NULL DEFAULT 'velstrand'"),
+    ("sessions", "mode", "TEXT NOT NULL DEFAULT 'legacy'"),   # legacy | wallet | badge
+    ("sessions", "owner", "TEXT"),                            # bank customer_id of a badge agent
+    ("sessions", "wallet_address", "TEXT"),
+    ("offers", "seller_id", "TEXT NOT NULL DEFAULT 'velstrand'"),
+]
+
+
+def _migrate_columns(conn: sqlite3.Connection) -> None:
+    for table, column, definition in _COLUMN_MIGRATIONS:
+        existing = {row[1] for row in conn.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+
+
 def _apply_schemas(conn: sqlite3.Connection, path: str) -> None:
     applied = _initialized_paths.get(path)
     if applied is None:
         conn.executescript(SCHEMA)
+        _migrate_columns(conn)
         applied = 0
     for sql in _EXTRA_SCHEMAS[applied:]:
         conn.executescript(sql)
@@ -229,6 +248,7 @@ def init_db() -> None:
     """Create every table: the shared SCHEMA, then every registered schema."""
     with connect() as conn:
         conn.executescript(SCHEMA)
+        _migrate_columns(conn)
         for sql in _EXTRA_SCHEMAS:
             conn.executescript(sql)
 
@@ -372,10 +392,13 @@ def consume_challenge(nonce: str) -> Optional[dict[str, Any]]:
     return _decode(row)
 
 
-def insert_session(session_id: str, agent_id: str, token_expires_at: str) -> None:
+def insert_session(session_id: str, agent_id: str, token_expires_at: str, *, seller_id: str = "velstrand",
+                   mode: str = "legacy", owner: Optional[str] = None, wallet_address: Optional[str] = None) -> None:
+    """`mode`: legacy (unprefixed KYA routes), wallet (per-seller wallet KYA, restricted), badge (bank badge)."""
     execute(
-        "INSERT INTO sessions (session_id, agent_id, token_expires_at, rounds) VALUES (?, ?, ?, 0)",
-        (session_id, agent_id, token_expires_at),
+        "INSERT INTO sessions (session_id, agent_id, token_expires_at, rounds, seller_id, mode, owner, wallet_address)"
+        " VALUES (?, ?, ?, 0, ?, ?, ?, ?)",
+        (session_id, agent_id, token_expires_at, seller_id, mode, owner, wallet_address),
     )
 
 
@@ -411,12 +434,12 @@ def list_messages(session_id: str) -> list[dict[str, Any]]:
 def insert_offer(offer: dict[str, Any]) -> None:
     execute(
         """INSERT INTO offers (offer_id, session_id, content_ids, scope, tier, price_usdc,
-                               license, status, expires_at, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                               license, status, expires_at, created_at, seller_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (
             offer["offer_id"], offer["session_id"], json.dumps(offer["content_ids"]),
             offer["scope"], offer["tier"], offer["price_usdc"], offer["license"],
-            offer["status"], offer["expires_at"], now_iso(),
+            offer["status"], offer["expires_at"], now_iso(), offer.get("seller_id", "velstrand"),
         ),
     )
 
@@ -444,16 +467,26 @@ def update_offer_status(
 
 def offers_for_agent_today(agent_id: str, statuses: tuple[str, ...]) -> list[dict[str, Any]]:
     """Today's offers of every agent_id sharing this agent's wallet: the agent_id is a free string the agent
-    chooses, the wallet is what KYA proves, so limits follow the wallet."""
+    chooses, the wallet is what KYA proves, so limits follow the wallet. Bank badge agents are not in the
+    `agents` table (wallet KYA), so their wallet comes from their sessions."""
     marks = ",".join("?" * len(statuses))
+    wallet = fetch_one(
+        """SELECT lower(coalesce(
+               (SELECT wallet_address FROM agents WHERE agent_id = ?),
+               (SELECT wallet_address FROM sessions WHERE agent_id = ? AND wallet_address IS NOT NULL
+                ORDER BY rowid DESC LIMIT 1))) AS w""",
+        (agent_id, agent_id),
+    )
+    if not wallet or not wallet["w"]:
+        return []
     return fetch_all(
         f"""SELECT o.* FROM offers o
             JOIN sessions s ON s.session_id = o.session_id
-            JOIN agents a ON a.agent_id = s.agent_id
-            WHERE lower(a.wallet_address) = (SELECT lower(wallet_address) FROM agents WHERE agent_id = ?)
+            LEFT JOIN agents a ON a.agent_id = s.agent_id
+            WHERE lower(coalesce(s.wallet_address, a.wallet_address)) = ?
               AND o.status IN ({marks}) AND o.created_at LIKE ?
             ORDER BY o.created_at""",
-        (agent_id, *statuses, f"{today_prefix()}%"),
+        (wallet["w"], *statuses, f"{today_prefix()}%"),
     )
 
 

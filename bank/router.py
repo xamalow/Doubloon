@@ -555,6 +555,63 @@ def passkey_register(customer_id: str, credential: dict[str, Any] = Body(...)) -
         raise HTTPException(e.status, e.reason)
 
 
+# ---------------------------------------------------------------- sellers (payouts and revenue split)
+
+class SellerIn(BaseModel):
+    customer_id: str
+    seller_id: str = Field(pattern=r"^[a-z0-9_]{2,32}$")
+
+
+@router.post("/sellers", dependencies=[Depends(bank_owner)])
+def create_seller(body: SellerIn) -> dict:
+    """Opens the seller's payout wallet (real, custodial). Idempotent per seller_id."""
+    customer = get_customer(body.customer_id)
+    if customer["kyc_status"] != "verified":
+        raise HTTPException(409, f"seller customer KYC/KYB status is {customer['kyc_status']}")
+    existing = bdb.one("SELECT address, owner_id FROM bank_wallets WHERE owner_kind = 'seller' AND owner_id = ?",
+                       (body.seller_id,))
+    address = existing["address"] if existing else wallets.create_wallet("seller", body.seller_id)
+    if not bdb.one("SELECT 1 AS ok FROM bank_seller_splits WHERE seller_id = ?", (body.seller_id,)):
+        bdb.run("INSERT INTO bank_seller_splits (seller_id, parties_json, updated_at) VALUES (?,?,?)",
+                (body.seller_id, bdb.dumps([{"party": "seller", "address": address, "pct": 100}]), db.now_iso()))
+    return {"seller_id": body.seller_id, "customer_id": body.customer_id, "wallet_address": address,
+            "kyb_status": customer["kyc_status"], "institution": BANK_NAME}
+
+
+class SplitParty(BaseModel):
+    party: str = Field(min_length=1, max_length=40)
+    address: str = Field(pattern=r"^0x[0-9a-fA-F]{40}$")
+    pct: float = Field(gt=0, le=100)
+
+
+@router.put("/sellers/{seller_id}/split", dependencies=[Depends(bank_owner)])
+def set_split(seller_id: str, parties: list[SplitParty] = Body(..., embed=True)) -> dict:
+    if not bdb.one("SELECT 1 AS ok FROM bank_wallets WHERE owner_kind = 'seller' AND owner_id = ?", (seller_id,)):
+        raise HTTPException(404, "unknown seller")
+    if abs(sum(p.pct for p in parties) - 100) > 1e-6:
+        raise HTTPException(422, "split percentages must sum to 100")
+    bdb.run("UPDATE bank_seller_splits SET parties_json = ?, updated_at = ? WHERE seller_id = ?",
+            (bdb.dumps([p.model_dump() for p in parties]), db.now_iso(), seller_id))
+    return {"seller_id": seller_id, "split": [p.model_dump() for p in parties]}
+
+
+@router.get("/sellers/{seller_id}/treasury", dependencies=[Depends(bank_owner)])
+def treasury(seller_id: str) -> dict:
+    wallet = bdb.one("SELECT address FROM bank_wallets WHERE owner_kind = 'seller' AND owner_id = ?", (seller_id,))
+    if not wallet:
+        raise HTTPException(404, "unknown seller")
+    split = bdb.one("SELECT parties_json FROM bank_seller_splits WHERE seller_id = ?", (seller_id,))
+    today = datetime.now(timezone.utc).date().isoformat()
+    sales = bdb.all_rows("SELECT payment_id, ts, offer_id, amount, amount_usdc, rail, tx_hash FROM bank_payments "
+                         "WHERE seller_id = ? AND status IN ('signed', 'settled') ORDER BY ts DESC", (seller_id,))
+    payouts = bdb.all_rows("SELECT * FROM bank_payouts WHERE seller_id = ? ORDER BY id DESC", (seller_id,))
+    return {"seller_id": seller_id, "wallet_address": wallet["address"],
+            "balances": {r: rails.balance(r, wallet["address"]) for r in rails.RAILS},
+            "revenue_today_usdc": round(sum(s["amount_usdc"] for s in sales if s["ts"] >= today), 2),
+            "revenue_total_usdc": round(sum(s["amount_usdc"] for s in sales), 2),
+            "split": split["parties"] if split else [], "sales": sales[:50], "payouts": payouts}
+
+
 # ---------------------------------------------------------------- overview
 
 @router.get("/overview", dependencies=[Depends(bank_owner)])
