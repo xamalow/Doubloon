@@ -10,9 +10,12 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W1-03** (P0) Migrate the current single-publisher catalog to `seller_id = velstrand` (content ids prefixed `velstrand_`), keep the old tables readable
 - [x] **W1-04** (P0) Fact-level catalog: split each section into facts (one company, one metric, one period) and small tables, with `parent_id`, `as_of`, `data_label`
 - [ ] **W1-05** (P0) Demo seller `velstrand`: add a "Greater Bay Area battery suppliers 2025" report to `truth.json` (growth, capacity, unit prices of 8 fictional suppliers), rebuild the site
+  - data and pages ready on p1/demo-data, ingestion pending W1-04
 - [ ] **W1-06** (P0) Demo seller `qiaolin`: `site-demo/sellers/qiaolin/truth.json` + generated CSV (monthly export volumes and unit prices by supplier 2024–2026), ingested by upload
+  - data and pages ready on p1/demo-data, ingestion pending W1-04
 - [ ] **W1-07** (P0) Demo seller `northmere`: truth file + files + a small paywalled site (2 or 3 pages) served by `serve.py --seller northmere`; overlap with velstrand on 2 growth metrics, fresher `as_of`, different reference prices
-- [ ] **W1-08** (P0) Pricing policies of the 3 demo sellers (4.3 JSON) with different references, levers and splits, stored through W2's pricing API (or seeded directly until W2-05 is merged)
+  - data and pages ready on p1/demo-data, ingestion pending W1-04
+- [x] **W1-08** (P0) Pricing policies of the 3 demo sellers (4.3 JSON) with different references, levers and splits, stored through W2's pricing API (or seeded directly until W2-05 is merged)
 - [ ] **W1-09** (P0) `sellers/seed.py`: `seed_demo_sellers()` idempotent: seller customers created through the bank API (W3), seller wallets from the bank, catalogs, policies, status active
 - [x] **W1-10** (P0) Directory router `gateway/routers/directory.py` (4.2), registered in `OPTIONAL_ROUTERS`; keyword search with scoring over title, section, topic, region, period, data types; `directory_searched` event
 - [x] **W1-11** (P0) Middleware `site-demo/middleware.py` + integration in `serve.py` (4.8), `agents.json` list of AI user agents

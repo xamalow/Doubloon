@@ -1,0 +1,254 @@
+{
+  "fictional": true,
+  "seller": {
+    "seller_id": "northmere",
+    "name": "Northmere Industrial Insights",
+    "kind": "data_provider",
+    "domain": "northmere-insights.example",
+    "description": "Data provider tracking the growth of industrial suppliers in Asia: revenue growth, capacity and headcount, updated every quarter. Fictional company, demo data.",
+    "channel": "upload and paywalled website"
+  },
+  "firm": {
+    "name": "Northmere Industrial Insights",
+    "tagline": "Growth metrics on Asia's industrial suppliers, updated every quarter",
+    "about": [
+      "Northmere Industrial Insights tracks the growth of industrial suppliers in Asia, starting with battery manufacturers of the Greater Bay Area.",
+      "Our analysts collect reported results, plant visits and hiring data, and refresh every metric each quarter, so our figures are often fresher than annual reports.",
+      "Northmere Industrial Insights is a fictional company created for a hackathon demo. Every company name and every figure is invented."
+    ]
+  },
+  "reports": [
+    {
+      "report_id": "northmere_rpt_gd_growth_2025",
+      "title": "Guangdong battery suppliers growth tracker, full-year 2025",
+      "topic": "suppliers",
+      "region": "Greater Bay Area (Guangdong)",
+      "period": "2025",
+      "article": {
+        "slug": "gd-battery-suppliers-growth-2025",
+        "title": "Full-year results are in: Guangdong's battery suppliers in 2025",
+        "paragraphs": [
+          "With full-year results now reported, our tracker updates revenue growth, capacity and headcount for eight battery suppliers of the Greater Bay Area.",
+          "Reported figures differ from the estimates published last year: the ranking of the fastest-growing suppliers changed, and capacity additions came in close to plan.",
+          "The tracker is updated every quarter from company filings, plant visits and hiring data."
+        ]
+      },
+      "sections": [
+        {
+          "title": "Executive summary",
+          "paragraphs": [
+            "Haiyun Storage Systems reported the fastest revenue growth in 2025, at 71.2%, followed by Jadeport Batteries (46.3%) and Lumenvolt Cells (44.6%).",
+            "Together the eight suppliers employed 41,099 people at the end of 2025, against 34,604 a year earlier."
+          ]
+        },
+        {
+          "title": "Revenue growth by supplier, 2024 and 2025",
+          "paragraphs": [
+            "Reported revenue growth, in percent, full fiscal years."
+          ],
+          "table": {
+            "columns": [
+              "Supplier",
+              "Revenue growth 2025 (%)",
+              "Revenue growth 2024 (%)"
+            ],
+            "rows": [
+              [
+                "Haiyun Storage Systems",
+                "71.2",
+                "52.3"
+              ],
+              [
+                "Jadeport Batteries",
+                "46.3",
+                "27.4"
+              ],
+              [
+                "Lumenvolt Cells",
+                "44.6",
+                "38.1"
+              ],
+              [
+                "Ambercrest Power",
+                "26.9",
+                "31.6"
+              ],
+              [
+                "Tidewell Battery",
+                "23.4",
+                "12.9"
+              ],
+              [
+                "Pearl Delta Cellworks",
+                "14.8",
+                "19.7"
+              ],
+              [
+                "Orchidline Energy",
+                "11.7",
+                "24.8"
+              ],
+              [
+                "Coralbay Cells",
+                "-6.2",
+                "3.1"
+              ]
+            ]
+          }
+        },
+        {
+          "title": "Capacity and headcount, end of 2025",
+          "paragraphs": [
+            "Commissioned cell capacity at year end in GWh, its growth in 2025, and headcount at year end."
+          ],
+          "table": {
+            "columns": [
+              "Supplier",
+              "Capacity 2025 (GWh)",
+              "Capacity growth 2025 (%)",
+              "Headcount end 2025"
+            ],
+            "rows": [
+              [
+                "Haiyun Storage Systems",
+                "24.1",
+                "68.5",
+                "4,872"
+              ],
+              [
+                "Lumenvolt Cells",
+                "40.7",
+                "32.1",
+                "10,931"
+              ],
+              [
+                "Jadeport Batteries",
+                "9.9",
+                "47.8",
+                "1,936"
+              ],
+              [
+                "Ambercrest Power",
+                "29.5",
+                "21.4",
+                "7,085"
+              ],
+              [
+                "Tidewell Battery",
+                "11.2",
+                "20.4",
+                "2,694"
+              ],
+              [
+                "Pearl Delta Cellworks",
+                "41.8",
+                "7.5",
+                "10,143"
+              ],
+              [
+                "Orchidline Energy",
+                "13.9",
+                "10.3",
+                "2,047"
+              ],
+              [
+                "Coralbay Cells",
+                "7.4",
+                "-6.3",
+                "1,391"
+              ]
+            ]
+          }
+        },
+        {
+          "title": "Methodology",
+          "paragraphs": [
+            "Revenue growth comes from the suppliers' reported full-year results, collected up to the end of March 2026. Capacity is commissioned capacity checked against 23 plant visits; headcount comes from social insurance filings and hiring data."
+          ]
+        }
+      ],
+      "published": "March 2026",
+      "questions": [
+        "Which Guangdong battery suppliers grew fastest in 2025, on reported figures?",
+        "How much capacity did each supplier commission in 2025?",
+        "Which suppliers are hiring, and which are shrinking?"
+      ],
+      "as_of": "2026-03-31",
+      "fictional": true
+    }
+  ],
+  "files": [
+    {
+      "file": "files/northmere_ds_growth.csv",
+      "kind": "csv",
+      "report_id": "northmere_ds_growth",
+      "title": "Guangdong battery suppliers: revenue growth, capacity and headcount",
+      "topic": "suppliers",
+      "region": "Greater Bay Area (Guangdong)",
+      "period": "2024-2025",
+      "as_of": "2026-03-31",
+      "granularity": "dataset_slice",
+      "period_column": "year",
+      "slice_by": "supplier",
+      "data_label": "proprietary",
+      "columns": [
+        {
+          "name": "year",
+          "description": "Fiscal year"
+        },
+        {
+          "name": "supplier",
+          "description": "Battery supplier"
+        },
+        {
+          "name": "city",
+          "description": "City of the main plant"
+        },
+        {
+          "name": "revenue_growth_pct",
+          "description": "Reported revenue growth over the previous year, percent"
+        },
+        {
+          "name": "capacity_gwh",
+          "description": "Commissioned cell capacity at year end, GWh"
+        },
+        {
+          "name": "capacity_growth_pct",
+          "description": "Growth of capacity over the year, percent"
+        },
+        {
+          "name": "headcount",
+          "description": "Employees at year end"
+        },
+        {
+          "name": "as_of",
+          "description": "Date the row was last revised"
+        }
+      ]
+    },
+    {
+      "file": "files/northmere_rpt_gd_growth_2025.pdf",
+      "kind": "pdf",
+      "report_id": "northmere_rpt_gd_growth_2025",
+      "title": "Guangdong battery suppliers growth tracker, full-year 2025",
+      "topic": "suppliers",
+      "region": "Greater Bay Area (Guangdong)",
+      "period": "2025",
+      "as_of": "2026-03-31",
+      "granularity": "section",
+      "data_label": "proprietary"
+    }
+  ],
+  "site": {
+    "public_dir": "public",
+    "pages": [
+      "index.html",
+      "reports/northmere_rpt_gd_growth_2025.html",
+      "data/growth-tracker.html"
+    ],
+    "paid_paths": [
+      "/reports/",
+      "/data/"
+    ]
+  }
+}

@@ -467,6 +467,222 @@
         "When could sodium-ion become cheaper than LFP?",
         "In which segments will sodium-ion be adopted first?"
       ]
+    },
+    {
+      "report_id": "rpt_gba_suppliers_2025",
+      "title": "Greater Bay Area battery suppliers 2025: growth, capacity and prices",
+      "topic": "suppliers",
+      "region": "Greater Bay Area (Guangdong)",
+      "period": "2025",
+      "article": {
+        "slug": "gba-battery-suppliers-2025",
+        "title": "Greater Bay Area battery suppliers: who grew fastest in 2025?",
+        "paragraphs": [
+          "Guangdong's battery suppliers had another strong year in 2025, but growth was far from even. Storage specialists outgrew the electric vehicle suppliers, and one consumer electronics supplier shrank.",
+          "Capacity kept rising across the Greater Bay Area, led by Zhuhai, Shenzhen and Foshan. Cell prices kept falling, with the deepest discounts on LFP storage cells.",
+          "Our full report ranks eight suppliers by revenue growth, compares their production capacity and gives their average cell prices, with our methodology."
+        ]
+      },
+      "sections": [
+        {
+          "title": "Executive summary",
+          "paragraphs": [
+            "The eight suppliers covered reached a combined cell capacity of 178.1 GWh in 2025, up from 144.3 GWh in 2024.",
+            "Haiyun Storage Systems grew fastest, with revenue up 68.4%, ahead of Lumenvolt Cells (47.9%) and Jadeport Batteries (39.2%).",
+            "Average cell prices ranged from 49.6 USD/kWh (Jadeport Batteries) to 83.9 USD/kWh (Tidewell Battery)."
+          ]
+        },
+        {
+          "title": "Revenue growth ranking, 2025",
+          "paragraphs": [
+            "Revenue growth in 2025 versus 2024, in percent, estimated with data to the end of October."
+          ],
+          "table": {
+            "columns": [
+              "Supplier",
+              "City",
+              "Revenue growth 2025 (%)"
+            ],
+            "rows": [
+              [
+                "Haiyun Storage Systems",
+                "Zhuhai",
+                "68.4"
+              ],
+              [
+                "Lumenvolt Cells",
+                "Shenzhen",
+                "47.9"
+              ],
+              [
+                "Jadeport Batteries",
+                "Foshan",
+                "39.2"
+              ],
+              [
+                "Ambercrest Power",
+                "Huizhou",
+                "28.7"
+              ],
+              [
+                "Tidewell Battery",
+                "Dongguan",
+                "21.5"
+              ],
+              [
+                "Pearl Delta Cellworks",
+                "Guangzhou",
+                "16.3"
+              ],
+              [
+                "Orchidline Energy",
+                "Shenzhen",
+                "9.8"
+              ],
+              [
+                "Coralbay Cells",
+                "Zhongshan",
+                "-4.6"
+              ]
+            ]
+          }
+        },
+        {
+          "title": "Production capacity, 2024 and 2025",
+          "paragraphs": [
+            "Nameplate cell capacity at year end, in GWh, and its growth in 2025."
+          ],
+          "table": {
+            "columns": [
+              "Supplier",
+              "Capacity 2024 (GWh)",
+              "Capacity 2025 (GWh)",
+              "Capacity growth 2025 (%)"
+            ],
+            "rows": [
+              [
+                "Haiyun Storage Systems",
+                "14.2",
+                "23.6",
+                "66.2"
+              ],
+              [
+                "Lumenvolt Cells",
+                "30.6",
+                "41.7",
+                "36.3"
+              ],
+              [
+                "Jadeport Batteries",
+                "6.7",
+                "9.6",
+                "43.3"
+              ],
+              [
+                "Ambercrest Power",
+                "24.3",
+                "28.9",
+                "18.9"
+              ],
+              [
+                "Tidewell Battery",
+                "9.3",
+                "10.9",
+                "17.2"
+              ],
+              [
+                "Pearl Delta Cellworks",
+                "38.7",
+                "42.4",
+                "9.6"
+              ],
+              [
+                "Orchidline Energy",
+                "12.6",
+                "13.4",
+                "6.3"
+              ],
+              [
+                "Coralbay Cells",
+                "7.9",
+                "7.6",
+                "-3.8"
+              ]
+            ]
+          }
+        },
+        {
+          "title": "Unit prices, 2025",
+          "paragraphs": [
+            "Volume-weighted average cell selling price in 2025, in USD per kWh, ex works."
+          ],
+          "table": {
+            "columns": [
+              "Supplier",
+              "Chemistry",
+              "Average cell price 2025 (USD/kWh)"
+            ],
+            "rows": [
+              [
+                "Haiyun Storage Systems",
+                "LFP",
+                "52.8"
+              ],
+              [
+                "Lumenvolt Cells",
+                "LFP",
+                "57.3"
+              ],
+              [
+                "Jadeport Batteries",
+                "Sodium-ion and LFP",
+                "49.6"
+              ],
+              [
+                "Ambercrest Power",
+                "NMC",
+                "71.4"
+              ],
+              [
+                "Tidewell Battery",
+                "NMC cylindrical",
+                "83.9"
+              ],
+              [
+                "Pearl Delta Cellworks",
+                "LFP",
+                "55.6"
+              ],
+              [
+                "Orchidline Energy",
+                "LFP",
+                "50.7"
+              ],
+              [
+                "Coralbay Cells",
+                "NMC pouch",
+                "76.2"
+              ]
+            ]
+          }
+        },
+        {
+          "title": "Methodology",
+          "paragraphs": [
+            "Revenue growth is estimated from customs records, supplier disclosures and 37 interviews with procurement teams and plant managers held between June and November 2025, with data to the end of October and the last two months extrapolated.",
+            "Capacity is nameplate cell capacity at year end. Prices are volume-weighted average selling prices of cells, ex works, converted at the average 2025 exchange rate."
+          ]
+        }
+      ],
+      "published": "December 2025",
+      "questions": [
+        "Which Greater Bay Area battery suppliers grew fastest in 2025?",
+        "How much cell capacity did each supplier add in 2025?",
+        "At what price do these suppliers sell their cells?"
+      ],
+      "as_of": "2025-11-30",
+      "in_sitemap": false,
+      "fictional": true
     }
   ],
   "internal_notes": {
