@@ -3,7 +3,7 @@
 // Building blocks of the network screens (CLAUDE.md section 8): rails, simulated labels,
 // check lists, the price band of an offer, the mandate, and the settlement split.
 import { useState } from "react";
-import { DEMO_FX_CNY_PER_USDC } from "@/lib/config";
+import { DEMO_FX_CNY_PER_USDC, USE_MOCKS } from "@/lib/config";
 import type { KycCheck, Mandate, NetworkOffer, Rail } from "@/lib/types";
 import { AddressLink, TxLink } from "./ui";
 
@@ -40,6 +40,8 @@ export function SimulatedTag({ title = "Simulated in the demo" }: { title?: stri
 }
 
 export function RealTag({ title = "Real: runs against the real source or the real chain" }: { title?: string }) {
+  // Mock data is never labelled real.
+  if (USE_MOCKS) return null;
   return (
     <span className="inline-flex items-center rounded-full border border-ok/40 px-1.5 py-px text-[10px] font-medium uppercase tracking-wide text-ok" title={title}>
       real
