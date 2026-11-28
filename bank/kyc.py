@@ -71,7 +71,8 @@ def load_sdn() -> list[tuple[str, str, str]]:
 def screen_name(name: str) -> dict[str, Any]:
     entries = load_sdn()
     if not entries:
-        return check("sanctions_name", True, "ofac_sdn", "SDN list not cached yet (run scripts/update_sdn.py)",
+        return check("sanctions_name", False, "ofac_sdn",
+                     "SDN list not loaded: screening did not run (run scripts/update_sdn.py), manual review",
                      list_loaded=False)
     target = normalize(name)
     best, best_entry = 0.0, None
@@ -151,7 +152,7 @@ def run_checks(customer: dict[str, Any]) -> tuple[str, list[dict[str, Any]]]:
         checks.append(lookup_company(customer["name"], customer.get("lei"), bool(customer.get("demo_entity"))))
     else:
         checks.append(provider().verify_documents(customer))
-    if not checks[0]["ok"]:
+    if not checks[0]["ok"] and checks[0].get("list_loaded", True):
         return "blocked", checks
     if not all(c["ok"] for c in checks):
         return "review", checks

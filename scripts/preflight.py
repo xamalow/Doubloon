@@ -43,9 +43,13 @@ def main():
     args = parser.parse_args()
 
     print("== config")
+    # In bank mode (MCP_LEGACY_KEY_MODE=0, the default) agents use custodial bank wallets: the legacy buyer key
+    # is only needed by the old scripts, so its absence is a warning.
+    legacy = os.getenv("MCP_LEGACY_KEY_MODE", "0") == "1"
     for var in ["JWT_SECRET", "ANTHROPIC_API_KEY", "PUBLISHER_WALLET_ADDRESS", "BUYER_PRIVATE_KEY_1"]:
         present = os.getenv(var) or os.getenv(f"{var}_KEYSTORE")
-        report("OK" if present else ("WARN" if var == "ANTHROPIC_API_KEY" else "FAIL"),
+        optional = var == "ANTHROPIC_API_KEY" or (var == "BUYER_PRIVATE_KEY_1" and not legacy)
+        report("OK" if present else ("WARN" if optional else "FAIL"),
                f"{var} set", ("encrypted keystore" if not os.getenv(var) else "") if present else "missing in .env")
     if os.getenv("BUYER_PRIVATE_KEY_1"):
         report("WARN", "buyer keys in plaintext", "run scripts/encrypt_keys.py to move them to keystores + Keychain")

@@ -96,7 +96,7 @@ def test_badge_roundtrip_and_failures(client, li, monkeypatch):
     except credentials.BadgeInvalid as e:
         assert "revoked" in e.reason
     # the token died with the agent; from this machine the caller is the owner, who gets "agent is revoked"
-    assert client.post("/bank/credentials", json={"agent_id": agent_id}, headers=li["auth"]).status_code in (403, 409)
+    assert client.post("/bank/credentials", json={"agent_id": agent_id}, headers=li["auth"]).status_code == 401
 
 
 def test_connector_token_is_scoped_to_its_agent(client, li):
@@ -105,4 +105,45 @@ def test_connector_token_is_scoped_to_its_agent(client, li):
     assert r.status_code == 403
     assert client.get(f"/bank/agents/{other['agent_id']}/wallet", headers=li["auth"]).status_code == 403
     assert client.get("/bank/agents/x/wallet", headers={"Authorization": "Bearer dbn_ct_wrong"},
-                      ).status_code in (403, 404)
+                      ).status_code == 401
+
+
+def test_forged_connector_token_never_acts_as_the_owner(client, li):
+    """Security fix: a Bearer header that is not a live connector token gets 401, even from this machine."""
+    forged = {"Authorization": "Bearer dbn_ct_forged"}
+    assert client.post("/bank/customers", json={"name": "Mallory", "type": "person"}, headers=forged).status_code == 401
+    assert client.put(f"/bank/agents/{li['agent']['agent_id']}/mandate", headers=forged, json={
+        "daily_budget_usdc": 100, "cap_per_purchase_usdc": 50, "approval_threshold_usdc": 40,
+        "passkey_threshold_usdc": 50}).status_code == 401
+
+
+def test_kyc_fails_closed_without_the_sdn_list(client, tmp_path):
+    (tmp_path / "sdn.csv").unlink()
+    r = client.post("/bank/customers", json={"name": "Anyone Ltd", "type": "company"}).json()
+    assert r["kyc"]["status"] == "review"
+    assert client.post("/bank/agents", json={"customer_id": r["customer_id"]}).status_code == 409
+
+
+def test_connector_me_and_customer_list(client, li):
+    me = client.get("/bank/connector/me", headers=li["auth"]).json()
+    assert me["agent_id"] == li["agent"]["agent_id"]
+    customers = client.get("/bank/customers").json()["customers"]
+    assert customers[0]["agents"] == [li["agent"]["agent_id"]]
+
+
+def test_wallets_survive_a_database_reset(client, li, tmp_path, monkeypatch):
+    from bank import seed, wallets
+    agent_id, address = li["agent"]["agent_id"], li["agent"]["wallet_address"]
+    monkeypatch.setenv("DB_PATH", str(tmp_path / "fresh.db"))  # the reset
+    from shared import db
+    db.init_db()
+    assert {"owner_kind": "agent", "owner_id": agent_id, "address": address} in wallets.reattach_keystores()
+    customer = seed.ensure_customer("Li Battery Trading")
+    restored = seed.restore_agent(customer["customer_id"], agent_id)
+    assert restored["wallet_address"] == address and restored["agent_id"] == agent_id
+    assert wallets.create_wallet("agent", agent_id) == address  # an existing keystore is reused
+
+
+def test_owner_routes_refuse_even_a_valid_connector_token(client, li):
+    assert client.post(f"/bank/agents/{li['agent']['agent_id']}/connector-token", headers=li["auth"]).status_code == 401
+    assert client.get("/bank/customers", headers=li["auth"]).status_code == 401
