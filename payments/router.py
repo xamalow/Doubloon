@@ -1,4 +1,5 @@
-"""Paid routes (x402 payment, settled before delivery): POST /query/{route}, GET /receipt/{tx_hash}, GET /transactions.
+"""Paid routes (x402 payment, settled before delivery): POST /query/{route} (fixed tiers), POST /pay/{offer_id}
+(price and payTo from the offer), GET /receipt/{tx_hash}, GET /transactions.
 
 Order on a paid request:
 1. session, offer and tier checks
@@ -109,7 +110,44 @@ async def query(
     return response
 
 
-async def paid_query(route, request, offer_id, authorization, payment_signature):
+@router.post("/pay/{offer_id}")
+async def pay_offer(
+    offer_id: str,
+    request: Request,
+    authorization: str | None = Header(None),
+    payment_signature: str | None = Header(None),
+):
+    """Paid route by offer (W3-12): the price and payTo come from the stored offer and the seller registry,
+    not from a fixed tier route, so sellers can price freely inside their published bounds."""
+    session = auth(authorization)
+    key = session["session_id"] if session else f"ip:{request.client.host if request.client else '?'}"
+    if rate_limited(key):
+        return JSONResponse({"error": "rate_limited", "detail": f"max {RATE_LIMIT_PER_MIN} paid requests per minute"},
+                            status_code=429, headers={"Retry-After": "60"})
+    response = await paid_query("by_offer", request, offer_id, authorization, payment_signature, by_offer=True)
+    store.record_request("by_offer", offer_id, session["session_id"] if session else None, response.status_code)
+    return response
+
+
+def offer_terms(offer):
+    """(price in USDC, payTo) of an offer paid through /pay/{offer_id}, or (None, reason)."""
+    try:
+        price = float(offer.get("price_usdc") or 0)
+    except (TypeError, ValueError):
+        return None, "offer price is not a number"
+    if price <= 0:
+        return None, "offer price must be positive"
+    pay_to = offer.get("pay_to")
+    if not pay_to:
+        from bank.compliance import seller_info
+        seller = seller_info(offer.get("seller_id"))
+        pay_to = (seller or {}).get("wallet_address")
+    if not pay_to:
+        return None, f"seller {offer.get('seller_id') or 'velstrand'} has no payout wallet"
+    return (price, pay_to), None
+
+
+async def paid_query(route, request, offer_id, authorization, payment_signature, by_offer=False):
     session = auth(authorization)
     if session is None:
         return JSONResponse({"error": "invalid_session"}, status_code=401)
@@ -137,18 +175,25 @@ async def paid_query(route, request, offer_id, authorization, payment_signature)
         return error(409, sid, "payment_rejected", f"Offer {offer_id} is {offer['status']}")
     if offer["expires_at"] < time.time():
         return error(410, sid, "payment_rejected", f"Offer {offer_id} expired")
-    if tier is None or offer["tier"] != tier:
-        return error(400, sid, "payment_rejected", f"Route {route} does not match tier {offer['tier']}")
+    if by_offer:
+        terms, problem = offer_terms(offer)
+        if terms is None:
+            return error(400, sid, "payment_rejected", f"Offer {offer_id} cannot be paid: {problem}")
+        tier_price, pay_to = terms
+    else:
+        if tier is None or offer["tier"] != tier:
+            return error(400, sid, "payment_rejected", f"Route {route} does not match tier {offer['tier']}")
 
-    tier_price = deps.get_tier_price(tier)
-    if tier_price is None or abs(tier_price - float(offer["price_usdc"])) > 1e-9:
-        return error(400, sid, "payment_rejected", "Offer price does not match the confirmed tier")
+        tier_price = deps.get_tier_price(tier)
+        if tier_price is None or abs(tier_price - float(offer["price_usdc"])) > 1e-9:
+            return error(400, sid, "payment_rejected", "Offer price does not match the confirmed tier")
+        pay_to = None
 
     if load_content(offer) is None:
         return content_unavailable(sid, offer)
 
     amount = config.usdc_to_atomic(tier_price)
-    pay_to = deps.get_publisher_wallet()
+    pay_to = pay_to or deps.get_publisher_wallet()
     requirements = build_requirements(amount, pay_to)
 
     if not payment_signature:
