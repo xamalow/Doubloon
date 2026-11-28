@@ -26,6 +26,7 @@ OPTIONAL_ROUTERS = [
     "payments.buyer_router",           # P3: /buyer/run, /buyer/approve
     "bank.router",                     # W3: /bank/* (Partner Bank, simulated institution)
     "gateway.routers.directory",       # W1: /directory/* (seller directory, public, no figures)
+    "gateway.routers.events_ingest",   # W2: POST /events/ingest (remote components, EVENTS_INGEST_TOKEN)
 ]
 
 

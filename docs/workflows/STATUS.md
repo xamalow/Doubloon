@@ -49,7 +49,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [ ] **W2-16** (P1) Signed manifest per seller (adds `seller_id`, rails, price ranges, directory URL, contract addresses)
 - [x] **W2-17** (P1) CI: `.github/workflows/ci.yml` running pytest, `forge test` (Foundry action), `tsc` and lint on every push and pull request; badge in README (W4)
 - [ ] **W2-18** (P1) Cost controls: `LLM_ROUTING`, `max_tokens` per call, prompt caching order, `llm_usage` events, per-wallet daily cap on negotiation messages; a cost-per-sale figure for the deck
-- [ ] **W2-19** (P2) `POST /events/ingest` (authenticated with `EVENTS_INGEST_TOKEN`) for components that do not share the database (hosted middleware, remote MCP)
+- [x] **W2-19** (P2) `POST /events/ingest` (authenticated with `EVENTS_INGEST_TOKEN`) for components that do not share the database (hosted middleware, remote MCP)
 - [ ] **W2-20** (P2) Seller insights endpoint `GET /s/{seller_id}/insights` (owner): unmet demand, conversion per item, suggested price changes
 - [ ] **W2-21** (P1) Keep `gateway/README.md` and `/docs` accurate; update the "Sales agent guarantees" section; buyer agent README
 - [ ] **W2-22** (P2) Public hosting of the gateway (section 12.3): container, Postgres option behind `DATABASE_URL`, HTTPS, secrets
