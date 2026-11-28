@@ -5,7 +5,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { AnimatedBalance, ProofLink } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
-import { DoubloonTabs } from "@/components/shells";
 import * as api from "@/lib/client";
 import { DEMO_SELLER } from "@/lib/config";
 import type { SellerTreasury } from "@/lib/types";
@@ -31,7 +30,6 @@ export default function AccountPage() {
 
   return (
     <div className="space-y-6">
-      <DoubloonTabs />
       {error && <p className="rounded-xl bg-bad/10 px-4 py-3 text-sm break-all text-bad">{error}</p>}
 
       <div className="grid gap-5 md:grid-cols-[3fr_2fr]">
