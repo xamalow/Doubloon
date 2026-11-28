@@ -317,7 +317,7 @@ def read_wallet(agent_id: str, who: Caller = Depends(caller)) -> dict:
     mandate = mandates.get(agent_id)
     spent_today = round(sum(p["amount_usdc"] for p in mandates.spent(agent_id, timedelta(days=1))), 2)
     return {"agent_id": agent_id, "wallet_address": agent["wallet_address"],
-            "balances": {r: rails.balance(r, agent["wallet_address"]) for r in rails.RAILS},
+            "balances": rails.balances(agent["wallet_address"]),
             "spent_today_usdc": spent_today,
             "remaining_today_usdc": round(max(0.0, mandate.daily_budget_usdc - spent_today), 2),
             "mandate": mandate.as_dict(), "status": agent["status"]}
@@ -629,6 +629,7 @@ def mark_settled(payment_id: str, tx_hash: str = Body(..., embed=True), who: Cal
     if payment["status"] != "signed":
         raise HTTPException(409, f"payment is {payment['status']}")
     bdb.run("UPDATE bank_payments SET status = 'settled', tx_hash = ? WHERE payment_id = ?", (tx_hash, payment_id))
+    chain.forget_balances()
     log_event(None, "bank", "settlement_confirmed", f"Payment {payment_id} settled on-chain",
               {"payment_id": payment_id, "offer_id": payment["offer_id"], "rail": payment["rail"], "tx_hash": tx_hash,
                "chain": chain.network(), "amount": payment["amount"]})
@@ -779,7 +780,7 @@ def treasury(seller_id: str) -> dict:
                          "WHERE seller_id = ? AND status IN ('signed', 'settled') ORDER BY ts DESC", (seller_id,))
     payouts = bdb.all_rows("SELECT * FROM bank_payouts WHERE seller_id = ? ORDER BY id DESC", (seller_id,))
     return {"seller_id": seller_id, "wallet_address": wallet["address"],
-            "balances": {r: rails.balance(r, wallet["address"]) for r in rails.RAILS},
+            "balances": rails.balances(wallet["address"]),
             "revenue_today_usdc": round(sum(s["amount_usdc"] for s in sales if s["ts"] >= today), 2),
             "revenue_total_usdc": round(sum(s["amount_usdc"] for s in sales), 2),
             "split": split["parties"] if split else [], "sales": sales[:50], "payouts": payouts}

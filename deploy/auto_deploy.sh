@@ -50,7 +50,7 @@ if front_changed; then
   fi
   rm -rf frontend/.next-*-new
   if sudo -u doubloon -H env SUFFIX=-new bash deploy/build_apps.sh > /tmp/doubloon-build.log 2>&1; then
-    for app in seller bank live business; do
+    for app in seller bank live; do
       rm -rf "frontend/.next-$app-old"; mv "frontend/.next-$app" "frontend/.next-$app-old" 2>/dev/null; mv "frontend/.next-$app-new" "frontend/.next-$app"
     done
     rebuilt=1; build_note="apps rebuilt"

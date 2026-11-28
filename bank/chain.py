@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+import time
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -98,10 +99,37 @@ def call(name: str, fn: str, *args, address: str | None = None):
     return getattr(contract(name, address).functions, fn)(*args).call()
 
 
+# Balances shown on the bank screens are polled every few seconds; one RPC read per poll made them slow (about
+# 400 ms per token from Asia). A short cache absorbs the polling; any transaction the bank sends or settles clears
+# it, so a top-up or a purchase shows its new balance at once.
+_balance_cache: dict[tuple[str, str], tuple[float, int]] = {}
+_balance_lock = threading.Lock()
+
+
+def balance_cache_seconds() -> float:
+    return float(os.getenv("BANK_BALANCE_CACHE_S", "10"))
+
+
+def forget_balances() -> None:
+    """Called after every transaction that moves tokens: the next read goes back to the chain."""
+    with _balance_lock:
+        _balance_cache.clear()
+
+
 def token_balance(token_address: str, holder: str) -> int:
+    key = (token_address.lower(), holder.lower())
+    ttl = balance_cache_seconds()
+    with _balance_lock:
+        hit = _balance_cache.get(key)
+    if hit and time.monotonic() - hit[0] < ttl:
+        return hit[1]
     w3 = web3()
     erc20 = w3.eth.contract(address=w3.to_checksum_address(token_address), abi=ERC20_ABI)
-    return erc20.functions.balanceOf(w3.to_checksum_address(holder)).call()
+    value = erc20.functions.balanceOf(w3.to_checksum_address(holder)).call()
+    if ttl > 0:
+        with _balance_lock:
+            _balance_cache[key] = (time.monotonic(), value)
+    return value
 
 
 def eth_balance(holder: str) -> int:
@@ -129,10 +157,12 @@ def send_with(account, name: str, fn: str, *args, purpose: str, address: str | N
             _record(purpose, None, "failed", {"contract": name, "fn": fn, "error": f"{type(e).__name__}: {e}"})
             raise ChainError(f"{purpose}: transaction refused ({type(e).__name__}: {e})") from e
     _record(purpose, tx_hash, "submitted", {"contract": name, "fn": fn})
+    forget_balances()
     if wait:
         receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=120)
         status = "confirmed" if receipt["status"] == 1 else "failed"
         bdb.run("UPDATE bank_chain_txs SET status = ? WHERE tx_hash = ?", (status, tx_hash))
+        forget_balances()
         if status != "confirmed":
             raise ChainError(f"{purpose}: transaction reverted ({tx_hash})")
     return tx_hash
