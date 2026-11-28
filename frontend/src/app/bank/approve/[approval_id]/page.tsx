@@ -3,6 +3,7 @@
 // Scene 6 variant: the AI assistant shows this link when it cannot ask in its own UI, or when the amount
 // needs a passkey. The owner sees exactly what the agent wants to buy and why, then approves or rejects.
 import { startAuthentication } from "@simplewebauthn/browser";
+import Link from "next/link";
 import { use, useCallback, useEffect, useState } from "react";
 import { PriceBand, RailAmount, RailBadge } from "@/components/network";
 import { Button, Card } from "@/components/ui";
@@ -153,6 +154,11 @@ export default function ApprovePage({ params }: { params: Promise<{ approval_id:
         </Card>
       )}
       <p className="text-center text-xs text-muted">The agent cannot approve by itself. The bank signs the payment only after your decision.</p>
+      <p className="text-center text-xs">
+        <Link href="/live" className="text-accent hover:underline">
+          ← Back to the live view
+        </Link>
+      </p>
     </div>
   );
 }

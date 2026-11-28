@@ -7,6 +7,7 @@ import Link from "next/link";
 import { useRef, useState } from "react";
 import { clock, when } from "@/components/payments";
 import { TxLink } from "@/components/ui";
+import { USE_MOCKS } from "@/lib/config";
 import { labelFor } from "@/lib/eventLabels";
 import type { AppEvent, NetworkOffer, Rail } from "@/lib/types";
 import { PriceBand, RailAmount, RailBadge, SplitTable, checkName } from "./network";
@@ -100,7 +101,9 @@ export function buildMissions(events: AppEvent[]): { missions: Mission[]; missio
   const bySession = new Map<string, AppEvent[]>();
   for (const e of events) if (e.session_id) bySession.set(e.session_id, [...(bySession.get(e.session_id) ?? []), e]);
 
-  const missionSessions = new Set([...bySession].filter(([, evs]) => evs.some(isNetwork)).map(([sid]) => sid));
+  // A mission has an agent at work in it; a session of website events alone (a person, a plain script) is activity.
+  const isMission = (evs: AppEvent[]) => evs.some(isNetwork) && evs.some((e) => e.actor === "buyer" || e.actor === "sales_agent" || e.actor === "gateway");
+  const missionSessions = new Set([...bySession].filter(([, evs]) => isMission(evs)).map(([sid]) => sid));
   const offerSession = new Map<string, string>();
   const agentSessions: { agent: string; sid: string; ts: string }[] = [];
   for (const sid of missionSessions) {
@@ -113,6 +116,10 @@ export function buildMissions(events: AppEvent[]): { missions: Mission[]; missio
   const attached = new Map<string, AppEvent[]>();
   const bankActivity: AppEvent[] = [];
   for (const e of events) {
+    if (e.session_id && !missionSessions.has(e.session_id) && e.actor === "middleware") {
+      bankActivity.push(e);
+      continue;
+    }
     if (e.session_id || !(e.actor === "bank" || e.actor === "middleware")) continue;
     const offerId = str(e.payload.offer_id) || offerOf(e)?.offer_id || "";
     let sid = offerId ? offerSession.get(offerId) : undefined;
@@ -120,9 +127,10 @@ export function buildMissions(events: AppEvent[]): { missions: Mission[]; missio
       const agent = str(e.payload.agent_id);
       sid = agentSessions.filter((a) => (!agent || a.agent === agent) && a.ts <= e.ts).at(-1)?.sid;
     }
-    if (!sid && e.actor === "middleware") sid = agentSessions.filter((a) => a.ts <= e.ts).at(-1)?.sid;
+    // Only a registered agent's visit belongs to a mission; people and unregistered scripts are website activity.
+    if (!sid && e.actor === "middleware" && str(e.payload.classification) === "registered_agent") sid = agentSessions.filter((a) => a.ts <= e.ts).at(-1)?.sid;
     if (sid) attached.set(sid, [...(attached.get(sid) ?? []), e]);
-    else if (e.actor === "bank") bankActivity.push(e);
+    else bankActivity.push(e);
   }
 
   const missions = [...missionSessions].map((sid) => {
@@ -254,7 +262,11 @@ function buildMission(sid: string, events: AppEvent[]): Mission {
         const s = sellerFor(e);
         if (!s) break;
         const l = lane(s, e.ts);
-        if (e.type === "injection_ignored") l.items.push({ kind: "declined", code: "injection", reason: "Manipulation attempt: nothing revealed, prices unchanged.", event: e });
+        const last = l.items.at(-1);
+        // The gateway's "injection ignored" and the seller agent's refusal tell the same thing once.
+        if (last?.kind === "declined" && last.code === "injection" && (e.type === "injection_ignored" || str(p.reason_code) === "injection")) {
+          if (e.type === "offer_declined") last.reason = str(p.reason) || last.reason;
+        } else if (e.type === "injection_ignored") l.items.push({ kind: "declined", code: "injection", reason: "Manipulation attempt: nothing revealed, prices unchanged.", event: e });
         else l.items.push({ kind: "declined", code: str(p.reason_code), reason: str(p.reason) || e.summary, event: e });
         l.status = "declined";
         break;
@@ -467,14 +479,15 @@ function ApprovalBanner({ approval, sellerName, onMockApprove }: { approval: Non
           {approval.amount.toFixed(2)} USDC to {sellerName || "the seller"} is above the approval threshold. The agent cannot approve by itself.
         </div>
       </div>
-      {onMockApprove && (
+      {onMockApprove && inAssistant && (
         <button onClick={() => onMockApprove(approval.id)} className="rounded-lg bg-warn px-3 py-1.5 text-xs font-medium text-white hover:brightness-110" title="Mock mode: plays the owner's answer in the assistant's confirmation form">
           Simulate: owner approves in the assistant
         </button>
       )}
       {approval.id && (
-        <Link href={`/bank/approve/${approval.id}`} target="_blank" className="rounded-lg border border-warn/50 px-3 py-1.5 text-xs font-medium text-warn hover:bg-warn/10">
-          Open the approval page ↗
+        // Mock state lives in this tab, so in mock mode the page opens here (client navigation keeps it).
+        <Link href={`/bank/approve/${approval.id}`} target={USE_MOCKS ? undefined : "_blank"} className="rounded-lg border border-warn/50 px-3 py-1.5 text-xs font-medium text-warn hover:bg-warn/10">
+          {inAssistant ? "Open the approval page ↗" : "Approve with passkey on the bank page ↗"}
         </Link>
       )}
     </div>
@@ -765,12 +778,13 @@ function Header({ icon, title, right }: { icon: string; title: string; right?: R
   );
 }
 
-// Scene 1 and other bank actions that are not part of a mission.
+// Scene 1 (bank onboarding) and scene 9's second half (people and unregistered scripts on seller websites):
+// everything that happens outside a mission.
 export function BankActivity({ events, onSelect }: { events: AppEvent[]; onSelect: (e: AppEvent) => void }) {
   if (!events.length) return null;
   return (
     <div className="rounded-xl border border-border bg-surface p-3">
-      <Header icon="🏦" title="Bank activity" />
+      <Header icon="🏦" title="Bank and website activity" />
       <ul className="mt-2 space-y-1">
         {events
           .slice(-8)

@@ -56,7 +56,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 ## W3: Bank layer, wallets, contracts and payments (Cosme, P4)
 
 - [x] **W3-01** (P0) `bank/` package skeleton: `router.py` (registered in `OPTIONAL_ROUTERS`), `db.py` tables (5.1), `schemas.py`, stub responses for every 4.6 route
-- [ ] **W3-02** (P0) `contracts/`: Foundry project, the 4 contracts of 4.10 with OpenZeppelin, full tests (roles, EIP-3009 flows, split sums, revoke, pause)
+- [x] **W3-02** (P0) `contracts/`: Foundry project, the 4 contracts of 4.10 with OpenZeppelin, full tests (roles, EIP-3009 flows, split sums, revoke, pause)
 - [ ] **W3-03** (P0) Deploy to Base Sepolia (`script/Deploy.s.sol`), write `contracts/deployments/base-sepolia.json`, export ABIs (`scripts/export_abis.py`), verify on Basescan when possible
 - [x] **W3-04** (P0) Real wallets (`bank/wallets.py`): create a wallet per agent and per seller with `eth_account`, store it with the existing encrypted keystore mechanism (`shared/keys.py`, `scripts/encrypt_keys.py`), never return a key; bank treasury, bank admin and relayer wallets from `.env` keystores
 - [x] **W3-05** (P0) Credentials: ES256 key management, `POST /bank/credentials`, JWKS, `verify_badge` with on-chain registry check and cache
@@ -94,7 +94,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W4-10** (P0) Seller console: keep `/onboarding` and `/dashboard`, add a seller selector (3 sellers), the pricing policy editor (reference per granularity, floor, ceiling, levers, objective, plain-language input + confirm), upload of files for data sellers, the treasury tab (balances per rail, split, payouts with tx links)
 - [x] **W4-11** (P1) `/directory`: sellers (cards with kind, KYB status, published ranges, rails) and a search box calling `/directory/search`
 - [x] **W4-12** (P1) `/audit` bank and auditor view: spend per customer and agent, blocked purchases with reasons, approvals with their channel (assistant, link, passkey), audit chain head with "verified" and the last on-chain anchor, statement per month, contract addresses with explorer links
-- [ ] **W4-13** (P0) Mock mode for the whole story: extend `src/lib/mocks.ts` and `mockBus.ts` with scripted sequences for all 12 scenes (multi-seller, counters, decline, approval waiting for the owner in the AI assistant, then approved, both rails, split settlement, middleware)
+- [x] **W4-13** (P0) Mock mode for the whole story: extend `src/lib/mocks.ts` and `mockBus.ts` with scripted sequences for all 12 scenes (multi-seller, counters, decline, approval waiting for the owner in the AI assistant, then approved, both rails, split settlement, middleware)
 - [x] **W4-14** (P0) `scripts/demo_seed.py` (calls `sellers.seed`, `bank.seed`: Li's company with KYC, agent with real wallet and registry entry, mandate, top-ups on both rails), `scripts/demo_reset.py` (fresh database + seed; on-chain state is reused, balances re-funded), `scripts/demo_check.py` (wraps `scripts/preflight.py` + bank, directory, middleware, contracts, balances, relayer gas)
 - [ ] **W4-15** (P0 at M3) `frontend/DEMO.md` rewritten for the 12 scenes: windows to open, exact prompts, what to say, fallbacks
 - [ ] **W4-16** (P0 at M3) `README.md`: new positioning, architecture diagram (section 2), real vs simulated table (0.5), local run (section 12), test commands and counts, contract addresses, evidence links, CI badge
