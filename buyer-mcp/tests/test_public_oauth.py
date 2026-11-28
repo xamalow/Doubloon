@@ -87,3 +87,12 @@ def test_refusals(client):
     assert wrong.status_code == 400 and wrong.json()["error"] == "invalid_grant"
     no_pkce = client.get("/authorize", params={"response_type": "code", "client_id": client_id, "redirect_uri": REDIRECT})
     assert no_pkce.status_code == 400
+
+
+def test_logo_is_served_and_declared(client):
+    assert client.get("/favicon.ico").headers["content-type"] == "image/png"
+    assert client.get("/icon.svg").headers["content-type"].startswith("image/svg+xml")
+    assert 'rel="icon"' in client.get("/").text
+    import server
+    icons = server.mcp._lowlevel_server.icons
+    assert icons and icons[0].src == "https://mcp.example.test/icon.png"
