@@ -356,7 +356,10 @@ function buildMission(sid: string, events: AppEvent[]): Mission {
         const l = lane(s, e.ts);
         const amount = num(p.amount ?? p.price_usdc) || Number(/([\d.]+)\s*USDC/.exec(e.summary)?.[1] ?? 0);
         const rail = (str(p.rail) || "usdc_base") as Rail;
-        l.items.push({ kind: "settled", amount, rail, hash: isHash(p.tx_hash) ? p.tx_hash : isHash(p.transaction) ? p.transaction : null, event: e });
+        const hash = isHash(p.tx_hash) ? p.tx_hash : isHash(p.transaction) ? p.transaction : null;
+        // The gateway and the bank both report the same settlement: count each transaction once.
+        if (hash && l.items.some((x) => x.kind === "settled" && x.hash === hash)) break;
+        l.items.push({ kind: "settled", amount, rail, hash, event: e });
         l.spent.push({ amount, rail });
         break;
       }
@@ -369,6 +372,7 @@ function buildMission(sid: string, events: AppEvent[]): Mission {
         const payees = (p.payees as string[]) ?? [];
         const rail = (str(p.rail) || "usdc_base") as Rail;
         const total = amounts.reduce((a, b) => a + b, 0) || num(p.amount);
+        if (isHash(p.tx_hash) && l.items.some((x) => x.kind === "settled" && x.hash === p.tx_hash)) break;
         l.items.push({ kind: "settled", amount: total, rail, hash: isHash(p.tx_hash) ? p.tx_hash : null, split: amounts.length ? amounts.map((a, i) => ({ party: parties[i] ?? `payee ${i + 1}`, address: payees[i], amount: a })) : undefined, event: e });
         l.spent.push({ amount: total, rail });
         break;
@@ -395,7 +399,11 @@ function buildMission(sid: string, events: AppEvent[]): Mission {
     }
   }
   m.lanes = [...lanes.values()].sort((a, b) => (a.firstTs < b.firstTs ? -1 : 1));
-  if (!m.text) m.text = "Mission from the AI assistant";
+  // A question asked from the AI assistant has no mission event: its first message to a seller says what it wants.
+  if (!m.text) {
+    const first = m.lanes.flatMap((l) => l.items).find((x): x is Extract<LaneItem, { kind: "say" }> => x.kind === "say" && x.side === "buyer");
+    m.text = first?.text ?? "Mission from the AI assistant";
+  }
   return m;
 }
 
@@ -976,7 +984,7 @@ export function MissionSummary({
     { label: "Bank check", done: has("bank") },
     ...(m.approval ? [{ label: "Owner's OK", done: m.approval.status === "approved" }] : []),
     { label: "Pay", done: m.lanes.some((l) => l.spent.length > 0) && !waiting },
-    { label: "Answer", done: !!m.answer },
+    { label: "Answer", done: !!m.answer || (has("delivered") && !waiting) },
   ];
   const current = steps.findIndex((x) => !x.done);
   const laneText = (l: Lane) =>
@@ -987,7 +995,7 @@ export function MissionSummary({
     <div className="animate-fade-in rounded-2xl border border-border bg-surface p-6 shadow-soft">
       <div className="flex items-start justify-between gap-4">
         <div className="text-lg font-semibold tracking-tight">“{clip(m.text, 140)}”</div>
-        {m.answer ? <span className="shrink-0 rounded-full bg-ok/10 px-3 py-1 text-sm font-medium text-ok">Answered</span> : live ? <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1 text-sm font-medium text-accent"><span className="size-1.5 animate-pulse rounded-full bg-accent" />Working</span> : null}
+        {m.answer || (has("delivered") && !waiting) ? <span className="shrink-0 rounded-full bg-ok/10 px-3 py-1 text-sm font-medium text-ok">{m.answer ? "Answered" : "Data delivered"}</span> : live ? <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent/10 px-3 py-1 text-sm font-medium text-accent"><span className="size-1.5 animate-pulse rounded-full bg-accent" />Working</span> : null}
       </div>
 
       <ol className="mt-5 flex flex-wrap items-center gap-2">
