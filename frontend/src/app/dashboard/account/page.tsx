@@ -3,7 +3,7 @@
 // Doubloon earnings, inside the company's WeBank Business space: the payout wallet where every sale is paid,
 // revenue, the split, each sale with its transaction, and a transfer of the earnings into the USD business account.
 import { useCallback, useEffect, useState } from "react";
-import { AnimatedBalance, ProofLink, TransferToBusiness } from "@/components/bankWidgets";
+import { AnimatedBalance, ProofLink, SkeletonRows, TransferToBusiness } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import { DEMO_SELLER } from "@/lib/config";
@@ -68,7 +68,11 @@ export default function AccountPage() {
             ].map(([label, v]) => (
               <div key={label as string} className="flex items-baseline justify-between gap-4">
                 <span className="text-muted">{label}</span>
-                <span className="text-2xl font-semibold tabular-nums">{v === undefined ? "—" : `${label === "Moved to business account" && (v as number) > 0 ? "−" : ""}${money(v as number)}`}</span>
+                {v === undefined ? (
+                  <span className="skeleton h-6 w-20 rounded-md" />
+                ) : (
+                  <span className="animate-rise text-2xl font-semibold tabular-nums">{`${label === "Moved to business account" && (v as number) > 0 ? "−" : ""}${money(v as number)}`}</span>
+                )}
               </div>
             ))}
           </div>
@@ -88,12 +92,14 @@ export default function AccountPage() {
 
       <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Transactions</div>
-        {!rows.length ? (
+        {!t ? (
+          <SkeletonRows rows={2} />
+        ) : !rows.length ? (
           <p className="px-7 py-12 text-center text-muted">No sale yet. AI agents find your data once it is live.</p>
         ) : (
           <ul className="divide-y divide-border/70">
-            {rows.map((s) => (
-              <li key={s.key} className="animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50">
+            {rows.map((s, i) => (
+              <li key={s.key} style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }} className="animate-rise flex items-center gap-4 px-7 py-4 transition-colors hover:bg-surface-2/50">
                 <span className={`grid size-10 shrink-0 place-items-center rounded-full ${s.amount >= 0 ? "bg-ok/10 text-ok" : "bg-surface-2"}`}>{s.amount >= 0 ? "↓" : "↗"}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{s.title}</span>

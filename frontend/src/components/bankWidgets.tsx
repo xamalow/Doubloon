@@ -46,7 +46,26 @@ export function AnimatedBalance({ value, storageKey, className = "" }: { value: 
     }
   }, [value, storageKey]);
   const shown = useTween(target, 1100);
-  return <span className={`tabular-nums ${className}`}>{shown === null ? "—" : money(shown)}</span>;
+  if (shown === null) return <span className="skeleton inline-block h-[0.8em] w-36 rounded-lg align-middle" aria-label="Loading" />;
+  return <span className={`animate-rise inline-block tabular-nums ${className}`}>{money(shown)}</span>;
+}
+
+// Rows standing in for a list while the bank answers.
+export function SkeletonRows({ rows = 3 }: { rows?: number }) {
+  return (
+    <ul className="divide-y divide-border/70" aria-label="Loading">
+      {Array.from({ length: rows }, (_, i) => (
+        <li key={i} className="flex items-center gap-4 px-7 py-4" style={{ opacity: 1 - i * 0.25 }}>
+          <span className="skeleton size-10 shrink-0 rounded-full" />
+          <span className="flex-1 space-y-2">
+            <span className="skeleton block h-3.5 w-2/5 rounded" />
+            <span className="skeleton block h-3 w-1/5 rounded" />
+          </span>
+          <span className="skeleton h-3.5 w-20 rounded" />
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export function RechargePanel({ customerId, agentId, available, onDone, onClose }: { customerId: string; agentId: string; available?: number; onDone: () => void; onClose: () => void }) {

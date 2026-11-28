@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AnimatedBalance, ProofLink, TransferToBusiness } from "@/components/bankWidgets";
+import { AnimatedBalance, ProofLink, SkeletonRows, TransferToBusiness } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import type { CustomerAccount, SellerTreasury } from "@/lib/types";
@@ -171,7 +171,9 @@ function SellerHome() {
 
       <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Activity</div>
-        {!activity.length ? (
+        {!t && !account ? (
+          <SkeletonRows />
+        ) : !activity.length ? (
           <p className="px-7 py-12 text-center text-muted">Nothing yet.</p>
         ) : (
           <ul className="divide-y divide-border/70">

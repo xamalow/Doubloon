@@ -5,7 +5,7 @@
 // the last value seen, and what happened since the last visit is highlighted.
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { AnimatedBalance, ProofLink, PurchaseDrawer, RechargePanel } from "@/components/bankWidgets";
+import { AnimatedBalance, ProofLink, PurchaseDrawer, RechargePanel, SkeletonRows } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import { DEMO_PERSON } from "@/lib/config";
@@ -188,7 +188,9 @@ export default function BankHome() {
 
       <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Activity</div>
-        {!activity.length ? (
+        {!account ? (
+          <SkeletonRows />
+        ) : !activity.length ? (
           <p className="px-7 py-12 text-center text-muted">No activity yet.</p>
         ) : (
           <ul className="divide-y divide-border/70">

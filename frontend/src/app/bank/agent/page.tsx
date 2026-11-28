@@ -6,7 +6,7 @@
 // at the bank until she resumes. Titled with the name she gave it. USDC only.
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { AnimatedBalance, CreateAgentWallet, McpKeyCard, PauseButton, PurchaseDrawer, RechargePanel, SetupChecklist, wasConnected } from "@/components/bankWidgets";
+import { AnimatedBalance, CreateAgentWallet, McpKeyCard, PauseButton, PurchaseDrawer, RechargePanel, SetupChecklist, SkeletonRows, wasConnected } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import type { AgentWallet, ApprovalRequest, BankAgent, ConnectorToken, CustomerAccount, SpendingEntry } from "@/lib/types";
@@ -200,14 +200,16 @@ export default function AgentWalletPage() {
 
       <section className="rounded-2xl border border-border bg-surface shadow-soft">
         <div className="border-b border-border px-7 py-4 text-lg">Purchases</div>
-        {!spending.length ? (
+        {!wallet ? (
+          <SkeletonRows rows={2} />
+        ) : !spending.length ? (
           <p className="px-7 py-12 text-center text-muted">No purchase yet. Ask your assistant a question that needs paid data.</p>
         ) : (
           <ul className="divide-y divide-border/70">
             {[...spending]
               .sort((a, b) => (a.ts < b.ts ? 1 : -1))
-              .map((s) => (
-                <li key={s.payment_id} className="animate-rise">
+              .map((s, i) => (
+                <li key={s.payment_id} className="animate-rise" style={{ animationDelay: `${Math.min(i, 10) * 45}ms` }}>
                   <button type="button" onClick={() => setOpen(s)} className="flex w-full items-center gap-4 px-7 py-4 text-left transition-colors hover:bg-surface-2/50">
                     <span className="grid size-10 shrink-0 place-items-center rounded-full bg-accent/10">🤖</span>
                     <span className="min-w-0 flex-1">

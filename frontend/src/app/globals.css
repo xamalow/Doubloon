@@ -221,18 +221,29 @@
   to { opacity: 1; transform: none; }
 }
 .animate-content-in { animation: content-in 0.22s ease-out both; }
+/* Data arriving: a quick fade that wipes in from top to bottom. */
 @keyframes rise {
-  from { opacity: 0; transform: translateY(8px) scale(0.99); }
-  to { opacity: 1; transform: none; }
+  from { opacity: 0; transform: translateY(-6px); clip-path: inset(0 0 100% 0); }
+  to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); }
 }
-.animate-rise { animation: rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.animate-rise { animation: rise 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+/* Placeholder while the bank answers: a soft light sweeping across a grey bar. */
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+.skeleton {
+  background: linear-gradient(90deg, color-mix(in srgb, currentColor 9%, transparent) 25%, color-mix(in srgb, currentColor 18%, transparent) 50%, color-mix(in srgb, currentColor 9%, transparent) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
 @keyframes float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-6px); }
 }
 .animate-float { animation: float 5s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .animate-page-in, .animate-content-in, .animate-rise, .animate-float, .lift, .press { animation: none !important; transition: none !important; }
+  .animate-page-in, .animate-content-in, .animate-rise, .skeleton, .animate-float, .lift, .press { animation: none !important; transition: none !important; }
 }
 
 @theme inline {
