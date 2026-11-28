@@ -72,6 +72,31 @@ Each seller publishes a reference price per granularity (`fact`, `table`, `secti
 - The model sees catalog metadata, the published policy and the negotiation state, never paid content. Buyer messages are wrapped as untrusted data; injection attempts are logged as `injection_ignored`.
 - Every step becomes a short `agent_thought` event (what the agent did, never its raw reasoning, never a figure for sale). If the LLM is unavailable the buyer gets a safe refusal.
 
+- Custom offers (W2-15): `compose_bundle` gives the bundle's reference, floor, ceiling, usable levers and a coarser item when it costs no more; a bundle discount needs at least two items; the `loyalty` lever is refused unless this buyer already paid this seller; upsells (for example a methodology section) are suggested in the message, never added to an offer. Offers of two or more items emit `bundle_proposed`, replacements emit `offer_countered`.
+- Cost and abuse limits (W2-18): a buyer agent may send at most `NEGOTIATION_MESSAGES_PER_DAY` messages a day across all sellers (default 60); beyond that the seller declines before any LLM call (`offer_declined`, `reason_code: "limit"`).
+
+## Buyer missions (W2-13, W2-14, `gateway/routers/buyer.py`)
+
+Owner only (`BUYER_OWNER_TOKEN` in `X-Owner-Token`, or loopback when empty).
+
+| Route | What it does |
+|---|---|
+| `POST /buyer/run {mission, agent_id, rail?, budget_usdc?}` | Starts the autonomous buyer agent for a bank agent in a background thread → `{run_id, agent_id, session_id, rail, status: "running", status_url}`. 404 unknown agent, 409 revoked agent or a run already going for it |
+| `GET /buyer/runs/{run_id}` | Status (`running`, `done`, `incomplete`, `waiting_approval`, `failed`, `interrupted`), the last progress events, and the result (answer, cited facts, receipts, spend) once finished. Stored in `buyer_runs` |
+| `POST /buyer/approve {approval_id}` | Reads the bank's approval status (it never approves: the owner approves in the AI assistant or on the bank page) |
+
+The run gets a connector token for that one agent from the bank, in process; it stays in gateway memory and is never returned, logged or put in a prompt, so the agent can never approve its own purchases. The old body `{mission, budget_usdc, wallet}` still runs the original `.env`-key agent through `payments.buyer_router`.
+
+## LLM cost controls (W2-18)
+
+- Every LLM call logs `system/llm_usage` with `actor, model, session_id, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cost_usd` (`cost_estimated: true`; prices per model in `PRICES_USD_PER_MTOK` in `shared/llm.py`, to check against the official pricing page).
+- `LLM_ROUTING=on` sends deals below 1.00 USDC to `LLM_MODEL_SMALL`; `LLM_MAX_TOKENS_<ACTOR>` caps output per call; the system prompt, policy and tools come first and are cached, and agent loops cache the growing conversation.
+- Cost per sale: `GET /llm-costs?since=` or `GET /s/{seller_id}/llm-costs?since=` (owner), or `python -m gateway.costs --since 2026-11-28`: seller-agent LLM cost divided by paid offers, with revenue and a per-actor breakdown.
+
+## Continuous integration (W2-17)
+
+`.github/workflows/ci.yml` runs on every push and pull request: the Python suites of CLAUDE.md 0.3 on Python 3.11, `forge test` in `contracts/` (submodules checked out), and `tsc --noEmit` plus lint in `frontend/`. A red run blocks merges to main by team convention.
+
 ## Health
 
 `GET /health` reports the database, sellers, contract addresses, the OFAC SDN cache age and whether an LLM key is set; `GET /health?deep=true` adds the RPC, the relayer's gas, the treasury balances and the x402 facilitator (cached 30 s). `status` is `ok` unless the database fails; failed checks are listed in `warnings`.

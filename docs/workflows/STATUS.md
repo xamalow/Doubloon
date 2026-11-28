@@ -51,7 +51,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 - [x] **W2-18** (P1) Cost controls: `LLM_ROUTING`, `max_tokens` per call, prompt caching order, `llm_usage` events, per-wallet daily cap on negotiation messages; a cost-per-sale figure for the deck
 - [x] **W2-19** (P2) `POST /events/ingest` (authenticated with `EVENTS_INGEST_TOKEN`) for components that do not share the database (hosted middleware, remote MCP)
 - [x] **W2-20** (P2) Seller insights endpoint `GET /s/{seller_id}/insights` (owner): unmet demand, conversion per item, suggested price changes
-- [ ] **W2-21** (P1) Keep `gateway/README.md` and `/docs` accurate; update the "Sales agent guarantees" section; buyer agent README
+- [x] **W2-21** (P1) Keep `gateway/README.md` and `/docs` accurate; update the "Sales agent guarantees" section; buyer agent README
 - [ ] **W2-22** (P2) Public hosting of the gateway (section 12.3): container, Postgres option behind `DATABASE_URL`, HTTPS, secrets
 
 ## W3: Bank layer, wallets, contracts and payments (Cosme, P4)
