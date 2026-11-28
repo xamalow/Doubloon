@@ -28,7 +28,7 @@ Tick a task in the same commit that finishes it. Add one line "blocked by …" u
 ## W2: Gateway, agents and CI (Maximilien, P2)
 
 - [x] **W2-01** (P0) `shared/db.register_schema` (5.1) and the event blocks of section 6 for all actors
-- [ ] **W2-02** (P0) `shared/llm.py` (4.7): move `structured_call`, add `run_tool_loop`, `ToolRefused`, `pick_model`, `record_usage`, fake-client injection for tests; `gateway/llm.py` re-exports
+- [x] **W2-02** (P0) `shared/llm.py` (4.7): move `structured_call`, add `run_tool_loop`, `ToolRefused`, `pick_model`, `record_usage`, fake-client injection for tests; `gateway/llm.py` re-exports
 - [ ] **W2-03** (P0) Per-seller routes `/s/{seller_id}/…` (4.5) with the unprefixed aliases to `velstrand`; sessions, offers and events carry `seller_id`
 - [ ] **W2-04** (P0) Badge sessions: `POST /s/{seller_id}/session/badge` verifies the bank badge (`bank.credentials.verify_badge`, stub until W3-05), creates a session bound to `agent_id` and `owner`; `badge_verified` / `badge_rejected`; wallet-only sessions get the restricted mode of 4.5
 - [ ] **W2-05** (P0) Pricing policy (4.3): `gateway/pricing.py` (bounds, adjustment validation, versioning), `PUT/POST /s/{seller_id}/pricing[/confirm]`, plain-language parsing through `structured_call`, deterministic fallback parser
