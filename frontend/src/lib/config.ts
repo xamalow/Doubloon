@@ -13,3 +13,9 @@ export const BUYER_WALLET = process.env.NEXT_PUBLIC_BUYER_WALLET || "0x7a3c5e1b9
 
 export const txUrl = (hash: string) => `${EXPLORER_URL}/tx/${hash}`;
 export const addressUrl = (addr: string) => `${EXPLORER_URL}/address/${addr}`;
+
+// Doubloon network (CLAUDE.md 0.6, 8): the bank is a simulated institution, never a real bank's name.
+export const BANK_LABEL = "Partner Bank (simulated)";
+export const DEMO_FX_CNY_PER_USDC = Number(process.env.NEXT_PUBLIC_DEMO_FX_CNY_PER_USDC || 7.2);
+export const FRONTEND_URL = (process.env.NEXT_PUBLIC_FRONTEND_URL || "http://localhost:3000").replace(/\/$/, "");
+export const MCP_HTTP_URL = process.env.NEXT_PUBLIC_MCP_URL || "http://localhost:8020/mcp";

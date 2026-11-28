@@ -1,8 +1,9 @@
 // Client for the gateway endpoints (see gateway/README.md and the gateway's /docs).
 // Request and response bodies are not frozen yet; every assumption about a body
 // shape lives in this file so plugging the real gateway only touches here.
-import { BUYER_WALLET, GATEWAY_URL, USE_MOCKS } from "./config";
+import { BUYER_WALLET, FRONTEND_URL, GATEWAY_URL, MCP_HTTP_URL, USE_MOCKS } from "./config";
 import { emitMock, mockHistory, playScript, subscribeMock } from "./mockBus";
+import { missionScenes } from "./networkScripts";
 import {
   MOCK_PUBLISHER_WALLET,
   mockAudit,
@@ -27,12 +28,52 @@ import type {
   Tier,
   Transaction,
 } from "./types";
+import {
+  DEMO_AGENT,
+  DEMO_APPROVAL_OFFER,
+  DEMO_CUSTOMER,
+  DEMO_MANDATE,
+  MOCK_CONTRACTS,
+  MOCK_NETWORK_CATALOG,
+  MOCK_POLICIES,
+  MOCK_SELLERS,
+  MOCK_SPENDING,
+  fakeAddress,
+  fakeHash,
+  kycChecks,
+  mockApproval,
+  mockSearch,
+} from "./networkMocks";
+import type {
+  AgentWallet,
+  ApprovalChannel,
+  ApprovalRequest,
+  BankAgent,
+  BankCustomer,
+  BankOverview,
+  ChainResult,
+  ConnectorToken,
+  CustomerAccount,
+  DirectorySearch,
+  DirectorySeller,
+  Mandate,
+  MissionRun,
+  NewCustomer,
+  PricingPolicy,
+  Rail,
+  SellerCard,
+  SellerTreasury,
+  SpendingEntry,
+  SplitShare,
+  Statement,
+} from "./types";
 
 async function http<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const isForm = typeof FormData !== "undefined" && body instanceof FormData;
   const res = await fetch(`${GATEWAY_URL}${path}`, {
     method,
-    headers: body === undefined ? undefined : { "Content-Type": "application/json" },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body === undefined || isForm ? undefined : { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   });
   if (!res.ok) throw new Error(`${method} ${path} failed: ${res.status} ${await res.text()}`);
   return res.json() as Promise<T>;
@@ -220,3 +261,392 @@ export async function getEvents(sessionId?: string): Promise<AppEvent[]> {
   if (USE_MOCKS) return mockHistory(sessionId);
   return http("GET", `/events${sessionId ? `?session_id=${encodeURIComponent(sessionId)}` : ""}`);
 }
+
+// =============================================================================
+// Doubloon network (CLAUDE.md section 4). Owner routes (bank, seller setup) answer
+// only from the gateway machine: the demo frontend runs locally, no owner token here.
+// =============================================================================
+
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const hex8 = () => Math.random().toString(16).slice(2, 10).padEnd(8, "0");
+const bankEvent = (type: string, summary: string, payload: Record<string, unknown> = {}, sessionId: string | null = null) =>
+  emitMock({ session_id: sessionId, actor: "bank", type, summary, payload: { chain: "eip155:84532", ...payload } });
+
+const net = {
+  customers: new Map<string, BankCustomer>([[DEMO_CUSTOMER.customer_id, structuredClone(DEMO_CUSTOMER)]]),
+  agents: new Map<string, BankAgent>([[DEMO_AGENT.agent_id, structuredClone(DEMO_AGENT)]]),
+  wallets: new Map<string, Record<Rail, number>>([[DEMO_AGENT.agent_id, { usdc_base: 5, dcny_base: 36 }]]),
+  spent: new Map<string, number>([[DEMO_AGENT.agent_id, 0]]),
+  accounts: new Map<string, CustomerAccount>([
+    [DEMO_CUSTOMER.customer_id, { customer_id: DEMO_CUSTOMER.customer_id, balance: 250, movements: [{ ts: "2026-11-27T10:00:00Z", kind: "deposit", amount: 250, note: "Opening deposit (simulated fiat)" }] }],
+  ]),
+  approvals: new Map<string, ApprovalRequest>(),
+  policies: structuredClone(MOCK_POLICIES) as Record<string, PricingPolicy>,
+  drafts: new Map<string, PricingPolicy>(),
+  splits: new Map<string, SplitShare[]>(),
+  spending: [...MOCK_SPENDING],
+};
+
+// ---- Directory (W1, 4.2) ------------------------------------------------------
+
+export async function listSellers(): Promise<DirectorySeller[]> {
+  if (USE_MOCKS) return structuredClone(MOCK_SELLERS);
+  return http("GET", "/directory/sellers");
+}
+
+export async function getSellerCard(sellerId: string): Promise<SellerCard> {
+  if (USE_MOCKS) {
+    const s = MOCK_SELLERS.find((x) => x.seller_id === sellerId);
+    if (!s) throw new Error(`unknown seller ${sellerId}`);
+    return { ...structuredClone(s), catalog: MOCK_NETWORK_CATALOG.filter((c) => c.seller_id === sellerId) };
+  }
+  return http("GET", `/directory/sellers/${encodeURIComponent(sellerId)}`);
+}
+
+export async function searchDirectory(q: string, limit = 20): Promise<DirectorySearch> {
+  if (USE_MOCKS) {
+    await sleep(250);
+    const results = mockSearch(q, limit);
+    emitMock({ session_id: null, actor: "gateway", type: "directory_searched", summary: `Directory search: ${results.length} results`, payload: { query: q, results: results.length } });
+    return { query: q, results };
+  }
+  return http("GET", `/directory/search?q=${encodeURIComponent(q)}&limit=${limit}`);
+}
+
+// ---- Seller setup (W2 pricing 4.3, W1 upload) ---------------------------------
+
+export async function getPricingPolicy(sellerId: string): Promise<PricingPolicy> {
+  if (USE_MOCKS) return structuredClone(net.policies[sellerId]);
+  return http("GET", `/s/${encodeURIComponent(sellerId)}/pricing`);
+}
+
+// Accepts the 4.3 JSON or plain-language rules; returns the draft to confirm.
+export async function putPricingPolicy(sellerId: string, input: PricingPolicy | { raw_text: string }): Promise<PricingPolicy> {
+  if (USE_MOCKS) {
+    await sleep("raw_text" in input ? 1200 : 200);
+    const base = net.policies[sellerId];
+    const draft = "raw_text" in input ? { ...structuredClone(base), version: base.version + 1 } : { ...structuredClone(input), version: base.version + 1 };
+    net.drafts.set(sellerId, draft);
+    emitMock({ session_id: null, actor: "publisher", type: "rules_parsed", summary: `${sellerId}: pricing policy v${draft.version} drafted`, payload: { seller_id: sellerId, version: draft.version } });
+    return draft;
+  }
+  const res = await http<PricingPolicy | { policy: PricingPolicy }>("PUT", `/s/${encodeURIComponent(sellerId)}/pricing`, input);
+  return "policy" in res ? res.policy : res;
+}
+
+export async function confirmPricingPolicy(sellerId: string): Promise<PricingPolicy> {
+  if (USE_MOCKS) {
+    const d = net.drafts.get(sellerId) ?? net.policies[sellerId];
+    net.policies[sellerId] = d;
+    net.drafts.delete(sellerId);
+    emitMock({ session_id: null, actor: "publisher", type: "rules_confirmed", summary: `${sellerId}: pricing policy v${d.version} in force`, payload: { seller_id: sellerId, version: d.version } });
+    return structuredClone(d);
+  }
+  const res = await http<PricingPolicy | { policy: PricingPolicy }>("POST", `/s/${encodeURIComponent(sellerId)}/pricing/confirm`);
+  return "policy" in res ? res.policy : res;
+}
+
+export async function uploadSellerFile(sellerId: string, file: File): Promise<{ items: number }> {
+  if (USE_MOCKS) {
+    await playScript(
+      [
+        { delay: 300, actor: "publisher", type: "scan_extracting", summary: `Reading ${file.name}`, payload: { seller_id: sellerId, file: file.name } },
+        { delay: 900, actor: "publisher", type: "scan_indexing", summary: "Describing each slice without revealing any figure", payload: { seller_id: sellerId } },
+        { delay: 600, actor: "publisher", type: "scan_ready", summary: "12 dataset slices added to the catalog", payload: { seller_id: sellerId, items: 12 } },
+      ],
+      null,
+    );
+    return { items: 12 };
+  }
+  const form = new FormData();
+  form.append("file", file);
+  return http("POST", `/s/${encodeURIComponent(sellerId)}/publisher/upload`, form);
+}
+
+// ---- Bank: customers and KYC/KYB (W3, 4.6) -------------------------------------
+
+export async function createCustomer(body: NewCustomer): Promise<BankCustomer> {
+  if (USE_MOCKS) {
+    await sleep(900);
+    const c: BankCustomer = { customer_id: `cus_${hex8()}`, name: body.name, type: body.type, country: body.country, lei: body.lei ?? null, demo_entity: body.demo_entity, kyc: { status: "verified", checks: kycChecks(body.name, body.demo_entity) } };
+    net.customers.set(c.customer_id, c);
+    net.accounts.set(c.customer_id, { customer_id: c.customer_id, balance: 250, movements: [{ ts: new Date().toISOString(), kind: "deposit", amount: 250, note: "Opening deposit (simulated fiat)" }] });
+    bankEvent("kyc_checked", `KYC/KYB of ${c.name}: ${c.kyc.checks.length} checks`, { customer_id: c.customer_id, checks: c.kyc.checks });
+    bankEvent("customer_verified", `${c.name} verified`, { customer_id: c.customer_id });
+    return structuredClone(c);
+  }
+  return http("POST", "/bank/customers", body);
+}
+
+export async function getCustomer(customerId: string): Promise<BankCustomer> {
+  if (USE_MOCKS) {
+    const c = net.customers.get(customerId);
+    if (!c) throw new Error(`unknown customer ${customerId}`);
+    return structuredClone(c);
+  }
+  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}`);
+}
+
+export async function recheckCustomer(customerId: string): Promise<BankCustomer> {
+  if (USE_MOCKS) {
+    await sleep(700);
+    const c = net.customers.get(customerId)!;
+    bankEvent("kyc_checked", `Screening re-run for ${c.name}`, { customer_id: customerId, checks: c.kyc.checks });
+    return structuredClone(c);
+  }
+  return http("POST", `/bank/customers/${encodeURIComponent(customerId)}/recheck`);
+}
+
+export async function getAccount(customerId: string): Promise<CustomerAccount> {
+  if (USE_MOCKS) return structuredClone(net.accounts.get(customerId)!);
+  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}/account`);
+}
+
+// ---- Bank: agents, wallets, mandates, funding --------------------------------
+
+export async function createAgent(customerId: string, label: string): Promise<BankAgent> {
+  if (USE_MOCKS) {
+    await sleep(1200);
+    const id = `agt_${hex8()}`;
+    const a: BankAgent = { agent_id: id, customer_id: customerId, label, wallet_address: fakeAddress(id), registry_tx: fakeHash(`registry ${id}`), mandate: structuredClone(DEMO_MANDATE), status: "active" };
+    net.agents.set(id, a);
+    net.wallets.set(id, { usdc_base: 0, dcny_base: 0 });
+    net.spent.set(id, 0);
+    bankEvent("agent_created", `Agent wallet ${a.wallet_address.slice(0, 8)}… created`, { agent_id: id, wallet_address: a.wallet_address });
+    bankEvent("agent_registered_onchain", "Agent registered in the on-chain registry", { agent_id: id, tx_hash: a.registry_tx });
+    return structuredClone(a);
+  }
+  return http("POST", "/bank/agents", { customer_id: customerId, label });
+}
+
+export async function getAgent(agentId: string): Promise<BankAgent> {
+  if (USE_MOCKS) {
+    const a = net.agents.get(agentId);
+    if (!a) throw new Error(`unknown agent ${agentId}`);
+    return structuredClone(a);
+  }
+  return http("GET", `/bank/agents/${encodeURIComponent(agentId)}`);
+}
+
+export async function revokeAgent(agentId: string): Promise<ChainResult> {
+  if (USE_MOCKS) {
+    await sleep(900);
+    const a = net.agents.get(agentId)!;
+    a.status = "revoked";
+    const tx_hash = fakeHash(`revoke ${agentId}`);
+    bankEvent("agent_revoked", "Agent revoked: badge refused, registry updated, mandate frozen", { agent_id: agentId, tx_hash });
+    return { tx_hash };
+  }
+  return http("POST", `/bank/agents/${encodeURIComponent(agentId)}/revoke`);
+}
+
+export async function createConnectorToken(agentId: string): Promise<ConnectorToken> {
+  if (USE_MOCKS) return { token: `dbt_${fakeHash(agentId + Date.now()).slice(2, 42)}`, mcp_url: MCP_HTTP_URL };
+  return http("POST", `/bank/agents/${encodeURIComponent(agentId)}/connector-token`);
+}
+
+export async function getAgentWallet(agentId: string): Promise<AgentWallet> {
+  if (USE_MOCKS) {
+    const a = net.agents.get(agentId)!;
+    const spent = net.spent.get(agentId) ?? 0;
+    return { wallet_address: a.wallet_address, balances: { ...net.wallets.get(agentId)! }, eth_for_gas: 0, spent_today: spent, remaining_today: +(a.mandate.daily_budget_usdc - spent).toFixed(2), mandate: structuredClone(a.mandate) };
+  }
+  return http("GET", `/bank/agents/${encodeURIComponent(agentId)}/wallet`);
+}
+
+export async function putMandate(agentId: string, mandate: Mandate): Promise<{ mandate: Mandate; tx_hash?: string }> {
+  if (USE_MOCKS) {
+    await sleep(700);
+    net.agents.get(agentId)!.mandate = structuredClone(mandate);
+    const tx_hash = fakeHash(`mandate ${agentId} ${JSON.stringify(mandate)}`);
+    bankEvent("mandate_set", `Mandate set: ${mandate.daily_budget_usdc.toFixed(2)}/day, cap ${mandate.cap_per_purchase_usdc.toFixed(2)}, approval above ${mandate.approval_threshold_usdc.toFixed(2)}`, { agent_id: agentId, mandate, tx_hash });
+    return { mandate, tx_hash };
+  }
+  return http("PUT", `/bank/agents/${encodeURIComponent(agentId)}/mandate`, mandate);
+}
+
+async function moveFunds(kind: "topup" | "withdraw", customerId: string, agentId: string, amount: number, rail: Rail): Promise<ChainResult> {
+  if (USE_MOCKS) {
+    await sleep(1100);
+    const w = net.wallets.get(agentId)!;
+    const sign = kind === "topup" ? 1 : -1;
+    w[rail] = +(w[rail] + sign * amount).toFixed(2);
+    const acct = net.accounts.get(customerId)!;
+    const usdcEq = rail === "dcny_base" ? amount / 7.2 : amount;
+    acct.balance = +(acct.balance - sign * usdcEq).toFixed(2);
+    const tx_hash = fakeHash(`${kind} ${agentId} ${amount} ${rail} ${Date.now()}`);
+    acct.movements.unshift({ ts: new Date().toISOString(), kind, amount: -sign * amount, rail, tx_hash, note: kind === "topup" ? (rail === "dcny_base" ? "dCNY minted to the agent wallet" : "USDC sent from the bank treasury") : rail === "dcny_base" ? "dCNY burned" : "USDC back to the treasury" });
+    bankEvent(kind === "topup" ? "topup_done" : "withdraw_done", `${kind === "topup" ? "Top-up" : "Withdrawal"} ${amount.toFixed(2)} ${rail === "dcny_base" ? "dCNY" : "USDC"}`, { agent_id: agentId, customer_id: customerId, amount, rail, tx_hash });
+    return { tx_hash, new_balance: w[rail] };
+  }
+  return http("POST", `/bank/customers/${encodeURIComponent(customerId)}/${kind}`, { agent_id: agentId, amount, rail });
+}
+
+export const topUp = (customerId: string, agentId: string, amount: number, rail: Rail) => moveFunds("topup", customerId, agentId, amount, rail);
+export const withdraw = (customerId: string, agentId: string, amount: number, rail: Rail) => moveFunds("withdraw", customerId, agentId, amount, rail);
+
+export async function getSpending(agentId: string): Promise<SpendingEntry[]> {
+  if (USE_MOCKS) return structuredClone(net.spending);
+  return http("GET", `/bank/agents/${encodeURIComponent(agentId)}/spending`);
+}
+
+export async function getStatement(customerId: string, month: string): Promise<Statement> {
+  if (USE_MOCKS) {
+    const toUsdc = (e: SpendingEntry) => (e.rail === "dcny_base" ? e.amount / 7.2 : e.amount);
+    const group = (key: (e: SpendingEntry) => string) => {
+      const m = new Map<string, { amount: number; count: number }>();
+      for (const e of net.spending) {
+        const k = key(e);
+        const cur = m.get(k) ?? { amount: 0, count: 0 };
+        m.set(k, { amount: +(cur.amount + toUsdc(e)).toFixed(2), count: cur.count + 1 });
+      }
+      return [...m].map(([k, v]) => ({ key: k, ...v }));
+    };
+    return { customer_id: customerId, month, per_seller: group((e) => e.seller_id), per_category: group((e) => e.category), per_rail: group((e) => e.rail), total_usdc: +net.spending.reduce((s, e) => s + toUsdc(e), 0).toFixed(2) };
+  }
+  return http("GET", `/bank/customers/${encodeURIComponent(customerId)}/statement?month=${month}`);
+}
+
+// ---- Bank: approvals and passkeys (4.6.3) ---------------------------------------
+
+export const approveUrl = (approvalId: string) => `${FRONTEND_URL}/bank/approve/${approvalId}`;
+
+// Stores a pending approval in the mock bank; the scripted scene emits approval_requested itself.
+function mockStoreApproval(over: Partial<ApprovalRequest> = {}): ApprovalRequest {
+  const a = mockApproval(`apr_${hex8()}`, over);
+  net.approvals.set(a.approval_id, a);
+  return a;
+}
+
+export async function listApprovals(customerId: string, status: "pending" | "all" = "pending"): Promise<ApprovalRequest[]> {
+  if (USE_MOCKS) return [...net.approvals.values()].filter((a) => a.customer_id === customerId && (status === "all" || a.status === status)).map((a) => structuredClone(a));
+  return http("GET", `/bank/approvals?customer_id=${encodeURIComponent(customerId)}${status === "all" ? "" : `&status=${status}`}`);
+}
+
+export async function getApproval(approvalId: string): Promise<ApprovalRequest> {
+  if (USE_MOCKS) {
+    // A deep link opened without a running mock scene still shows a realistic request.
+    if (!net.approvals.has(approvalId)) net.approvals.set(approvalId, mockApproval(approvalId, { offer: DEMO_APPROVAL_OFFER }));
+    return structuredClone(net.approvals.get(approvalId)!);
+  }
+  return http("GET", `/bank/approvals/${encodeURIComponent(approvalId)}`);
+}
+
+export async function getApprovalOptions(approvalId: string): Promise<PublicKeyCredentialRequestOptionsJSON> {
+  return http("POST", `/bank/approvals/${encodeURIComponent(approvalId)}/options`);
+}
+
+const mockAfterApproval = new Map<string, () => void>(); // approval_id -> rest of the scripted scene
+
+export function onMockApproval(approvalId: string, fn: () => void) {
+  mockAfterApproval.set(approvalId, fn);
+}
+
+export async function decideApproval(
+  approvalId: string,
+  decision: "approve" | "reject",
+  channel: ApprovalChannel,
+  assertion?: unknown,
+): Promise<ApprovalRequest> {
+  if (USE_MOCKS) {
+    await sleep(500);
+    const a = net.approvals.get(approvalId)!;
+    a.status = decision === "approve" ? "approved" : "rejected";
+    a.channel = channel;
+    bankEvent("approval_decided", `${decision === "approve" ? "Approved" : "Rejected"} by the owner (${channel.replace("_", " ")})`, { approval_id: approvalId, amount: a.amount, rail: a.rail, justification: a.justification, channel, decision, passkey_verified: channel === "passkey" }, a.offer.session_id);
+    const next = mockAfterApproval.get(approvalId);
+    mockAfterApproval.delete(approvalId);
+    if (decision === "approve") next?.();
+    return structuredClone(a);
+  }
+  return http("POST", `/bank/approvals/${encodeURIComponent(approvalId)}`, { decision, channel, assertion });
+}
+
+export async function getPasskeyRegistrationOptions(customerId: string): Promise<PublicKeyCredentialCreationOptionsJSON> {
+  return http("POST", `/bank/customers/${encodeURIComponent(customerId)}/passkeys/register/options`);
+}
+
+export async function registerPasskey(customerId: string, attestation: unknown): Promise<{ credential_id: string }> {
+  if (USE_MOCKS) return { credential_id: `mock_${hex8()}` };
+  return http("POST", `/bank/customers/${encodeURIComponent(customerId)}/passkeys/register`, { attestation });
+}
+
+// ---- Bank: seller side and auditor view ---------------------------------------
+
+export async function getTreasury(sellerId: string): Promise<SellerTreasury> {
+  if (USE_MOCKS) {
+    const split = net.splits.get(sellerId) ?? MOCK_POLICIES[sellerId].split.map((s) => ({ ...s, address: fakeAddress(`${sellerId} ${s.party}`) }));
+    return {
+      seller_id: sellerId,
+      wallet_address: fakeAddress(`seller ${sellerId}`),
+      balances: { usdc_base: sellerId === "velstrand" ? 3.82 : 0.38, dcny_base: sellerId === "qiaolin" ? 1.71 : 0 },
+      revenue_today: sellerId === "velstrand" ? 2.0 : 0.45,
+      split,
+      payouts: [{ ts: "2026-11-27T18:00:00Z", amount: 1.5, rail: "usdc_base", tx_hash: fakeHash(`payout ${sellerId}`) }],
+    };
+  }
+  return http("GET", `/bank/sellers/${encodeURIComponent(sellerId)}/treasury`);
+}
+
+export async function putSplit(sellerId: string, parties: SplitShare[]): Promise<SplitShare[]> {
+  if (USE_MOCKS) {
+    net.splits.set(sellerId, structuredClone(parties));
+    return parties;
+  }
+  return http("PUT", `/bank/sellers/${encodeURIComponent(sellerId)}/split`, { parties });
+}
+
+export async function payout(sellerId: string, amount: number, rail: Rail): Promise<ChainResult> {
+  if (USE_MOCKS) {
+    await sleep(900);
+    const tx_hash = fakeHash(`payout ${sellerId} ${Date.now()}`);
+    bankEvent("payout_done", `Payout ${amount.toFixed(2)} to ${sellerId}`, { seller_id: sellerId, amount, rail, tx_hash });
+    return { tx_hash };
+  }
+  return http("POST", `/bank/sellers/${encodeURIComponent(sellerId)}/payout`, { amount, rail });
+}
+
+export async function getOverview(): Promise<BankOverview> {
+  if (USE_MOCKS) {
+    const spent = net.spending.reduce((s, e) => s + (e.rail === "dcny_base" ? e.amount / 7.2 : e.amount), 0);
+    return {
+      spend_per_customer: [{ customer_id: DEMO_CUSTOMER.customer_id, name: DEMO_CUSTOMER.name, spent: +spent.toFixed(2), agents: [{ agent_id: DEMO_AGENT.agent_id, label: DEMO_AGENT.label, spent: +spent.toFixed(2) }] }],
+      blocks: [
+        { ts: "2026-11-28T09:20:11Z", agent_id: DEMO_AGENT.agent_id, customer_id: DEMO_CUSTOMER.customer_id, seller_id: "velstrand", offer_id: "off_9c8b7a6d", amount: 3.2, rail: "usdc_base", reason_code: "cap_per_purchase", reason: "3.20 USDC is above the 2.50 cap per purchase set in the mandate" },
+      ],
+      approvals: [...net.approvals.values()].map((a) => structuredClone(a)),
+      audit: { head: fakeHash("audit head"), length: 412, verified: true, last_anchor_tx: fakeHash("anchor"), last_anchor_at: "2026-11-28T09:30:00Z" },
+      contracts: MOCK_CONTRACTS,
+    };
+  }
+  return http("GET", "/bank/overview");
+}
+
+// ---- Buyer agent mission (W2-14) ---------------------------------------------------
+
+export async function runMission(mission: string, agentId: string, rail: Rail): Promise<MissionRun> {
+  if (!USE_MOCKS) return http("POST", "/buyer/run", { mission, agent_id: agentId, rail });
+  const sessionId = `ses_${hex8()}`;
+  const scene = missionScenes({ sessionId, agentId, mission, rail, spentToday: net.spent.get(agentId) ?? 0 });
+  if (scene.approval) {
+    const approval = mockStoreApproval({ ...scene.approval, offer: { ...scene.approval.offer!, session_id: sessionId } });
+    scene.before.push({ delay: 300, actor: "bank", type: "approval_requested", summary: "Waiting for the owner, in the AI assistant", payload: { approval_id: approval.approval_id, amount: approval.amount, rail: approval.rail, justification: approval.justification, channel: "assistant_elicitation", approve_url: approveUrl(approval.approval_id) } });
+    onMockApproval(approval.approval_id, () => void playScript(scene.after, sessionId).then(() => recordMockSpend(agentId, scene.spent)));
+    void playScript(scene.before, sessionId);
+  } else {
+    void playScript([...scene.before, ...scene.after], sessionId).then(() => recordMockSpend(agentId, scene.spent));
+  }
+  return { run_id: sessionId, agent_id: agentId, session_id: sessionId };
+}
+
+function recordMockSpend(agentId: string, entries: SpendingEntry[]) {
+  for (const e of entries) {
+    net.spending.push(e);
+    net.spent.set(agentId, +((net.spent.get(agentId) ?? 0) + (e.rail === "dcny_base" ? e.amount / 7.2 : e.amount)).toFixed(2));
+    const w = net.wallets.get(agentId);
+    if (w) w[e.rail] = +(w[e.rail] - e.amount).toFixed(2);
+  }
+}
+
+export const mockNetState = net;
