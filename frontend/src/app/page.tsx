@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { AnimatedBalance, CardChip, ProofLink } from "@/components/bankWidgets";
+import { AnimatedBalance, ProofLink } from "@/components/bankWidgets";
 import { when } from "@/components/payments";
 import * as api from "@/lib/client";
 import type { CustomerAccount, SellerTreasury } from "@/lib/types";
@@ -121,7 +121,6 @@ function SellerHome() {
         <section className="card-brand lift rounded-2xl p-7 text-white">
           <div className="flex items-start justify-between">
             <span className="text-lg">Business account</span>
-            <CardChip />
           </div>
           <div className="mt-1 text-sm text-white/70">•••• 4410</div>
           <div className="mt-8 text-4xl font-semibold">
