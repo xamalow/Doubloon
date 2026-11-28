@@ -116,3 +116,26 @@ def test_refresh_is_idempotent(velstrand):
     before = {c for c, i in velstrand.items() if i.get("parent_id")}
     assert facts.refresh_facts("velstrand") == len(before)
     assert {i["content_id"] for i in registry.get_catalog("velstrand") if i.get("parent_id")} == before
+
+
+def test_report_level_as_of_from_the_truth_file_dates_sections_and_facts():
+    from sellers.tests.helpers import make_item
+    sdb.upsert_seller("acme", name="Acme Data", kind="data_provider", status="active")
+    sdb.replace_seller_catalog("acme", [
+        make_item("acme_gba#s1", report_id="gba", section="Growth by supplier", as_of="2025-12-31"),
+        make_item("acme_old#s1", report_id="old", section="Old table", as_of="2025-12-31"),
+    ], {"acme_gba#s1": "x", "acme_old#s1": "y"})
+    truth = {"reports": [
+        {"report_id": "gba", "as_of": "2025-11-30", "sections": [
+            {"title": "Growth by supplier", "paragraphs": [],
+             "table": {"columns": ["Supplier", "Growth 2025 (%)"], "rows": [["Lumacell", "42.7"]]}}]},
+        {"report_id": "old", "sections": [
+            {"title": "Old table", "paragraphs": [],
+             "table": {"columns": ["Supplier", "Growth 2025 (%)"], "rows": [["Lumacell", "12.9"]]}}]},
+    ]}
+    facts.refresh_facts("acme", truth)
+    items = {i["content_id"]: i for i in registry.get_catalog("acme")}
+    assert items["acme_gba#s1"]["as_of"] == "2025-11-30"
+    assert items["acme_gba#s1.lumacell.growth_2025"]["as_of"] == "2025-11-30"
+    # a report without a stated as_of keeps its own date
+    assert items["acme_old#s1"]["as_of"] == items["acme_old#s1.lumacell.growth_2025"]["as_of"] == "2025-12-31"
