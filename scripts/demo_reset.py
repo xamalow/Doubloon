@@ -4,6 +4,7 @@
     .venv/bin/python scripts/demo_reset.py --yes           # do it
     .venv/bin/python scripts/demo_reset.py --yes --topup   # and refill Li's agent wallet (see demo_seed.py)
     .venv/bin/python scripts/demo_reset.py --yes --no-agent  # from nothing: sellers and Emily, no agent wallet
+    (every reset first sends the test USDC left in agent and seller wallets back to the treasury; --keep-funds skips it)
 
 Stop the gateway first: it keeps the old database file open. The script refuses while it answers.
 
@@ -115,6 +116,30 @@ def fresh_database(path: Path) -> None:
     bdb.ensure_schema()
 
 
+def sweep_to_treasury() -> list[str]:
+    """Sends the test USDC left in the custodial wallets (agents and sellers of earlier runs) back to the bank
+    treasury, with the bank's own custody transfer (signed by each wallet's key, gas paid by the relayer). After a
+    reset every wallet starts at zero and the treasury keeps its funds for the next recharges."""
+    from bank import db as bdb
+    from bank import rails, wallets
+    treasury = wallets.operating_account("treasury")
+    if treasury is None:
+        return [f"{WARN} USDC left in the custodial wallets: no treasury key configured, nothing swept"]
+    lines = []
+    for w in bdb.all_rows("SELECT address, owner_kind, owner_id FROM bank_wallets ORDER BY created_at"):
+        left = rails.balance("usdc_base", w["address"])
+        if not left or left < 0.01:
+            continue
+        who = f"{w['owner_kind']} wallet {w['address'][:10]}… ({w['owner_id']})"
+        try:
+            tx = rails.transfer_from_custody(w["address"], "usdc_base", treasury.address, int(round(left * 1_000_000)),
+                                             purpose=f"demo reset sweep {w['owner_kind']} {w['owner_id']}")
+            lines.append(f"{OK} {left:.2f} USDC from the {who} back to the treasury, tx {tx}")
+        except Exception as e:  # one wallet failing must not stop the reset
+            lines.append(f"{WARN} {left:.2f} USDC stays in the {who}: {e}")
+    return lines
+
+
 def reattach_wallets() -> list[dict[str, str]]:
     """Rebuild the custody records (bank_wallets) from the keystores in BANK_WALLETS_DIR, through the bank's own
     reattach_keystores (public addresses only: no password, no decryption)."""
@@ -188,6 +213,9 @@ def run(args: argparse.Namespace) -> int:
     fresh_database(path)
     wallets = reattach_wallets()
     print(f"{OK} {len(wallets)} custodial wallet(s) reattached from their keystores")
+    if not args.keep_funds:
+        for line in sweep_to_treasury():
+            print(line)
 
     seeded, message = demo_seed.seed_sellers()
     print(f"{OK if seeded else WARN} {message}")
@@ -238,6 +266,8 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--fresh-agent", action="store_true",
                    help="create a new agent and wallet for Li instead of keeping the previous one "
                         "(the old wallet keeps its funds and keystore)")
+    p.add_argument("--keep-funds", action="store_true",
+                   help="leave the test USDC in the agent and seller wallets instead of sending it back to the treasury")
     p.add_argument("--no-agent", action="store_true",
                    help="start the demo from nothing: the sellers and the bank customer Emily, but no agent wallet "
                         "(she creates it on the bank page)")

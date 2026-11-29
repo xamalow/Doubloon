@@ -233,6 +233,29 @@ def test_reset_with_no_agent_leaves_only_the_customer(demo_env, monkeypatch, cap
     assert "no agent wallet" in capsys.readouterr().out
 
 
+def test_reset_sends_leftover_usdc_back_to_the_treasury(demo_env, monkeypatch, capsys):
+    """Every custodial wallet with USDC left is emptied into the treasury through the bank's custody transfer."""
+    seeded_state()
+    from types import SimpleNamespace
+    from bank import rails, wallets
+    sent = []
+    monkeypatch.setattr(wallets, "operating_account", lambda role: SimpleNamespace(address="0x" + "7" * 40) if role == "treasury" else None)
+    monkeypatch.setattr(rails, "balance", lambda rail, holder: 0.6 if rail == "usdc_base" else 0.0)
+    monkeypatch.setattr(rails, "transfer_from_custody", lambda holder, rail, to, atomic, purpose: sent.append((holder, to, atomic)) or "0x" + "a" * 64)
+    monkeypatch.setattr(demo_reset, "gateway_up", lambda url: False)
+    assert demo_reset.main(["--yes", "--no-agent"]) == 0
+    assert sent and all(to == "0x" + "7" * 40 and atomic == 600_000 for _, to, atomic in sent)
+    assert "back to the treasury" in capsys.readouterr().out
+
+
+def test_reset_keep_funds_moves_nothing(demo_env, monkeypatch):
+    seeded_state()
+    from bank import rails
+    monkeypatch.setattr(rails, "transfer_from_custody", lambda *a, **k: pytest.fail("no transfer with --keep-funds"))
+    monkeypatch.setattr(demo_reset, "gateway_up", lambda url: False)
+    assert demo_reset.main(["--yes", "--no-agent", "--keep-funds"]) == 0
+
+
 def test_reset_on_an_empty_machine_just_seeds(demo_env, monkeypatch):
     monkeypatch.setattr(demo_reset, "gateway_up", lambda url: False)
     assert demo_reset.main(["--yes"]) == 0
