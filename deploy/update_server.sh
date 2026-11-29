@@ -2,9 +2,9 @@
 # Manual hotfix only: the server deploys main by itself every 2 minutes (deploy/auto_deploy.sh).
 # This pushes the current local checkout (code, never secrets) and rebuilds; the next automatic deploy of main
 # replaces it again. Prefer pushing to main.
-#   deploy/update_server.sh [server-ip]      (default 64.227.53.195; SSH key ~/.ssh/doubloon_vps)
+#   deploy/update_server.sh [server-ip]      (default 157.230.247.108; SSH key ~/.ssh/doubloon_vps)
 set -euo pipefail
-HOST="${1:-64.227.53.195}"
+HOST="${1:-157.230.247.108}"
 SSH="ssh -i $HOME/.ssh/doubloon_vps root@$HOST"
 cd "$(dirname "$0")/.."
 rsync -az -e "ssh -i $HOME/.ssh/doubloon_vps" \
