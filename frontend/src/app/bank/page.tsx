@@ -114,14 +114,7 @@ export default function BankHome() {
     return [...moves, ...buys].sort((a, b) => (a.ts < b.ts ? 1 : -1)).slice(0, 12);
   }, [account, spending, sellers, agent]);
 
-  if (id.ready && !id.customerId)
-    return (
-      <div className="py-16 text-center">
-        <Link href="/bank/setup" className="rounded-xl bg-accent px-6 py-3 font-medium text-white">
-          Open an account
-        </Link>
-      </div>
-    );
+  if (id.ready && !id.customerId) return <p className="py-16 text-center text-muted">The bank is not answering. Try again in a moment.</p>;
 
   const pct = wallet ? Math.min(100, (wallet.spent_today / wallet.mandate.daily_budget_usdc) * 100) : 0;
 
