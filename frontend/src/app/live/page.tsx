@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CoinMark } from "@/components/Logo";
 import { CounterTile, clock, sameDay, usdcIn, when } from "@/components/payments";
 import { liveSince } from "@/components/DemoReset";
-import { BankActivity, MissionCard, MissionSummary, NetworkMap, buildMissions } from "@/components/networkLive";
+import { BankActivity, MissionCard, MissionSummary, buildMissions } from "@/components/networkLive";
 import { AddressLink, Button, Card, TxLink, atomicToUsdc, shortHex, toDate } from "@/components/ui";
 import * as api from "@/lib/client";
 import { APP, USE_MOCKS } from "@/lib/config";
@@ -408,7 +408,11 @@ export default function LiveView() {
 
   return (
     <div className="space-y-4">
-      {LIGHT && <NetworkMap sellerNames={sellerNames} />}
+      {LIGHT && !network.missions.length && (
+        <div className="flex items-center justify-center gap-2.5 py-24 text-muted">
+          <span className="size-2 animate-pulse rounded-full bg-accent" /> Waiting for an AI agent
+        </div>
+      )}
 
       {!LIGHT && (
       <div className="flex flex-wrap items-end justify-between gap-3">
