@@ -67,6 +67,29 @@ On the bank page (`/bank`, "Connect your AI assistant") the owner creates a conn
 | `MCP_HTTP_PORT` | `8020` | Port of the HTTP mode |
 | `MCP_LEGACY_KEY_MODE` | `0` | `1` = old key-in-`.env` mode |
 
+### DeepSeek Harness (remote connector with the key in a header)
+
+DeepSeek Harness bridges MCP tools with its official plugin `@deepseek-ai/dsh-mcp-client` (Plugins › Add plugin ›
+Install a third-party plugin › npm package). Point it at the connector over Streamable HTTP and send the bank's
+connector token as a header; no OAuth step is needed (the access token of the OAuth flow is that same token):
+
+```yaml
+- id: mcp-doubloon
+  name: '@deepseek-ai/dsh-mcp-client'
+  config:
+    serverName: doubloon
+    transport: streamable-http
+    url: https://mcp.doubloonhq.com/mcp        # local tests: http://localhost:8020/mcp (buyer-mcp/public.py)
+    headers:
+      Authorization: Bearer dbn_ct_...
+```
+
+The tools appear as `mcp__doubloon__search_sellers`, `mcp__doubloon__ask_seller`, `mcp__doubloon__buy`, etc. Editing
+the entry reloads the connection in place (new key after a new wallet). MCP elicitation is not documented for the
+harness: keep the demo purchase under the approval threshold, or approve through the bank link the tool returns.
+Checked on 2026-11-29 with a Streamable HTTP client and only the Bearer header: initialize, list_tools (no `anyOf`
+in any tool schema), wallet_status and search_sellers.
+
 ### Local AI assistant (stdio)
 
 Claude Desktop: Settings, Developer, Edit Config, then add (absolute paths):

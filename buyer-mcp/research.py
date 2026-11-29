@@ -95,7 +95,7 @@ async def _follow(run_id: str, ctx: Context) -> dict[str, Any]:
             await asyncio.sleep(POLL_S)
 
 
-async def research(question: str, ctx: Context, budget_usdc: float | None = None, rail: str = "usdc_base") -> dict:
+async def research(question: str, ctx: Context, budget_usdc: float = 0, rail: str = "usdc_base") -> dict:
     """Delegate a whole question to Doubloon's buyer agent: it finds verified sellers, negotiates and buys only the
     pieces of information needed, within your bank mandate, and returns a cited answer (each figure with its seller
     and on-chain transaction). Use this for any question that needs paid data. rail: usdc_base or dcny_base.
