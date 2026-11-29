@@ -72,7 +72,7 @@ export function SkeletonRows({ rows = 3 }: { rows?: number }) {
 }
 
 export function RechargePanel({ customerId, agentId, available, onDone, onClose }: { customerId: string; agentId: string; available?: number; onDone: () => void; onClose: () => void }) {
-  const [amount, setAmount] = useState(10);
+  const [amount, setAmount] = useState(2);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   return (
@@ -94,13 +94,15 @@ export function RechargePanel({ customerId, agentId, available, onDone, onClose 
             onDone();
             onClose();
           } catch (err) {
-            setError(String(err));
+            // The bank's treasury pays recharges in real test USDC: say so plainly when it is short.
+            const text = String(err);
+            setError(/exceeds balance|500/i.test(text) ? "The bank could not send this amount right now. Try a smaller recharge." : text);
           } finally {
             setBusy(false);
           }
         }}
       >
-        {[10, 20, 50].map((v) => (
+        {[1, 2, 5].map((v) => (
           <button key={v} type="button" onClick={() => setAmount(v)} className={`rounded-full border px-5 py-2 ${amount === v ? "border-accent bg-accent text-white" : "border-border hover:border-accent"}`}>
             {v} USDC
           </button>
