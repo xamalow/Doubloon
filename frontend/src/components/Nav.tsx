@@ -7,7 +7,7 @@ import { Logo } from "@/components/Logo";
 
 // Development ("all" app): every screen. The demo runs three separate apps (src/components/shells.tsx).
 const links = [
-  { href: "/bank", label: "Bank", match: (p: string) => p === "/bank" || p.startsWith("/bank/setup") },
+  { href: "/bank", label: "Bank", match: (p: string) => p === "/bank" },
   { href: "/bank/agent", label: "AI agent", match: (p: string) => p.startsWith("/bank/agent") || p.startsWith("/bank/approve") },
   { href: "/onboarding", label: "Seller onboarding", match: (p: string) => p.startsWith("/onboarding") },
   { href: "/dashboard", label: "Seller dashboard", match: (p: string) => p.startsWith("/dashboard") },

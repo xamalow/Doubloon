@@ -1,9 +1,10 @@
 "use client";
 
-// The customer and agent the demo screens act for. Remembered in this browser only
-// (a convenience: the bank is the source of truth), with the first listed customer as fallback.
+// The customer and agent the bank app acts for: Emily, a customer of the bank, and her agent wallet if she created
+// one. Remembered in this browser only (a convenience: the bank is the source of truth).
 import { useCallback, useEffect, useState } from "react";
 import * as api from "./client";
+import { DEMO_PERSON } from "./config";
 
 const KEY = "doubloon.identity";
 
@@ -38,34 +39,29 @@ export function useBankIdentity() {
     let alive = true;
     (async () => {
       let cur = read();
-      // A remembered id may point to a customer or agent that no longer exists (fresh database, mock reload).
-      if (cur.customerId) await api.getCustomer(cur.customerId).catch(() => (cur = { customerId: null, agentId: null }));
-      // A closed (revoked) wallet is gone for the screens: the next one is created from Agent Wallet.
-      if (cur.agentId)
-        await api.getAgent(cur.agentId).then(
-          (a) => a.status !== "active" && (cur = { ...cur, agentId: null }),
-          () => (cur = { ...cur, agentId: null }),
-        );
+      // The bank app is Emily's: a remembered customer counts only if it is a person (sellers are business
+      // customers of the bank too), and a remembered agent only if it is hers and still active.
+      const stored = cur.customerId ? await api.getCustomer(cur.customerId).catch(() => null) : null;
+      if (!stored || stored.type !== "person") cur = { customerId: null, agentId: null };
+      if (cur.agentId && cur.customerId) {
+        const owner = cur.customerId;
+        const ok = await api.getAgent(cur.agentId).then((a) => a.status === "active" && a.customer_id === owner, () => false);
+        if (!ok) cur = { ...cur, agentId: null };
+      }
       try {
         if (!cur.customerId) {
-          // Sellers are bank customers too: prefer the customer who already has an agent wallet (the buyer).
+          // Emily already banks here: her account is found, or opened for her, never a registration step.
           const customers = await api.listCustomers();
-          // Without any agent yet (a demo reset to nothing), the personal customer is the one using the bank app.
-          let chosen = (customers.find((c) => c.type === "person") ?? customers[0])?.customer_id ?? null;
-          for (const c of customers) {
-            if ((await api.listAgents(c.customer_id).catch(() => [])).length) {
-              chosen = c.customer_id;
-              break;
-            }
-          }
-          cur = { customerId: chosen, agentId: null };
+          const me = customers.find((c) => c.type === "person" && c.name.startsWith(DEMO_PERSON.full)) ?? customers.find((c) => c.type === "person");
+          const id = me?.customer_id ?? (await api.createCustomer({ name: `${DEMO_PERSON.full} (fictional)`, type: "person", country: "US", demo_entity: true })).customer_id;
+          cur = { customerId: id, agentId: null };
         }
         if (cur.customerId && !cur.agentId) {
           const agents = await api.listAgents(cur.customerId);
           cur = { ...cur, agentId: agents.find((a) => a.status === "active")?.agent_id ?? null };
         }
       } catch {
-        // gateway without the list routes yet: the bank screen lets the user onboard a customer
+        // the bank does not answer: the screens show their loading state and retry on the next visit
       }
       if (alive) {
         write(cur);
