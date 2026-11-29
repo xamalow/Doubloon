@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CoinMark } from "@/components/Logo";
 import { CounterTile, clock, sameDay, usdcIn, when } from "@/components/payments";
+import { liveSince } from "@/components/DemoReset";
 import { BankActivity, MissionCard, MissionSummary, NetworkMap, buildMissions } from "@/components/networkLive";
 import { AddressLink, Button, Card, TxLink, atomicToUsdc, shortHex, toDate } from "@/components/ui";
 import * as api from "@/lib/client";
@@ -344,7 +345,12 @@ export default function LiveView() {
   );
   const latest = visible.filter((e) => !isNoise(e) && e.actor !== "buyer" && e.actor !== "chain").at(-1) ?? null;
   // Network missions (several sellers, bank, middleware) get their own cards; the rest keeps the original thread view.
-  const network = useMemo(() => buildMissions(visible), [visible]);
+  // After a ?reset in this browser, the story starts again: only what happens from then on is shown.
+  const [since] = useState(() => (typeof window === "undefined" ? "" : liveSince()));
+  const network = useMemo(() => {
+    const n = buildMissions(visible);
+    return since ? { ...n, missions: n.missions.filter((m) => m.lastTs >= since) } : n;
+  }, [visible, since]);
   const legacyVisible = useMemo(
     () => visible.filter((e) => !(e.session_id && network.missionSessions.has(e.session_id)) && e.actor !== "bank" && e.actor !== "middleware" && e.actor !== "system"),
     [visible, network],
