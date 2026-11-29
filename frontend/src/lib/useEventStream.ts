@@ -41,6 +41,52 @@ export function useEventStream(onEvent?: (e: AppEvent) => void, afterId?: number
       return () => es.close();
     }
 
+    // Behind the public demo's proxy (/gw), the event stream is held back on the way: read the events by polling
+    // instead (every 1.2 s, only what is new), checking now and then that the last event seen is still there
+    // (a demo reset starts the ids again at 1).
+    if (GATEWAY_URL.startsWith("/")) {
+      let stopped = false;
+      let cursor = afterId ?? -1; // -1: start after the newest stored event
+      let lastTs = "";
+      let polls = 0;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const list = (after: number, limit: number) => fetch(`${GATEWAY_URL}/events?after_id=${after}&limit=${limit}`).then((r) => (r.ok ? (r.json() as Promise<AppEvent[]>) : Promise.reject(r.status)));
+      const tick = async () => {
+        try {
+          if (cursor < 0) {
+            const all = await list(0, 2000);
+            cursor = all.length ? Number(all[all.length - 1].event_id) : 0;
+            lastTs = all.at(-1)?.ts ?? "";
+          } else {
+            if (cursor > 0 && ++polls % 8 === 0) {
+              const check = await list(cursor - 1, 1);
+              if (!check.length || Number(check[0].event_id) !== cursor || check[0].ts !== lastTs) {
+                cursor = 0;
+                lastTs = "";
+                setEvents([]);
+              }
+            }
+            const rows = await list(cursor, 500);
+            for (const e of rows) {
+              if (typeof e.payload === "string") e.payload = JSON.parse(e.payload);
+              push(e);
+              cursor = Number(e.event_id);
+              lastTs = e.ts;
+            }
+          }
+          setConnected(true);
+        } catch {
+          setConnected(false);
+        }
+        if (!stopped) timer = setTimeout(tick, 1200);
+      };
+      void tick();
+      return () => {
+        stopped = true;
+        clearTimeout(timer);
+      };
+    }
+
     // The gateway: reconnect ourselves, so a demo reset (fresh database, event ids starting again at 1) is noticed
     // instead of waiting forever after the old last id. If the last event seen is gone (or its id now holds another
     // event), the screen starts again from the new history.

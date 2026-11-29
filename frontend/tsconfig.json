@@ -29,13 +29,14 @@
     }
   },
   "include": [
-    "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
-    ".next/types/**/*.ts",
-    ".next-seller/types/**/*.ts",
     ".next-bank/types/**/*.ts",
-    ".next-live/types/**/*.ts"
+    ".next-live/types/**/*.ts",
+    ".next-seller/types/**/*.ts",
+    ".next/types/**/*.ts",
+    "next-env.d.ts",
+    ".next-test/types/**/*.ts"
   ],
   "exclude": [
     "node_modules"
