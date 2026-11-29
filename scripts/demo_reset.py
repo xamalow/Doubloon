@@ -208,7 +208,7 @@ def run(args: argparse.Namespace) -> int:
     if files:
         print(f"{OK} backup {backup(path)}")
         for f in files:
-            f.unlink()
+            f.unlink(missing_ok=True)  # the backup may already have folded the -wal and -shm files away
         print(f"{OK} deleted {len(files)} database file(s)")
     fresh_database(path)
     wallets = reattach_wallets()
