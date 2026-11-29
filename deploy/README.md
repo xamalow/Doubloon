@@ -1,6 +1,6 @@
 # Public demo server
 
-The demo runs on a DigitalOcean droplet (Ubuntu 24.04, `64.227.53.195`), published on `doubloonhq.com` by the
+The demo runs on a DigitalOcean droplet in Singapore (SGP1, Ubuntu 24.04, `157.230.247.108`, close to the jury in Shenzhen), published on `doubloonhq.com` by the
 Cloudflare tunnel `doubloon`. Nothing listens on the internet except SSH: the tunnel is outbound.
 
 | Public address | Service on the server | Access |
@@ -18,7 +18,7 @@ Cloudflare tunnel `doubloon`. Nothing listens on the internet except SSH: the tu
   So: merge to `main` and push, then check https://mcp.doubloonhq.com/version (commit, time, ok or rolled_back).
 - Secrets and new environment variables are not deployed by git: ask Cosme to add them on the server.
 - Manual hotfix from a local checkout (rarely needed): `deploy/update_server.sh`.
-- Logs: `ssh -i ~/.ssh/doubloon_vps root@64.227.53.195 journalctl -u doubloon-gateway -f` (or another unit).
+- Logs: `ssh -i ~/.ssh/doubloon_vps root@157.230.247.108 journalctl -u doubloon-gateway -f` (or another unit).
 - Units: `deploy/systemd/`. App builds: `deploy/build_apps.sh`. Tunnel config: `/etc/cloudflared/config.yml`.
 - The gateway runs with `--no-proxy-headers`: the apps call it from this machine through `/gw`, and the tunnel's
   `X-Forwarded-For` must not hide that loopback peer (owner routes would answer 403 and the bank app would show
