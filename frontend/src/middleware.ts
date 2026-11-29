@@ -6,7 +6,7 @@ const APP = process.env.NEXT_PUBLIC_APP || "all";
 const ALLOWED: Record<string, (p: string) => boolean> = {
   bank: (p) => p === "/" || p.startsWith("/bank"),
   seller: (p) => p === "/" || p.startsWith("/onboarding") || p.startsWith("/dashboard"),
-  live: (p) => p === "/" || p.startsWith("/live"),
+  live: (p) => p === "/" || p.startsWith("/live") || p === "/demo",
 };
 
 // Behind the Cloudflare tunnel Next sees requests as https://localhost:<port> while it listens on http, so any
